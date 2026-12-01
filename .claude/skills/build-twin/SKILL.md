@@ -165,7 +165,7 @@ When they're happy, offer this, but only if you have Claude's **Artifact** tool 
 Publish only on a clear yes. Then:
 1. Publish `spaces/<name>/twin.html` with the Artifact tool as a new artifact, with `icon` set to `home` and a one-sentence description such as "3D twin of my bedroom". Its title comes from the page ("Bedroom Twin").
 2. Save the link you get back in `spaces/<name>/app.txt` (just the link on one line).
-3. Tell them: "Here's your twin: <link>. Open it in the Claude desktop app and choose the option to install it as an app. After that it opens from your Dock or Launchpad, without Terminal or Claude Code."
+3. Tell them: "Here's your twin: <link>. Open it in the Claude desktop app, click **Share**, then **Install as app**. After that it opens from your Dock or Launchpad, without Terminal or Claude Code."
 
 If `spaces/<name>/app.txt` already exists, they already have the app. After fixes, update the **same** app: publish `twin.html` again with the link from `app.txt` as the artifact's `url`. Read the artifact first if the tool asks you to. Tell them the app now shows the new version.
 

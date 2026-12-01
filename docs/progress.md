@@ -58,5 +58,5 @@ Tested with headless Claude Code (`claude -p`, Opus 5.5), where anything not pre
    1.4 × 2.05 × 0.5 (counted the headboard in the height) → the skill now says a bed's `h` is the mattress top.
    Rendered photos are much easier than real ones; Phase 4 is the real test.
 
-Needs Ahmed: open the test artifact link in the Claude desktop app and find the "install as app" option (what is it
-called exactly? does the 3D view load there?). Then the skill's wording in step 12 gets the real steps.
+Checked by Ahmed (2026-12-02): the test artifact's 3D room loads in the Claude desktop app, and the option is
+**Share → Install as app**. SPEC §5 step 12 and the skill now give those exact steps.
