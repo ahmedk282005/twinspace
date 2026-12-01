@@ -3,6 +3,7 @@
 spaces/*
 !spaces/example-room/
 spaces/*/photos/
+spaces/*/plan/
 spaces/*/work/
 
 # Secrets (TwinSpace needs none, but just in case)

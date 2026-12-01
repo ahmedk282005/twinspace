@@ -13,7 +13,7 @@ If it's unclear, ask: "Do you want to make a twin of a room, or work on the Twin
 
 **TwinSpace turns photos of a room into an interactive 3D digital twin, using the person's own Claude.**
 
-The person downloads this folder, opens it in Claude Code (or another coding agent), and says "make a twin of my room". Their Claude asks for photos, looks at them, writes a scene file and opens a 3D view of the room in the browser. There's no API key, no sign-up and no server: the person's own Claude does the seeing, so it runs on the Claude plan they already have.
+The person downloads this folder, opens it in Claude Code (or another coding agent), and says "make a twin of my room". Their Claude asks for photos (and a floor plan if they have one), looks at them, writes a scene file and opens a 3D view of the room in the browser. At the end it offers to publish the twin as a private Claude Artifact that the person can install as an app from the Claude desktop app (SPEC §5 step 12). There's no API key, no sign-up and no server: the person's own Claude does the seeing, so it runs on the Claude plan they already have.
 
 One sentence for the README: *"Drop photos of your room into a folder, ask Claude, and get a 3D twin you can turn, click and share as one file."*
 
@@ -39,7 +39,7 @@ photos ──► the person's Claude looks at them ──► scene.json ──�
 ```
 
 - **`scene.json` is the single source of truth.** Everything else is generated from it or draws it.
-- **`twin.html` is one file** containing the viewer and the scene. It loads Three.js from a CDN and needs no server, so it opens with a double-click and can be sent to a friend.
+- **`twin.html` is one file** containing the viewer and the scene. It loads Three.js from a CDN and needs no server, so it opens with a double-click and can be sent to a friend. The same file is also a valid Claude Artifact, so it can be installed as an app (SPEC §7).
 - **`tools/twin.py` uses only the Python standard library.** People must not need pip, a virtual environment or an API key.
 
 ```
@@ -56,7 +56,7 @@ twinspace/
   spaces/
     example-room/scene.json       # hand-written sample (committed)
     example-room/twin.html        # generated from it (committed, so the sample works right away)
-    <name>/photos/ notes.txt scene.json twin.html    # a person's own room (never committed)
+    <name>/photos/ plan/ notes.txt scene.json twin.html app.txt    # a person's own room (never committed)
   tests/
     test_twin.py                  # unittest, standard library only
   docs/

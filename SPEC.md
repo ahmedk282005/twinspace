@@ -11,8 +11,9 @@ Each room is a **space**: a folder under `spaces/`.
 ```
 spaces/<name>/
   photos/        the person's photos (any names; .jpg .jpeg .png .webp .heic .heif)
+  plan/          optional floor plan of the room or home: images as above, or .pdf (at most 5 files)
   notes.txt      optional measurements and hints, plain text; lines starting with # are help text and are ignored
-  work/          prepared copies of the photos that Claude looks at (generated, never edited by hand)
+  work/          prepared copies of the photos (and plan images, in work/plan/) that Claude looks at (generated, never edited by hand)
   scene.json     the twin as data (§3)
   twin.html      the 3D view: viewer + scene in one file (§7)
 ```
@@ -140,7 +141,7 @@ All lengths in metres.
 
 ### `source`
 
-Written by the skill (§5): which photos were used, which measurements were given (`"none"` if none), which model made the twin if known, and when. The sample room has no `source`; the viewer then labels the twin as a sample.
+Written by the skill (§5): which photos were used, which floor plan files were used (`plan`, a list; left out if none), which measurements were given (`"none"` if none), which model made the twin if known, and when. The sample room has no `source`; the viewer then labels the twin as a sample.
 
 ---
 
@@ -150,7 +151,7 @@ Python 3.9+ standard library only. Run from the repo root: `python3 tools/twin.p
 
 ### `new <name>`
 
-Creates `spaces/<name>/photos/` and the `notes.txt` template (§1). If the space exists already, says so and changes nothing. Prints the photos folder path and the next step.
+Creates `spaces/<name>/photos/`, `spaces/<name>/plan/` and the `notes.txt` template (§1). If the space exists already, says so and changes nothing. Prints the photos folder path and the next step.
 
 ### `prepare <name>`
 
@@ -161,6 +162,7 @@ Makes the copies Claude looks at:
    - macOS: use the built-in `sips` (convert HEIC/HEIF, resize, and make sure the copy is upright: phone photos often store rotation as metadata).
    - Without `sips`: copy JPEG/PNG/WebP files unchanged and list HEIC/HEIF files as "please export as JPG". If none can be used, exit 1.
 4. Prints one line per prepared file (`work/…` path) so Claude knows exactly which files to look at.
+5. **Floor plan:** if `plan/` has files, images get the same treatment into `work/plan/`, but with the long side at most 2576 px so printed measurements stay readable; `.pdf` files are not converted and are listed by their `plan/…` path (Claude reads PDFs directly). Plan files don't count towards the 20-photo limit; more than 5 → exit 1. An empty `plan/` is fine. Plan files are printed under a separate heading, "Floor plan:".
 
 ### `check <name>`
 
@@ -195,6 +197,7 @@ Runs `check` (stops on errors), then writes `spaces/<name>/twin.html`: `viewer/t
 - Marker in the template: the text `__TWIN_SCENE__` inside `<script id="twin-scene" type="application/json">…</script>`.
 - `bundle` replaces **only that one occurrence**: the marker inside the `twin-scene` tag, found by the tag, not a global text replace. If the tag or marker isn't found exactly once, exit 1 ("The viewer template is damaged").
 - The viewer's own code must never contain the full marker text; it builds it in pieces (`'__TWIN_' + 'SCENE__'`) to detect the empty template.
+- The `<title>` contains the placeholder `__TWIN_TITLE__`; `bundle` replaces it with the scene's `name` + " Twin", HTML-escaped (§7).
 - In the inserted JSON, every `<` is written as `<` (still valid JSON), so the scene can't end the script tag early or open an HTML comment. In particular no `</` appears.
 
 ---
@@ -210,22 +213,32 @@ File: `.claude/skills/build-twin/SKILL.md`. Its description must make Claude use
 3. **Photos.** If `photos/` is empty, ask for them in one short message:
    - 4–12 photos. Stand in each corner and photograph the opposite corner, then one photo of each wall. Daylight or lights on, the door visible.
    - Where to put them: give the full folder path. On macOS, also open the folder in Finder (`open spaces/<name>/photos`) so they can drag the photos in.
+   - **Floor plan:** in the same message, say: "If you have a floor plan of the room or your home (a drawing, a PDF, or a photo of one, for example from your rental contract or estate agent), put it in the `plan` folder too. It gives me the exact measurements." Give the full `plan/` path.
    - Say "Tell me when they're in."
-   Then wait. Don't continue without photos.
+   Then wait. Don't continue without photos. A plan is optional; don't wait for one.
+
+   **Ask for a plan any time it would help**, not only here: when sizes are uncertain, when the room isn't a simple rectangle, or when the person says sizes look wrong in the fix loop. Ask at most once per reason, and never insist.
 4. **Prepare.** `python3 tools/twin.py prepare <name>`. If it asks for JPG exports or fewer photos, pass that on in plain words and wait.
-5. **One measurement (optional).** If `notes.txt` has no real lines, ask once: "Do you know one measurement? For example the room's width, or how long your bed or desk is. 'Skip' is fine." Write the answer into `notes.txt`.
+5. **One measurement (optional).** Skip this step if a floor plan gives the room's size. Otherwise, if `notes.txt` has no real lines, ask once: "Do you know one measurement? For example the room's width, or how long your bed or desk is. 'Skip' is fine." Write the answer into `notes.txt`.
 6. **Look.** View every file that `prepare` listed. Before writing the scene, write a short inventory for yourself (not shown to the person unless useful):
    - which wall is north and why; which photo shows which wall;
    - doors and windows per wall, with rough positions;
    - furniture per wall, **deduplicated across photos** (one wardrobe seen in three photos is one wardrobe);
    - sizes: start from the measurement if there is one, otherwise from known sizes (door about 0.9 × 2.05 m, single bed about 0.9 × 2.0 m, desk height 0.75 m, ceiling about 2.5 m, light switch about 1.05 m high, radiator under a window); make sizes agree with each other across photos;
    - what you couldn't see and had to guess.
-7. **Write** `spaces/<name>/scene.json` as in §3. Only include what is visible in the photos. Furniture that stands against a wall goes against that wall. Fill `confidence` honestly and fill `source`.
+   - **If there is a floor plan:** find this room on it (a plan of a whole home shows many rooms; ask if it's unclear which one). Take the room's width and length, and the positions of doors and windows, from the plan; they beat any estimate from photos. Scale furniture from those walls. Furniture still comes from the photos (plans often show none, or old furniture). If the plan disagrees with the photos (a wall moved, a door missing), trust the photos for what exists and say so in `confidence.notes`. A north arrow on the plan doesn't change §2: north is still the window wall.
+7. **Write** `spaces/<name>/scene.json` as in §3. Only include what is visible in the photos. Furniture that stands against a wall goes against that wall. Fill `confidence` honestly and fill `source`. Sizes taken from a readable floor plan count as `measured`; `source.measurements` then says so (for example `"floor plan: 3.62 × 4.18 m"`) and `source.plan` lists the plan files used.
 8. **Bundle.** `python3 tools/twin.py bundle <name>`. Fix every error. Read the warnings: fix real mistakes (overlaps, things pushed back into the room), and leave the ones that are fine.
 9. **Show.** Open `twin.html` (`open` on macOS, `xdg-open` on Linux, `start ""` on Windows). If opening fails, give the full path to double-click.
 10. **Summary.** Three to five lines: room size (measured or estimated), what's in the twin, what was uncertain. Then: "Does anything look wrong? Tell me like 'the bed is against the other wall' and I'll fix it."
-11. **Fix loop.** Change `scene.json` according to what the person says, bundle again, and tell them to reload the page. Repeat until they're happy.
-12. **End.** Tell them: `twin.html` is one file they can keep or send to a friend; it needs internet to load the 3D library. Their photos stay in their folder: apart from this Claude conversation looking at them, TwinSpace sends them nowhere.
+11. **Fix loop.** Change `scene.json` according to what the person says, bundle again, and tell them to reload the page. Repeat until they're happy. If they correct sizes and there's no floor plan yet, ask once whether they have one (step 3).
+12. **Make it an app.** When the person is happy, offer to turn the twin into an app they can open like any other app on their computer (for example "Bedroom Twin" in the Dock), using Claude's Artifacts:
+    - **Ask first**, in plain words: "I can put your twin into your Claude account as a private page, and you can then install it as an app from the Claude desktop app. Only the 3D model goes there (room size and furniture), never your photos or floor plan. It stays private unless you share it. Shall I?" Publish only on a clear yes.
+    - On yes: publish `spaces/<name>/twin.html` with Claude's Artifact tool as a new, private artifact (title: the room name plus "Twin", 2–4 words; icon: `home`). Save the returned link in `spaces/<name>/app.txt` so later fixes update the same app instead of making a new one.
+    - Give them the link and tell them to open it in the Claude desktop app and use its option to install the artifact as an app. Then it opens from the Dock or Launchpad without Terminal or Claude Code.
+    - If they ask for changes later: fix `scene.json`, bundle, and republish to the link in `app.txt`; the installed app shows the new version.
+    - If the Artifact tool isn't available in this session (another agent, an older Claude Code, or Artifacts turned off for the account), say that the app step isn't possible here, and that `twin.html` works just as well with a double-click. Never upload the twin anywhere else instead.
+13. **End.** Tell them: `twin.html` is one file they can keep or send to a friend; it needs internet to load the 3D library. Their photos and floor plan stay in their folder: apart from this Claude conversation looking at them, TwinSpace sends them nowhere. If they made the app: only the 3D model is in their Claude account, as a private page.
 
 If `python3` isn't available: say so plainly and suggest installing Python 3 (on macOS, running `python3` once offers to install it). Don't hand-build `twin.html` instead.
 
@@ -238,13 +251,20 @@ So the person isn't asked to approve every step, the project settings pre-allow 
 - opening files and folders inside `spaces/` with `open` / `xdg-open`;
 - reading, writing and editing files inside `spaces/`.
 
-Nothing else is pre-allowed. Everything else asks as usual.
+Nothing else is pre-allowed. Everything else asks as usual. In particular, publishing an Artifact (§5 step 12) is **never** pre-allowed: it puts the twin into the person's Claude account, so they approve it each time.
 
 ---
 
 ## §7 Viewer: `viewer/template.html`
 
 One file: HTML, inline CSS, one inline `<script type="module">`. Three.js 0.160.0 from jsDelivr through an import map (`three` → `https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js`, `three/addons/` → `…/examples/jsm/`), OrbitControls from the addons. No local imports and no `fetch`, so it works from `file://`.
+
+**Also a valid Claude Artifact** (§5 step 12), so the same `twin.html` can be published and installed as an app without changes:
+- a `<title>` of 2–4 words: the scene's `name` plus "Twin" ("Bedroom Twin"); the template holds a placeholder title that `bundle` fills in (HTML-escaped). The empty template's title is "TwinSpace";
+- scripts only from the allowed CDNs (jsDelivr is allowed) at the exact version 0.160.0; no other external resources except Google Fonts stylesheets;
+- colours defined as CSS variables on `:root`, with a dark version under `@media (prefers-color-scheme: dark)` (guarded by `:root:not([data-theme="light"])`) and under `:root[data-theme="dark"]`; `body` has an explicit background. The 3D room itself keeps its own lighting in both modes; only the page and panels follow the theme;
+- works at phone width: 16 px side margins, no sideways scrolling, panels below the 3D view;
+- no `localStorage` needed for anything that matters; if used at all (for example to remember the camera), wrapped in try/catch.
 
 **Reads the scene** from `<script id="twin-scene" type="application/json">`. If it still contains `__TWIN_SCENE__` → show "This is the empty template. Run `python3 tools/twin.py bundle <name>`." If the JSON is broken → show that, in words. If Three.js can't load → "The 3D library couldn't load. Check your internet connection."
 
@@ -281,8 +301,9 @@ At least:
 - `check` doesn't rewrite a scene that is already clean (file unchanged), and writes the §4 format when it does;
 - an invalid space name (`../x`, `My Room`) → exit 1, nothing written;
 - `bundle` writes a `twin.html` that contains the scene, no `__TWIN_SCENE__` marker, no `</` inside the scene, and a scene containing `</script>` and `<!--` still round-trips; the viewer's own empty-template check survives bundling;
-- `new` creates the folders and doesn't overwrite existing notes;
-- `prepare`: no photos → exit 1; more than 20 → exit 1; on macOS a rotated test photo comes out upright and at most 1568 px.
+- `new` creates `photos/` and `plan/` and doesn't overwrite existing notes;
+- `prepare`: no photos → exit 1; more than 20 → exit 1; on macOS a rotated test photo comes out upright and at most 1568 px; a plan image goes to `work/plan/` at most 2576 px; a plan PDF is listed, not copied; more than 5 plan files → exit 1; plan files don't count towards the 20;
+- `bundle` sets the `<title>` from the scene name, HTML-escaped.
 
 ---
 
