@@ -205,7 +205,7 @@ function normalise(s) {
       const len = wallLen(o.wall);
       a = Math.min(Math.max(0, a), len - 0.3);
       b = Math.min(Math.max(a + 0.3, b), len);
-      let bottom = kind === 'door' ? 0 : Math.min(Math.max(0, num(o.bottom, 0.9)), room.height - 0.3);
+      let bottom = kind === 'door' ? 0 : Math.min(Math.max(0, num(o.bottom, 0.9)), room.height - 0.35);
       let top = Math.min(Math.max(bottom + 0.3, num(o.top, kind === 'door' ? 2.05 : 2.2)), room.height - 0.05);
       return { id: o.id || kind + '-' + (i + 1), kind, wall: o.wall, from: a, to: b, bottom, top };
     });

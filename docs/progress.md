@@ -22,3 +22,22 @@ Checked with headless Chrome (WebGL through SwiftShader), screenshots compared w
 
 Needs Ahmed (can't be done headless): double-click `spaces/example-room/twin.html` in Finder, try Safari
 and Chrome, drag to orbit, pinch-zoom on a trackpad.
+
+## Phase 2 – check, new, prepare, tests (2026-12-01)
+`tools/twin.py` now has `new`, `prepare`, `check`, `bundle` (bundle runs check first). `tests/test_twin.py`: 54 tests, all pass,
+none skipped on macOS. Run with `python3 -m unittest`.
+
+Findings while building:
+- `sips` does **not** turn phone photos upright: it keeps the pixels as they are and copies the EXIF
+  orientation tag. `prepare` reads the tag itself (standard library), turns the pixels with `sips -r`/`-f`,
+  and sets the tag to 1. Tested with a synthetic "rotate 90°" JPEG decoded back to pixels.
+- SPEC contradiction fixed: a window's bottom could be up to ceiling − 0.3 m, but its top had to be
+  ≥ bottom + 0.3 and ≤ ceiling − 0.05. The bottom limit is now ceiling − 0.35 m (SPEC, tool and viewer).
+- `prepare` clears old copies in `work/` first, so Claude never looks at photos that were removed, and keeps
+  photos with the same base name apart (`IMG_1.jpg`, `IMG_1-2.jpg`).
+- Real HEIC (made by sips) → JPEG works.
+
+Manual checks: `check example-room` → OK, no warnings, file untouched; `new test-room` → folders + notes;
+`prepare` with no photos → plain error; `git status` never lists `spaces/test-room`.
+
+Needs Ahmed: run `prepare` once on two real iPhone photos (portrait and landscape) and look at `work/`.

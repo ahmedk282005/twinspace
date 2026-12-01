@@ -1,0 +1,577 @@
+"""Tests for tools/twin.py (SPEC §9). Run from the repo root: python3 -m unittest"""
+
+import contextlib
+import copy
+import io
+import json
+import re
+import shutil
+import struct
+import subprocess
+import sys
+import tempfile
+import unittest
+import zlib
+from pathlib import Path
+from unittest import mock
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "tools"))
+import twin  # noqa: E402
+
+SAMPLE = ROOT / "spaces" / "example-room" / "scene.json"
+HAVE_SIPS = twin.have_sips()
+
+
+# ---------------------------------------------------------------------------
+# helpers
+# ---------------------------------------------------------------------------
+
+def run(*argv):
+    """Run a twin.py command; returns (exit code, output)."""
+    out = io.StringIO()
+    with contextlib.redirect_stdout(out):
+        code = twin.main(list(argv))
+    return code, out.getvalue()
+
+
+def base_scene(**changes):
+    scene = {
+        "version": 1, "name": "Test room", "units": "m",
+        "room": {"width": 4, "length": 5, "height": 2.6},
+        "openings": [], "objects": [],
+        "confidence": {"room_size": "estimated", "notes": []},
+    }
+    scene.update(changes)
+    return scene
+
+
+def obj(**fields):
+    o = {"id": "thing", "type": "box", "label": "Thing", "at": [2, 2.5], "size": [0.5, 0.4, 0.4], "rot": 0, "elevation": 0}
+    o.update(fields)
+    return o
+
+
+def clean(scene):
+    return twin.clean_scene(scene)
+
+
+def make_png(path, w, h, left=(255, 0, 0), right=(0, 0, 255)):
+    """A small PNG: left half one colour, right half another (so rotation can be seen)."""
+    half = w // 2
+    row = b"\x00" + bytes(left) * half + bytes(right) * (w - half)
+    def chunk(tag, data):
+        return struct.pack(">I", len(data)) + tag + data + struct.pack(">I", zlib.crc32(tag + data) & 0xFFFFFFFF)
+    png = (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0))
+           + chunk(b"IDAT", zlib.compress(row * h)) + chunk(b"IEND", b""))
+    Path(path).write_bytes(png)
+
+
+def make_rotated_jpeg(path, w, h, orientation):
+    """A JPEG whose pixels are w × h, with an EXIF orientation tag (like a phone photo)."""
+    png = Path(path).with_suffix(".tmp.png")
+    make_png(png, w, h)
+    subprocess.run(["sips", "-s", "format", "jpeg", str(png), "--out", str(path)], capture_output=True, check=True)
+    png.unlink()
+    tiff = (b"MM\x00\x2a" + struct.pack(">I", 8) + struct.pack(">H", 1)
+            + struct.pack(">HHIHH", 0x0112, 3, 1, orientation, 0) + struct.pack(">I", 0))
+    app1 = b"\xff\xe1" + struct.pack(">H", len(tiff) + 8) + b"Exif\x00\x00" + tiff
+    data = Path(path).read_bytes()
+    Path(path).write_bytes(data[:2] + app1 + data[2:])
+
+
+def bmp_pixel_rows(jpeg_path, tmp):
+    """Decode a JPEG through sips to BMP; returns (width, height, pixel(x, y) -> (r, g, b)) with y=0 at the top."""
+    bmp = Path(tmp) / "decoded.bmp"
+    subprocess.run(["sips", "-s", "format", "bmp", str(jpeg_path), "--out", str(bmp)], capture_output=True, check=True)
+    d = bmp.read_bytes()
+    offset = struct.unpack("<I", d[10:14])[0]
+    w, h = struct.unpack("<ii", d[18:26])
+    bpp = struct.unpack("<H", d[28:30])[0] // 8
+    stride = (w * bpp + 3) & ~3
+    def pixel(x, y):
+        row = (abs(h) - 1 - y) if h > 0 else y
+        i = offset + row * stride + x * bpp
+        b, g, r = d[i], d[i + 1], d[i + 2]
+        return r, g, b
+    return w, abs(h), pixel
+
+
+class TempSpaces(unittest.TestCase):
+    """Each test gets its own empty spaces/ folder."""
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+        self.spaces = Path(self.tmp) / "spaces"
+        self.spaces.mkdir()
+        patcher = mock.patch.object(twin, "SPACES", self.spaces)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+
+    def write_scene(self, name, scene, text=None):
+        d = self.spaces / name
+        d.mkdir(parents=True, exist_ok=True)
+        (d / "scene.json").write_text(text if text is not None else json.dumps(scene), encoding="utf-8")
+        return d / "scene.json"
+
+
+# ---------------------------------------------------------------------------
+# check: the sample
+# ---------------------------------------------------------------------------
+
+class SampleTests(unittest.TestCase):
+    def test_sample_is_clean_and_unchanged(self):
+        original = json.loads(SAMPLE.read_text(encoding="utf-8"))
+        cleaned, warnings = clean(copy.deepcopy(original))
+        self.assertEqual(warnings, [])
+        self.assertEqual(cleaned, original)
+
+    def test_sample_is_stored_in_check_format(self):
+        text = SAMPLE.read_text(encoding="utf-8")
+        self.assertEqual(twin.scene_text(json.loads(text)), text)
+
+
+# ---------------------------------------------------------------------------
+# check: cleaning rules
+# ---------------------------------------------------------------------------
+
+class RoomRules(unittest.TestCase):
+    def test_room_clamped_and_defaults(self):
+        s, w = clean(base_scene(room={"width": 0.5, "length": 80, "floor": "#ABCDEF"}, objects=[obj()]))
+        self.assertEqual(s["room"], {"width": 1, "length": 50, "height": 2.6, "floor": "#abcdef"})
+        self.assertTrue(any("width" in x for x in w))
+        self.assertTrue(any("ceiling height" in x for x in w))
+
+    def test_bad_floor_colour_dropped(self):
+        s, w = clean(base_scene(room={"width": 4, "length": 5, "height": 2.6, "floor": "brown"}, objects=[obj()]))
+        self.assertNotIn("floor", s["room"])
+        self.assertTrue(any("floor colour" in x for x in w))
+
+
+class OpeningRules(unittest.TestCase):
+    def openings(self, *ops):
+        return clean(base_scene(openings=list(ops)))
+
+    def test_bad_wall_dropped(self):
+        s, w = clean(base_scene(openings=[{"kind": "door", "wall": "up", "from": 1, "to": 2}], objects=[obj()]))
+        self.assertEqual(s["openings"], [])
+        self.assertTrue(any("wall 'up'" in x for x in w))
+
+    def test_bad_kind_becomes_window(self):
+        s, w = self.openings({"kind": "hatch", "wall": "north", "from": 1, "to": 2})
+        self.assertEqual(s["openings"][0]["kind"], "window")
+        self.assertEqual(s["openings"][0]["id"], "window-1")
+
+    def test_from_to_swapped(self):
+        s, w = self.openings({"kind": "window", "wall": "north", "from": 2.5, "to": 1.0})
+        o = s["openings"][0]
+        self.assertEqual((o["from"], o["to"]), (1.0, 2.5))
+        self.assertTrue(any("swapped" in x for x in w))
+
+    def test_clamped_to_wall_length(self):
+        # west wall is the room length (5 m)
+        s, w = self.openings({"kind": "window", "wall": "west", "from": 4.9, "to": 6.0})
+        o = s["openings"][0]
+        self.assertEqual((o["from"], o["to"]), (4.7, 5))
+        s, w = self.openings({"kind": "window", "wall": "north", "from": 3.0, "to": 6.0})
+        self.assertEqual(s["openings"][0]["to"], 4)  # north wall is the width (4 m)
+
+    def test_door_heights(self):
+        s, w = self.openings({"kind": "door", "wall": "south", "from": 1, "to": 2, "bottom": 0.5})
+        o = s["openings"][0]
+        self.assertEqual((o["bottom"], o["top"]), (0, 2.05))
+        self.assertTrue(any("door starts at the floor" in x for x in w))
+
+    def test_window_heights(self):
+        s, _ = self.openings({"kind": "window", "wall": "north", "from": 1, "to": 2})
+        self.assertEqual((s["openings"][0]["bottom"], s["openings"][0]["top"]), (0.9, 2.2))
+        s, w = self.openings({"kind": "window", "wall": "north", "from": 1, "to": 2, "bottom": 2.5, "top": 3})
+        o = s["openings"][0]
+        self.assertEqual((o["bottom"], o["top"]), (2.25, 2.55))
+
+    def test_ids_generated_per_kind_and_unique(self):
+        s, _ = self.openings(
+            {"kind": "door", "wall": "south", "from": 0, "to": 1},
+            {"kind": "window", "wall": "north", "from": 0, "to": 1},
+            {"kind": "window", "wall": "north", "from": 2, "to": 3},
+            {"id": "door-1", "kind": "door", "wall": "east", "from": 1, "to": 2},
+        )
+        self.assertEqual([o["id"] for o in s["openings"]], ["door-1", "window-1", "window-2", "door-1-2"])
+
+    def test_overlapping_openings_warned_not_changed(self):
+        a = {"id": "window-1", "kind": "window", "wall": "north", "from": 1, "to": 2, "bottom": 0.9, "top": 2.2}
+        b = {"id": "window-2", "kind": "window", "wall": "north", "from": 1.5, "to": 3, "bottom": 0.9, "top": 2.2}
+        c = {"id": "window-3", "kind": "window", "wall": "south", "from": 1.5, "to": 3, "bottom": 0.9, "top": 2.2}
+        s, w = self.openings(a, b, c)
+        self.assertEqual(s["openings"], [a, b, c])
+        self.assertEqual([x for x in w if "overlap" in x], ['"window-1" and "window-2" overlap on the north wall'])
+
+
+class ObjectRules(unittest.TestCase):
+    def one(self, room=None, **fields):
+        scene = base_scene(objects=[obj(**fields)])
+        if room:
+            scene["room"] = room
+        s, w = clean(scene)
+        return s["objects"][0], w
+
+    def test_unknown_type(self):
+        o, w = self.one(type="lava-lamp", label="Lava lamp")
+        self.assertEqual((o["type"], o["label"]), ("other", "Lava lamp"))
+        self.assertIn("\"Lava lamp\": unknown type 'lava-lamp', drawn as a box", w)
+
+    def test_missing_size_uses_default(self):
+        o, w = self.one(type="bed", size=None)
+        self.assertEqual(o["size"], [1.0, 2.05, 0.5])
+        o, w = self.one(type="desk", size=[1, "x", 2])
+        self.assertEqual(o["size"], [1.4, 0.7, 0.75])
+
+    def test_rot_snapped(self):
+        self.assertEqual(self.one(rot=100)[0]["rot"], 90)
+        self.assertEqual(self.one(rot=-90)[0]["rot"], 270)
+        self.assertEqual(self.one(rot=360)[0]["rot"], 0)
+        o, w = self.one(rot=-90)
+        self.assertEqual(w, [])
+
+    def test_clamped_into_room_with_warning(self):
+        o, w = self.one(at=[0, 0], size=[1, 1, 1])
+        self.assertEqual(o["at"], [0.5, 0.5])
+        self.assertTrue(any("outside the room" in x for x in w))
+
+    def test_small_move_no_warning(self):
+        o, w = self.one(at=[0.22, 2.5], size=[0.5, 0.4, 0.4])
+        self.assertEqual(o["at"], [0.25, 2.5])
+        self.assertEqual(w, [])
+
+    def test_footprint_swapped_for_rot_90(self):
+        # 2 m wide, 0.5 m deep, turned to face east: covers 0.5 m along x and 2 m along z.
+        o, w = self.one(type="wardrobe", at=[0, 2.5], size=[2, 0.5, 2], rot=90)
+        self.assertEqual(o["at"], [0.25, 2.5])
+        o, w = self.one(type="wardrobe", at=[2, 0], size=[2, 0.5, 2], rot=90)
+        self.assertEqual(o["at"], [2, 1])
+
+    def test_size_limits_after_rotation(self):
+        room = {"width": 3, "length": 6, "height": 2.6}
+        o, w = self.one(room=room, type="kitchen-counter", at=[0.3, 3], size=[5, 0.6, 0.9], rot=90)
+        self.assertEqual(o["size"], [5, 0.6, 0.9])  # along the 6 m wall: fits
+        o, w = self.one(room=room, type="kitchen-counter", at=[1.5, 0.3], size=[5, 0.6, 0.9], rot=0)
+        self.assertEqual(o["size"][0], 3)  # along the 3 m wall: cut to 3
+        self.assertTrue(any("size made to fit" in x for x in w))
+        o, w = self.one(room=room, at=[1, 1], size=[0.5, 0.5, 4])
+        self.assertEqual(o["size"][2], 2.6)
+
+    def test_missing_at_goes_to_centre(self):
+        o, w = self.one(at=None)
+        self.assertEqual(o["at"], [2, 2.5])
+        self.assertTrue(any("middle of the room" in x for x in w))
+
+    def test_elevation_clamped(self):
+        self.assertEqual(self.one(elevation=-1)[0]["elevation"], 0)
+        self.assertEqual(self.one(elevation=9)[0]["elevation"], 2.6)
+
+    def test_ceiling_light_hangs_from_ceiling(self):
+        o, w = self.one(type="ceiling-light", size=[0.4, 0.4, 0.1], elevation=0)
+        self.assertEqual(o["elevation"], 2.5)
+        self.assertTrue(any("ceiling light" in x for x in w))
+
+    def test_ids_slugged_and_unique(self):
+        s, _ = clean(base_scene(objects=[
+            obj(id=None, type="chair", label="Chair"),
+            obj(id=None, type="chair", label="Chair"),
+            obj(id="Desk Chair!", type="chair", label="x"),
+            obj(id=None, type="plant", label="Bücherregal"),
+        ]))
+        self.assertEqual([o["id"] for o in s["objects"]], ["chair", "chair-2", "desk-chair", "bucherregal"])
+
+    def test_label_default_and_length(self):
+        o, _ = self.one(label=None, type="desk")
+        self.assertEqual(o["label"], "desk")
+        o, _ = self.one(label="x" * 100)
+        self.assertEqual(len(o["label"]), 60)
+
+    def test_colours(self):
+        o, w = self.one(color="#AABBCC")
+        self.assertEqual(o["color"], "#aabbcc")
+        o, w = self.one(color="red")
+        self.assertNotIn("color", o)
+        self.assertTrue(any("colour" in x for x in w))
+
+    def test_notes_cut(self):
+        o, _ = self.one(notes="n" * 300)
+        self.assertEqual(len(o["notes"]), 200)
+
+
+class OverlapAndErrors(unittest.TestCase):
+    def test_overlap_warning(self):
+        s, w = clean(base_scene(objects=[
+            obj(id="bed", type="bed", label="Bed", at=[1, 1.5], size=[1, 2, 0.5]),
+            obj(id="wardrobe", type="wardrobe", label="Wardrobe", at=[1.2, 1.5], size=[1, 0.6, 2]),
+            obj(id="rug", type="rug", label="Rug", at=[1, 1.5], size=[1.6, 1, 0.01]),
+            obj(id="tv", type="tv", label="TV", at=[1, 1.5], size=[1, 0.1, 0.6], elevation=1.2),
+        ]))
+        overlaps = [x for x in w if "overlap" in x]
+        self.assertEqual(overlaps, ['"Bed" and "Wardrobe" overlap by 0.48 m²'])
+        self.assertEqual(s["objects"][0]["at"], [1, 1.5])  # not changed
+
+    def test_empty_scene_is_an_error(self):
+        with self.assertRaises(twin.Fail):
+            clean(base_scene())
+
+    def test_wrong_version_is_an_error(self):
+        with self.assertRaises(twin.Fail):
+            clean(base_scene(version=2, objects=[obj()]))
+
+    def test_top_level_fields(self):
+        s, _ = clean({"objects": [obj()], "name": "n" * 100, "units": "cm",
+                      "confidence": {"room_size": "guess", "notes": ["a"] * 15}, "source": {"x": 1}})
+        self.assertEqual((s["version"], s["units"], len(s["name"])), (1, "m", 80))
+        self.assertEqual(s["confidence"]["room_size"], "estimated")
+        self.assertEqual(len(s["confidence"]["notes"]), 12)
+        self.assertEqual(s["source"], {"x": 1})
+        self.assertEqual(list(s), ["version", "name", "units", "room", "openings", "objects", "confidence", "source"])
+
+
+# ---------------------------------------------------------------------------
+# check / bundle / new on disk
+# ---------------------------------------------------------------------------
+
+class CheckOnDisk(TempSpaces):
+    def test_clean_scene_not_rewritten(self):
+        compact = json.dumps(json.loads(SAMPLE.read_text(encoding="utf-8")))  # same data, different layout
+        path = self.write_scene("room", None, text=compact)
+        code, out = run("check", "room")
+        self.assertEqual(code, 0, out)
+        self.assertEqual(path.read_text(encoding="utf-8"), compact)
+        self.assertNotIn("tidied", out)
+
+    def test_changed_scene_written_in_format(self):
+        path = self.write_scene("room", base_scene(objects=[obj(rot=91)]))
+        code, out = run("check", "room")
+        self.assertEqual(code, 0, out)
+        text = path.read_text(encoding="utf-8")
+        self.assertEqual(text, twin.scene_text(json.loads(text)))
+        self.assertIn('\n  "version": 1,', text)
+        self.assertIn("tidied", out)
+
+    def test_report_line(self):
+        self.write_scene("room", base_scene(objects=[obj(type="lava-lamp", label="Lava lamp")]))
+        code, out = run("check", "room")
+        self.assertTrue(out.startswith("OK  Test room · 4 × 5 m · 1 object · 0 doors/windows · room size estimated"), out)
+        self.assertIn("warning: \"Lava lamp\": unknown type 'lava-lamp', drawn as a box", out)
+
+    def test_missing_and_broken_files(self):
+        code, out = run("check", "nothing-here")
+        self.assertEqual(code, 1)
+        self.write_scene("broken", None, text="{oops")
+        code, out = run("check", "broken")
+        self.assertEqual(code, 1)
+        self.assertIn("isn't valid JSON", out)
+
+    def test_error_exit_and_file_untouched(self):
+        path = self.write_scene("empty", base_scene())
+        before = path.read_text()
+        code, out = run("check", "empty")
+        self.assertEqual(code, 1)
+        self.assertEqual(path.read_text(), before)
+
+
+class NameTests(TempSpaces):
+    def test_invalid_names(self):
+        for bad in ("../x", "My Room", "", "-room", "a" * 41, "room/../../etc"):
+            for cmd in ("new", "prepare", "check", "bundle"):
+                code, out = run(cmd, bad)
+                self.assertEqual(code, 1, (cmd, bad, out))
+                self.assertIn("can't be used as a space name", out)
+        self.assertEqual(list(self.spaces.iterdir()), [])
+        self.assertFalse((Path(self.tmp) / "x").exists())
+
+
+class BundleTests(TempSpaces):
+    def html_scene(self, html_text):
+        m = re.search(r'<script id="twin-scene" type="application/json">(.*?)</script>', html_text, re.S)
+        return m.group(1)
+
+    def test_bundle_inserts_scene(self):
+        self.write_scene("room", json.loads(SAMPLE.read_text()))
+        code, out = run("bundle", "room")
+        self.assertEqual(code, 0, out)
+        html_text = (self.spaces / "room" / "twin.html").read_text(encoding="utf-8")
+        self.assertNotIn("__TWIN_SCENE__", html_text)
+        self.assertNotIn("__TWIN_TITLE__", html_text)
+        self.assertEqual(json.loads(self.html_scene(html_text)), json.loads(SAMPLE.read_text()))
+        self.assertIn("'__TWIN_' + 'SCENE__'", html_text)  # the viewer's empty-template check survives
+        self.assertIn("<title>Sample room Twin</title>", html_text)
+
+    def test_script_breaking_text_round_trips(self):
+        nasty = 'Shelf </script><script>alert(1)</script> <!-- <b>'
+        self.write_scene("room", base_scene(name="Tom & Jerry <3", objects=[obj(label=nasty, notes=nasty)]))
+        code, out = run("bundle", "room")
+        self.assertEqual(code, 0, out)
+        html_text = (self.spaces / "room" / "twin.html").read_text(encoding="utf-8")
+        inside = self.html_scene(html_text)
+        self.assertNotIn("</", inside)
+        self.assertNotIn("<", inside)
+        data = json.loads(inside)
+        self.assertEqual(data["objects"][0]["label"], nasty[:60])
+        self.assertEqual(data["objects"][0]["notes"], nasty)
+        self.assertIn("<title>Tom &amp; Jerry &lt;3 Twin</title>", html_text)
+        self.assertEqual(html_text.count('<script id="twin-scene"'), 1)
+
+    def test_bundle_stops_on_errors(self):
+        self.write_scene("room", base_scene())
+        code, out = run("bundle", "room")
+        self.assertEqual(code, 1)
+        self.assertFalse((self.spaces / "room" / "twin.html").exists())
+
+    def test_damaged_template(self):
+        with self.assertRaises(twin.Fail):
+            twin.render("<html>no markers</html>", base_scene(objects=[obj()]))
+        tpl = (ROOT / "viewer" / "template.html").read_text(encoding="utf-8")
+        with self.assertRaises(twin.Fail):
+            twin.render(tpl + tpl, base_scene(objects=[obj()]))
+
+    def test_template_has_exactly_one_of_each_marker(self):
+        tpl = (ROOT / "viewer" / "template.html").read_text(encoding="utf-8")
+        self.assertEqual(tpl.count("__TWIN_SCENE__"), 1)
+        self.assertEqual(tpl.count("__TWIN_TITLE__"), 1)
+
+
+class NewTests(TempSpaces):
+    def test_new_creates_folders_and_notes(self):
+        code, out = run("new", "my-room")
+        self.assertEqual(code, 0)
+        d = self.spaces / "my-room"
+        self.assertTrue((d / "photos").is_dir())
+        self.assertTrue((d / "plan").is_dir())
+        self.assertEqual((d / "notes.txt").read_text(encoding="utf-8"), twin.NOTES_TEMPLATE)
+        self.assertIn(str(d / "photos"), out)
+
+    def test_new_does_not_overwrite(self):
+        run("new", "my-room")
+        notes = self.spaces / "my-room" / "notes.txt"
+        notes.write_text("The room is 3 m wide.\n", encoding="utf-8")
+        code, out = run("new", "my-room")
+        self.assertEqual(code, 0)
+        self.assertIn("already exists", out)
+        self.assertEqual(notes.read_text(encoding="utf-8"), "The room is 3 m wide.\n")
+
+
+# ---------------------------------------------------------------------------
+# prepare
+# ---------------------------------------------------------------------------
+
+class PrepareTests(TempSpaces):
+    def setUp(self):
+        super().setUp()
+        run("new", "room")
+        self.photos = self.spaces / "room" / "photos"
+        self.plan = self.spaces / "room" / "plan"
+        self.work = self.spaces / "room" / "work"
+
+    def test_no_photos(self):
+        code, out = run("prepare", "room")
+        self.assertEqual(code, 1)
+        self.assertIn("No photos in", out)
+
+    def test_too_many_photos(self):
+        for i in range(21):
+            (self.photos / f"p{i:02}.jpg").write_bytes(b"")
+        code, out = run("prepare", "room")
+        self.assertEqual(code, 1)
+        self.assertIn("20 clearest", out)
+
+    def test_too_many_plan_files(self):
+        make_png(self.photos / "a.png", 8, 8)
+        for i in range(6):
+            (self.plan / f"plan{i}.pdf").write_bytes(b"%PDF-1.4")
+        code, out = run("prepare", "room")
+        self.assertEqual(code, 1)
+        self.assertIn("at most 5", out)
+
+    def test_plan_files_do_not_count_towards_photos(self):
+        for i in range(20):
+            make_png(self.photos / f"p{i:02}.png", 8, 6)
+        (self.plan / "flat.pdf").write_bytes(b"%PDF-1.4")
+        make_png(self.plan / "drawing.png", 10, 8)
+        code, out = run("prepare", "room")
+        self.assertEqual(code, 0, out)
+        self.assertIn("Prepared 20 photos", out)
+        self.assertIn("Floor plan:", out)
+        self.assertIn("spaces/room/plan/flat.pdf", out.replace("\\", "/"))
+        self.assertFalse((self.work / "plan" / "flat.pdf").exists())  # PDFs are listed, not copied
+        self.assertEqual(len(list((self.work / "plan").iterdir())), 1)
+
+    def test_originals_untouched_and_lines_listed(self):
+        make_png(self.photos / "IMG_1.png", 12, 8)
+        before = (self.photos / "IMG_1.png").read_bytes()
+        code, out = run("prepare", "room")
+        self.assertEqual(code, 0, out)
+        self.assertEqual((self.photos / "IMG_1.png").read_bytes(), before)
+        listed = [line for line in out.splitlines() if "/work/" in line.replace("\\", "/")]
+        self.assertEqual(len(listed), 1)
+        shown = Path(listed[0])
+        self.assertTrue(shown.exists() if shown.is_absolute() else (twin.ROOT / shown).exists())
+
+    def test_without_sips_copies_and_asks_for_jpg(self):
+        make_png(self.photos / "a.png", 8, 8)
+        (self.photos / "b.HEIC").write_bytes(b"heic")
+        with mock.patch.object(twin, "have_sips", return_value=False):
+            code, out = run("prepare", "room")
+        self.assertEqual(code, 0, out)
+        self.assertTrue((self.work / "a.png").exists())
+        self.assertIn("b.HEIC: please export this photo as JPG", out)
+
+    def test_without_sips_only_heic_fails(self):
+        (self.photos / "b.heic").write_bytes(b"heic")
+        with mock.patch.object(twin, "have_sips", return_value=False):
+            code, out = run("prepare", "room")
+        self.assertEqual(code, 1)
+
+    @unittest.skipUnless(HAVE_SIPS, "needs macOS sips")
+    def test_rotated_photo_comes_out_upright(self):
+        # Pixels are 40 wide × 20 high, left half red; the tag says "turn 90° clockwise to view".
+        make_rotated_jpeg(self.photos / "phone.jpg", 40, 20, 6)
+        code, out = run("prepare", "room")
+        self.assertEqual(code, 0, out)
+        result = self.work / "phone.jpg"
+        w, h, pixel = bmp_pixel_rows(result, self.tmp)
+        self.assertEqual((w, h), (20, 40))
+        r, g, b = pixel(10, 5)    # top: the old left half (red)
+        self.assertGreater(r, 150); self.assertLess(b, 100)
+        r, g, b = pixel(10, 35)   # bottom: the old right half (blue)
+        self.assertGreater(b, 150); self.assertLess(r, 100)
+        self.assertIn(twin.jpeg_orientation(result.read_bytes())[0], (1,))
+
+    @unittest.skipUnless(HAVE_SIPS, "needs macOS sips")
+    def test_large_photo_resized_and_plan_kept_larger(self):
+        make_png(self.photos / "big.png", 2000, 1000)
+        make_png(self.photos / "small.png", 300, 200)
+        make_png(self.plan / "plan.png", 3000, 1500)
+        code, out = run("prepare", "room")
+        self.assertEqual(code, 0, out)
+        self.assertEqual(twin.pixel_size(self.work / "big.jpg"), (1568, 784))
+        self.assertEqual(twin.pixel_size(self.work / "small.jpg"), (300, 200))  # never enlarged
+        self.assertEqual(twin.pixel_size(self.work / "plan" / "plan.jpg"), (2576, 1288))
+
+    @unittest.skipUnless(HAVE_SIPS, "needs macOS sips")
+    def test_same_base_name_kept_apart_and_old_copies_cleared(self):
+        make_png(self.photos / "IMG_1.png", 8, 8)
+        make_rotated_jpeg(self.photos / "IMG_1.jpeg", 8, 8, 1)  # same base name, other format
+        self.work.mkdir(exist_ok=True)
+        (self.work / "stale.jpg").write_bytes(b"old")
+        code, out = run("prepare", "room")
+        self.assertEqual(code, 0, out)
+        self.assertFalse((self.work / "stale.jpg").exists())
+        names = sorted(p.name for p in self.work.iterdir() if p.is_file())
+        self.assertEqual(names, ["IMG_1-2.jpg", "IMG_1.jpg"])
+
+
+class OrientationParser(unittest.TestCase):
+    def test_no_exif(self):
+        self.assertEqual(twin.jpeg_orientation(b"\xff\xd8\xff\xd9"), (1, None))
+        self.assertEqual(twin.jpeg_orientation(b"not a jpeg"), (1, None))
+
+
+if __name__ == "__main__":
+    unittest.main()
