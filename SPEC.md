@@ -1,0 +1,280 @@
+# TwinSpace – specification
+
+The contract for everything in this repo. If something here has to change, change this file first.
+
+---
+
+## §1 Folders and files
+
+Each room is a **space**: a folder under `spaces/`.
+
+```
+spaces/<name>/
+  photos/        the person's photos (any names; .jpg .jpeg .png .webp .heic .heif)
+  notes.txt      optional measurements and hints, plain text; lines starting with # are help text and are ignored
+  work/          prepared copies of the photos that Claude looks at (generated, never edited by hand)
+  scene.json     the twin as data (§3)
+  twin.html      the 3D view: viewer + scene in one file (§7)
+```
+
+- `<name>`: lowercase letters, digits and hyphens, 1–40 characters, starting with a letter or digit (`my-room`, `office-2`).
+- Only `spaces/example-room/scene.json` and `spaces/example-room/twin.html` are committed. Everything else under `spaces/` is ignored by git.
+
+`notes.txt` template, written by `twin.py new`:
+
+```
+# Notes for Claude. Lines starting with # are ignored.
+# One real measurement makes every size in your twin more accurate. Examples:
+# The room is 3.6 m wide and 4.2 m long.
+# My desk is 1.4 m long.
+# The ceiling is about 2.5 m high.
+```
+
+---
+
+## §2 Coordinates
+
+All lengths in metres.
+
+```
+            north wall (main window), z = 0
+   (0,0) ┌──────────────────────────────┐ x = width
+         │                              │
+  west   │            room              │   east
+  wall   │                              │   wall
+  x = 0  │                              │
+         └──────────────────────────────┘ z = length
+                    south wall
+```
+
+- **North** is the wall with the main window. If there is no window: the wall opposite the door. If neither helps: the wall in the first photo.
+- `x` runs along the north wall from west (0) to east (`room.width`). Standing in the room and facing north, west is on your left.
+- `z` runs from the north wall (0) to the south wall (`room.length`).
+- Heights are measured from the floor.
+- Rooms are rectangles in version 1. Other shapes are simplified to their bounding rectangle, and `confidence.notes` says so.
+
+---
+
+## §3 Scene format (version 1)
+
+### Example
+
+```json
+{
+  "version": 1,
+  "name": "Student room",
+  "units": "m",
+  "room": { "width": 2.8, "length": 5.1, "height": 2.6, "floor": "#5b4636" },
+  "openings": [
+    { "id": "window-1", "kind": "window", "wall": "north", "from": 0.95, "to": 2.25, "bottom": 0.9, "top": 2.3 },
+    { "id": "door-1", "kind": "door", "wall": "south", "from": 1.65, "to": 2.55, "bottom": 0, "top": 2.05 }
+  ],
+  "objects": [
+    { "id": "desk", "type": "desk", "label": "Desk under the small window",
+      "at": [0.4, 0.85], "size": [1.6, 0.8, 0.75], "rot": 90, "elevation": 0, "color": "#d9b98f" }
+  ],
+  "confidence": { "room_size": "estimated", "notes": ["Ceiling height guessed from the door."] },
+  "source": { "photos": ["IMG_0412.jpg", "IMG_0413.jpg"], "measurements": "none", "made_by": "Claude Opus 5.5",
+              "made_at": "2026-12-01T21:00:00+01:00" }
+}
+```
+
+### `room`
+
+| Field | Meaning |
+|---|---|
+| `width` | length of the north wall (x) |
+| `length` | length of the west wall (z) |
+| `height` | ceiling height |
+| `floor` | optional floor colour `#rrggbb` |
+
+### `openings[]`: doors and windows
+
+| Field | Meaning |
+|---|---|
+| `id` | unique, e.g. `door-1` |
+| `kind` | `door` or `window` |
+| `wall` | `north`, `south`, `west` or `east` |
+| `from`, `to` | position along the wall: x for north/south walls, z for west/east walls |
+| `bottom`, `top` | heights; doors always start at 0 |
+
+### `objects[]`
+
+| Field | Meaning |
+|---|---|
+| `id` | unique, stable, lowercase with hyphens |
+| `type` | one of the types below; anything else becomes `other` |
+| `label` | short, specific name shown in the viewer ("Wardrobe by the door") |
+| `at` | `[x, z]`: centre of the footprint on the floor |
+| `size` | `[w, d, h]` in the object's own frame: width across its front, depth front to back, height |
+| `rot` | the direction its **front** faces: `0` south (+z), `90` east (+x), `180` north (−z), `270` west (−x) |
+| `elevation` | height of its bottom above the floor (a TV on the wall, a monitor on a desk, a shelf on a wall) |
+| `color` | optional main colour `#rrggbb` |
+| `notes` | optional, one short sentence ("partly hidden behind the door in all photos") |
+
+**The front** of a wardrobe is its doors, of a bed its foot end, of a chair or sofa the side you sit facing, of a desk the side you sit at, of a shelf its open side, of a TV or monitor its screen. A wardrobe standing against the north wall has `rot: 0`. A desk against the west wall that you sit at facing the wall has `rot: 90`.
+
+**Types and default sizes** `[w, d, h]` in metres (used when a size is missing):
+
+| type | default | | type | default |
+|---|---|---|---|---|
+| bed | 1.0, 2.05, 0.5 | | tv | 1.2, 0.1, 0.7 |
+| sofa | 2.0, 0.9, 0.85 | | monitor | 0.6, 0.2, 0.45 |
+| armchair | 0.8, 0.8, 0.85 | | floor-lamp | 0.35, 0.35, 1.6 |
+| chair | 0.5, 0.5, 0.9 | | ceiling-light | 0.4, 0.4, 0.08 |
+| desk | 1.4, 0.7, 0.75 | | radiator | 1.2, 0.1, 0.6 |
+| table | 1.4, 0.8, 0.75 | | plant | 0.4, 0.4, 1.0 |
+| coffee-table | 1.0, 0.55, 0.42 | | rug | 1.6, 1.0, 0.01 |
+| wardrobe | 1.2, 0.6, 2.0 | | box | 0.5, 0.4, 0.4 |
+| shelf | 0.8, 0.3, 1.9 | | appliance | 0.6, 0.6, 0.85 |
+| cabinet | 0.8, 0.45, 0.9 | | sink | 0.6, 0.45, 0.85 |
+| nightstand | 0.45, 0.4, 0.5 | | kitchen-counter | 1.8, 0.6, 0.9 |
+| fitness | 0.8, 1.0, 2.0 | | other | 0.5, 0.5, 0.5 |
+
+### `confidence`
+
+- `room_size`: `measured` when the person gave at least one real measurement that the sizes were scaled from, otherwise `estimated`.
+- `notes`: up to 12 short sentences on what is certain and what was guessed or simplified.
+
+### `source`
+
+Written by the skill (§5): which photos were used, which measurements were given (`"none"` if none), which model made the twin if known, and when. The sample room has no `source`; the viewer then labels the twin as a sample.
+
+---
+
+## §4 `tools/twin.py`
+
+Python 3.9+ standard library only. Run from the repo root: `python3 tools/twin.py <command> <name>`. Output is plain, short English lines for a non-developer to read. Exit code 0 when it worked (warnings are fine), 1 when it didn't.
+
+### `new <name>`
+
+Creates `spaces/<name>/photos/` and the `notes.txt` template (§1). If the space exists already, says so and changes nothing. Prints the photos folder path and the next step.
+
+### `prepare <name>`
+
+Makes the copies Claude looks at:
+1. Finds photos in `photos/` (extensions from §1, case-insensitive, sorted by name). None → exit 1 with "No photos in …".
+2. More than 20 → exit 1, asking to keep the 20 clearest.
+3. Writes upright JPEG copies to `work/`, long side at most 1568 px, same base names (`IMG_0412.HEIC` → `work/IMG_0412.jpg`). Originals are never changed.
+   - macOS: use the built-in `sips` (convert HEIC/HEIF, resize, and make sure the copy is upright: phone photos often store rotation as metadata).
+   - Without `sips`: copy JPEG/PNG/WebP files unchanged and list HEIC/HEIF files as "please export as JPG". If none can be used, exit 1.
+4. Prints one line per prepared file (`work/…` path) so Claude knows exactly which files to look at.
+
+### `check <name>`
+
+Reads `scene.json`, cleans it, writes the cleaned version back, and reports. Missing file or invalid JSON → exit 1 with the reason.
+
+**Cleaning rules** (each change that moves or drops something adds a warning):
+
+- `room`: width and length clamped to 1–50 (default 4 and 5), height to 2–8 (default 2.6). `floor` kept only if it is `#rrggbb` (lower-cased).
+- `openings`: `wall` not one of the four → dropped (warning). `kind` not door/window → window. `from` clamped to [0, wall length − 0.3], `to` to [from + 0.3, wall length]; wall length is `width` for north/south, `length` for west/east. Doors: `bottom` = 0, `top` default 2.05. Windows: `bottom` default 0.9, clamped to [0, height − 0.3]; `top` default 2.2. `top` clamped to [bottom + 0.3, height − 0.05]. Missing `id` → `door-1`, `window-2`, ….
+- `objects`: unknown `type` → `other`, label kept (warning). Missing or malformed `size` → type default. `size` clamped: w to [0.05, width], d to [0.01, length], h to [0.01, height]. `rot` snapped to the nearest multiple of 90, then into 0–270. Missing `at` → room centre. `elevation` clamped to [0, height]; a `ceiling-light` always hangs at height − its h. The footprint (w × d, swapped for rot 90/270) must lie inside the room: the centre is clamped, with a warning when it moves more than 5 cm. `id` becomes a slug of `id` or `label` and is made unique (`chair`, `chair-2`). `label` defaults to the type name, max 60 characters. `color` kept only if `#rrggbb`. `notes` max 200 characters.
+- **Overlap warning:** two floor-standing objects (elevation 0, not `rug`, `chair` or `ceiling-light`) whose footprints overlap by more than 0.05 m² → warning naming both. The scene is not changed; Claude decides what's wrong.
+- `confidence.room_size` not measured/estimated → estimated. `notes`: at most 12, each at most 300 characters.
+- `version` = 1, `units` = "m", `name` default "My space", max 80 characters. `source` kept as it is.
+- **Errors (exit 1):** no objects and no openings; `version` present but not 1.
+
+Output example:
+
+```
+OK  Student room · 2.8 × 5.1 m · 9 objects · 2 doors/windows · room size estimated
+warning: "Lava lamp": unknown type 'lava-lamp', drawn as a box
+warning: "Bed" and "Wardrobe" overlap by 0.31 m²
+```
+
+### `bundle <name>`
+
+Runs `check` (stops on errors), then writes `spaces/<name>/twin.html`: `viewer/template.html` with the marker replaced by the scene JSON. Prints the path of `twin.html`.
+
+- Marker in the template: the text `__TWIN_SCENE__` inside `<script id="twin-scene" type="application/json">…</script>`.
+- In the inserted JSON, every `</` is written as `<\/` so the scene can't end the script tag early.
+
+---
+
+## §5 The `build-twin` skill
+
+File: `.claude/skills/build-twin/SKILL.md`. Its description must make Claude use it whenever someone wants a 3D twin or 3D model of a room from photos. It is written for **the person's Claude**, and the person may not be a developer. The skill must make Claude do this:
+
+**Tone:** plain language, short messages, say what you're about to do. Never mention JSON, coordinates or Python to the person unless they ask. Don't change files outside `spaces/`.
+
+1. **Start.** One sentence: what will happen and that it takes a few minutes. If the person named the room ("my bedroom"), use a matching space name (`bedroom`); otherwise use `my-room`. If that space already has a `scene.json`, ask whether to improve the existing twin or start again from the photos.
+2. **Space.** `python3 tools/twin.py new <name>`.
+3. **Photos.** If `photos/` is empty, ask for them in one short message:
+   - 4–12 photos. Stand in each corner and photograph the opposite corner, then one photo of each wall. Daylight or lights on, the door visible.
+   - Where to put them: give the full folder path. On macOS, also open the folder in Finder (`open spaces/<name>/photos`) so they can drag the photos in.
+   - Say "Tell me when they're in."
+   Then wait. Don't continue without photos.
+4. **Prepare.** `python3 tools/twin.py prepare <name>`. If it asks for JPG exports or fewer photos, pass that on in plain words and wait.
+5. **One measurement (optional).** If `notes.txt` has no real lines, ask once: "Do you know one measurement? For example the room's width, or how long your bed or desk is. 'Skip' is fine." Write the answer into `notes.txt`.
+6. **Look.** View every file that `prepare` listed. Before writing the scene, write a short inventory for yourself (not shown to the person unless useful):
+   - which wall is north and why; which photo shows which wall;
+   - doors and windows per wall, with rough positions;
+   - furniture per wall, **deduplicated across photos** (one wardrobe seen in three photos is one wardrobe);
+   - sizes: start from the measurement if there is one, otherwise from known sizes (door about 0.9 × 2.05 m, single bed about 0.9 × 2.0 m, desk height 0.75 m, ceiling about 2.5 m, light switch about 1.05 m high, radiator under a window); make sizes agree with each other across photos;
+   - what you couldn't see and had to guess.
+7. **Write** `spaces/<name>/scene.json` as in §3. Only include what is visible in the photos. Furniture that stands against a wall goes against that wall. Fill `confidence` honestly and fill `source`.
+8. **Bundle.** `python3 tools/twin.py bundle <name>`. Fix every error. Read the warnings: fix real mistakes (overlaps, things pushed back into the room), and leave the ones that are fine.
+9. **Show.** Open `twin.html` (`open` on macOS, `xdg-open` on Linux, `start ""` on Windows). If opening fails, give the full path to double-click.
+10. **Summary.** Three to five lines: room size (measured or estimated), what's in the twin, what was uncertain. Then: "Does anything look wrong? Tell me like 'the bed is against the other wall' and I'll fix it."
+11. **Fix loop.** Change `scene.json` according to what the person says, bundle again, and tell them to reload the page. Repeat until they're happy.
+12. **End.** Tell them: `twin.html` is one file they can keep or send to a friend; it needs internet to load the 3D library. Their photos stay in their folder: apart from this Claude conversation looking at them, TwinSpace sends them nowhere.
+
+If `python3` isn't available: say so plainly and suggest installing Python 3 (on macOS, running `python3` once offers to install it). Don't hand-build `twin.html` instead.
+
+---
+
+## §6 Permissions: `.claude/settings.json`
+
+So the person isn't asked to approve every step, the project settings pre-allow only:
+- running `python3 tools/twin.py` with any arguments;
+- opening files and folders inside `spaces/` with `open` / `xdg-open`;
+- reading, writing and editing files inside `spaces/`.
+
+Nothing else is pre-allowed. Everything else asks as usual.
+
+---
+
+## §7 Viewer: `viewer/template.html`
+
+One file: HTML, inline CSS, one inline `<script type="module">`. Three.js 0.160.0 from jsDelivr through an import map (`three` → `https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js`, `three/addons/` → `…/examples/jsm/`), OrbitControls from the addons. No local imports and no `fetch`, so it works from `file://`.
+
+**Reads the scene** from `<script id="twin-scene" type="application/json">`. If it still contains `__TWIN_SCENE__` → show "This is the empty template. Run `python3 tools/twin.py bundle <name>`." If the JSON is broken → show that, in words. If Three.js can't load → "The 3D library couldn't load. Check your internet connection."
+
+**3D**
+- Floor (`room.floor` or a light oak `#c4a27c`) on a dark plinth; walls 12 cm thick, light warm white, split into segments around openings; windows with a white frame, a sill and transparent glass; doors as wooden panels.
+- **Cutaway:** walls between the camera and the room are hidden, so you always look inside.
+- Furniture: one builder per type, made of simple boxes, cylinders and spheres, recognisable at a glance (bed with mattress, pillow and blanket; wardrobe with door line and handles; shelf with boards and a few books; chair on a star base; monitor with a glowing screen; plant with pot and leaves; radiator ribs; etc.). Unknown types: a plain box. `color` overrides the main colour.
+- Each object is built around its own centre, standing on y = 0, front facing +z. Then `position = (x, elevation, z)` relative to the room's north-west corner, and `rotation.y = rot · π / 180`.
+- Look: see `docs/target-look.png`. Correct colour management, ACES filmic tone mapping (exposure ≈ 0.95), soft shadows, a hemisphere light plus a warm directional "sun" coming through the north side; a ceiling light adds a soft point light.
+- Orbit with the mouse or touch, zoom, no panning, the camera can't go under the floor. **Reset view** button.
+
+**Panels** (right side; below the 3D view on narrow screens)
+- Room: name, `width × length m, ceiling h m`, a badge `measured`/`estimated`, number of objects and doors/windows, and either "Made from N photos by <model>" or "Sample room, written by hand".
+- Selected: click an object (in 3D or in the list) → highlight it and show label, type, size, position in words ("1.20 m from the west wall, 0.80 m from the north wall"), and which way it faces.
+- Objects: the list, clickable.
+- "How sure is this?": the `confidence.notes`.
+
+---
+
+## §8 `AGENTS.md`
+
+For other coding agents (Codex, Cursor, Gemini CLI, …) that read `AGENTS.md` instead of skills: a short file that says what TwinSpace is, that the agent needs to be able to look at image files (otherwise tell the person to switch to a model that can), and "to make a twin, read `.claude/skills/build-twin/SKILL.md` and follow it step by step".
+
+---
+
+## §9 Tests
+
+`tests/test_twin.py`, `unittest`, standard library only, run with `python3 -m unittest`. They never need photos from a real person; they create tiny images when needed (on macOS with `sips`, skipped elsewhere).
+
+At least:
+- the sample scene passes `check` with no warnings and its values don't change;
+- each cleaning rule in §4 (unknown type, clamping into the room, rot snapping and footprint swap, unique ids, bad openings, ceiling light, colours, overlap warning, empty scene error);
+- `bundle` writes a `twin.html` that contains the scene, no `__TWIN_SCENE__` marker, and escapes `</`;
+- `new` creates the folders and doesn't overwrite existing notes;
+- `prepare`: no photos → exit 1; more than 20 → exit 1; on macOS a rotated test photo comes out upright and at most 1568 px.
+
+---
+
+## §10 Models
+
+The skill works with any model that can look at images. Phase 5 tests the same photos with several models and records the results in `docs/model-tests.md`: room size error against real measurements, objects found and missed, objects on the wrong wall, time taken. The README recommends models only from those results.

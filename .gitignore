@@ -1,0 +1,16 @@
+# People's rooms and photos stay on their computer.
+# Only the hand-written sample is part of the repo.
+spaces/*
+!spaces/example-room/
+spaces/*/photos/
+spaces/*/work/
+
+# Secrets (TwinSpace needs none, but just in case)
+.env
+
+# Python
+__pycache__/
+*.pyc
+
+# macOS
+.DS_Store

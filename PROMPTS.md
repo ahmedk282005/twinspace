@@ -1,0 +1,161 @@
+# Prompts for Claude Code (Opus 5.5)
+
+You build TwinSpace yourself in Claude Code, one phase at a time. Claude reads `CLAUDE.md` automatically when it starts in this folder, and `SPEC.md` is the contract it builds against. Paste each prompt as it is, then do the **check** yourself before moving on.
+
+## Before you start
+
+1. **Get the project** (Terminal):
+   ```bash
+   cd ~/projects
+   git clone https://github.com/ahmedk282005/twinspace.git
+   cd twinspace
+   ```
+2. **Start Claude Code** in that folder: `claude`. If it asks whether you trust the folder, say yes.
+3. **Pick the model:** type `/model` and choose **Opus 5.5**. Type `/status` to see which account it uses: with your Claude plan it counts against your plan's limits; with a Console login it spends your API credit.
+4. Python 3 is all the project needs. Check with `python3 --version` (3.9 or newer).
+
+## Tips
+
+- **Plan first for bigger steps.** Add "Plan this first, don't write code yet" to a prompt. Read the plan, correct it, then say "go".
+- **Show Claude what you see.** Take a screenshot (`Cmd + Shift + 4`, then drag over the area) and drag the file from your Desktop into the Claude Code window. Claude can look at it.
+- **After every working phase:** say "Commit and push this phase." Check with `git status` that nothing from your own rooms is listed.
+- **Fresh start between phases:** type `/clear`. `CLAUDE.md` and `SPEC.md` give the new conversation everything it needs.
+- **Stuck for more than ~10 minutes?** Say "This is taking too long. What's the simplest fallback?"
+
+---
+
+## Phase 0 – Make sure Claude understands the plan
+
+```
+Read CLAUDE.md, SPEC.md and PROMPTS.md. Don't write any code yet.
+Explain back to me in at most 8 short lines: what TwinSpace is, how a person uses it, what the
+five phases are, and what "done" means for Phase 1. Then list anything in the SPEC that is
+unclear or that you would do differently, with a reason.
+```
+
+**Check:** the summary matches your idea of the project. If Claude suggests changes, decide now. If you accept one, say "Update SPEC.md with that and commit it."
+
+---
+
+## Phase 1 – The 3D viewer and the sample room
+
+```
+Phase 1. Build viewer/template.html exactly as SPEC §7 describes: one self-contained file,
+Three.js 0.160.0 from jsDelivr through an import map, no local imports, no fetch. Look at
+docs/target-look.png for the style to aim for.
+Also create tools/twin.py with only the "bundle" command for now (SPEC §4): read
+spaces/<name>/scene.json, insert it at the __TWIN_SCENE__ marker with </ escaped, write
+spaces/<name>/twin.html. Full cleaning ("check") comes in Phase 2.
+Run "python3 tools/twin.py bundle example-room" and open the result with "open".
+Plan this first, don't write code yet.
+```
+
+**Check:**
+- In Finder, go to `spaces/example-room/` and **double-click `twin.html`**. The sample room appears in 3D. Also try it in Chrome if your default browser is Safari.
+- Turn the room around: the walls nearest to you disappear so you can always see inside.
+- Click the bed: it's highlighted and the panel shows its size, position and which way it faces. Click an item in the list: same.
+- The window is in the north wall, the door in the south wall, the desk faces the west wall, the bed's head is at the east wall.
+- Make the browser window narrow: the panels move under the 3D view.
+- Open `viewer/template.html` itself: it says it's the empty template.
+
+Anything off? Screenshot it, drag it in, and describe what's wrong.
+
+---
+
+## Phase 2 – Check, prepare and tests
+
+```
+Phase 2. Finish tools/twin.py as SPEC §4 describes: the commands new, prepare and check, with
+every cleaning rule and warning, and make bundle run check first. Standard library only; use
+sips on macOS for prepare, with the fallback from the SPEC.
+Write tests/test_twin.py as in SPEC §9 and run "python3 -m unittest". Then run check and
+bundle on example-room and show me the output.
+```
+
+**Check:**
+- `python3 -m unittest` ends with `OK`.
+- `python3 tools/twin.py check example-room` prints `OK` and no warnings.
+- `python3 tools/twin.py new test-room` creates `spaces/test-room/photos/` and `notes.txt`. Put two of your photos in `photos/`, run `python3 tools/twin.py prepare test-room`, and look at `spaces/test-room/work/`: the copies are upright and smaller. Then delete `spaces/test-room`.
+- `git status` doesn't list `spaces/test-room`.
+
+---
+
+## Phase 3 – The skill that makes a twin
+
+```
+Phase 3. Write .claude/skills/build-twin/SKILL.md so a person's Claude follows SPEC §5 exactly,
+in plain language for non-developers. The description must make Claude pick this skill
+whenever someone wants a 3D twin or model of a room from photos. Also create AGENTS.md
+(SPEC §8) and .claude/settings.json with only the permissions from SPEC §6.
+When done, walk me through what a person would see, message by message, if they start a new
+session and say "make a twin of my room" with no photos yet.
+```
+
+**Check (this is the user test):**
+1. Open a **new Terminal tab**, `cd ~/projects/twinspace`, start `claude`, pick Opus 5.5.
+2. Say: `make a twin of my room`
+3. It should explain in one sentence what happens, create `spaces/my-room/`, open the empty `photos` folder in Finder and ask for photos, with the tips on which photos to take. It should **not** ask you to approve every step, and it should **not** start without photos.
+4. Stop there (`Esc`, then close the tab). Keep `spaces/my-room/` for Phase 4.
+
+If something felt clumsy, go back to the developer session and describe it: "When I tried it as a user, … Improve the skill."
+
+---
+
+## Phase 4 – Your room, for real
+
+**As a user** (new Terminal tab, `claude`, Opus 5.5):
+
+1. Say `make a twin of my room`.
+2. When Finder opens, drag in your photos from `~/Pictures/Room Pics`, then say `done`.
+3. If it asks for a measurement, give one you really know, or measure one now (tape measure or your phone's measuring app). The room's width is the most useful.
+4. Wait for the twin to open. Compare it with your room. Tell Claude what's wrong in normal words ("the wardrobe is next to the door, not by the window") and let it fix it.
+
+**Then as the developer** (back in the developer session):
+
+```
+Phase 4. I just made a twin of my room in a separate session (spaces/my-room). These things
+were wrong before I corrected them:
+- <list what you had to correct>
+Improve .claude/skills/build-twin/SKILL.md (and SPEC §5 if the workflow itself must change) so a
+fresh session gets these right the first time. Don't edit spaces/my-room/scene.json by hand:
+the fix has to be in the instructions. Explain what you changed and why it should help.
+```
+
+Then test the improvement: delete `spaces/my-room/scene.json` and `twin.html` (keep the photos), start a fresh user session, and make the twin again. Repeat once or twice.
+
+**Check:** a fresh session gets your room right enough that you'd recognise it without corrections. `git status` never shows `spaces/my-room`.
+
+---
+
+## Phase 5 – Model test, README, ready to share
+
+**Model test.** Measure your room's real width, length and height first. Then, for each model you want to compare (at least Opus 5.5 and Sonnet 5.5; Haiku 5.5 too if you're curious):
+
+1. Copy your photos into a new space for that model (for example `spaces/room-sonnet/photos/`). Use **no** measurement, so you see how well each model estimates on its own.
+2. Fresh user session, `/model` → that model, `make a twin of room-sonnet`.
+3. Note: room size it guessed, objects it missed, objects on the wrong wall, how long it took.
+
+Then in the developer session:
+
+```
+Phase 5. Here are the results of my model test, with my room's real size (W × L × H):
+<paste your notes>
+Write docs/model-tests.md as a small table with these results. Then write README.md for people
+who want to make a twin: what TwinSpace is (one sentence), what they need (Claude Code or
+another coding agent with a model that can see images, Python 3), the steps (download, open
+in Claude, say "make a twin of my room"), photo tips, which models to use based only on my
+test results, privacy (photos stay in their folder and only go to their own Claude
+conversation), limits (rectangular rooms, estimated
+sizes, needs internet for the 3D library). Use a screenshot of the sample room, not my room.
+Update the Status list in CLAUDE.md.
+```
+
+**Check:** read the README as if you'd never seen the project. Could a friend follow it without asking you anything? Then decide: make the repo public, and pick a license (MIT, like TwinFloor?).
+
+---
+
+## Later (not now)
+
+- **Upload website:** people upload photos on your site, and the server builds the twin with your API key (never with your Claude subscription: Anthropic's terms don't allow serving other people through a personal plan). Needs invite codes, limits, deleting photos after the build, and a tunnel or a small server.
+- **Edit mode:** move, rotate, add and remove furniture in the 3D view, saved back into `scene.json`.
+- **Smart-home suggestions:** Claude reads the twin and suggests sensors, lights and devices for this room, placed in 3D, with reasons.
