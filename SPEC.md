@@ -17,7 +17,7 @@ spaces/<name>/
   twin.html      the 3D view: viewer + scene in one file (§7)
 ```
 
-- `<name>`: lowercase letters, digits and hyphens, 1–40 characters, starting with a letter or digit (`my-room`, `office-2`).
+- `<name>`: lowercase letters, digits and hyphens, 1–40 characters, starting with a letter or digit (`my-room`, `office-2`). Every `twin.py` command checks the name first and exits 1 with a plain explanation if it doesn't match, so nothing can be read or written outside `spaces/`.
 - Only `spaces/example-room/scene.json` and `spaces/example-room/twin.html` are committed. Everything else under `spaces/` is ignored by git.
 
 `notes.txt` template, written by `twin.py new`:
@@ -51,6 +51,8 @@ All lengths in metres.
 - `x` runs along the north wall from west (0) to east (`room.width`). Standing in the room and facing north, west is on your left.
 - `z` runs from the north wall (0) to the south wall (`room.length`).
 - Heights are measured from the floor.
+- `width` and `length` are the **inside** sizes of the room. Walls are drawn outward from these edges, so an object whose back touches x = 0 really touches the inside of the west wall.
+- These names are internal. "North" is the window wall, not the compass direction. Anything shown to the person says which wall it means (for example "window wall", "door wall"), never just "north" or "west" on its own.
 - Rooms are rectangles in version 1. Other shapes are simplified to their bounding rectangle, and `confidence.notes` says so.
 
 ---
@@ -162,13 +164,17 @@ Makes the copies Claude looks at:
 
 ### `check <name>`
 
-Reads `scene.json`, cleans it, writes the cleaned version back, and reports. Missing file or invalid JSON → exit 1 with the reason.
+Reads `scene.json`, cleans it, and reports. Missing file or invalid JSON → exit 1 with the reason.
+
+**Writing back:** the cleaned scene is written as JSON with 2-space indentation, keys in the order of §3, UTF-8, ending in a newline. The file is written **only if the cleaned scene differs** from what was read (compared as data, not as text), so a clean scene's file stays untouched. The committed sample is stored in exactly this format.
+
+**Cleaning order:** `room` first, then `openings`, then `objects` (within each object: `type`, `size` defaults, `rot`, then size limits, then position), then the overlap warnings, then `confidence` and the top-level fields.
 
 **Cleaning rules** (each change that moves or drops something adds a warning):
 
 - `room`: width and length clamped to 1–50 (default 4 and 5), height to 2–8 (default 2.6). `floor` kept only if it is `#rrggbb` (lower-cased).
-- `openings`: `wall` not one of the four → dropped (warning). `kind` not door/window → window. `from` clamped to [0, wall length − 0.3], `to` to [from + 0.3, wall length]; wall length is `width` for north/south, `length` for west/east. Doors: `bottom` = 0, `top` default 2.05. Windows: `bottom` default 0.9, clamped to [0, height − 0.3]; `top` default 2.2. `top` clamped to [bottom + 0.3, height − 0.05]. Missing `id` → `door-1`, `window-2`, ….
-- `objects`: unknown `type` → `other`, label kept (warning). Missing or malformed `size` → type default. `size` clamped: w to [0.05, width], d to [0.01, length], h to [0.01, height]. `rot` snapped to the nearest multiple of 90, then into 0–270. Missing `at` → room centre. `elevation` clamped to [0, height]; a `ceiling-light` always hangs at height − its h. The footprint (w × d, swapped for rot 90/270) must lie inside the room: the centre is clamped, with a warning when it moves more than 5 cm. `id` becomes a slug of `id` or `label` and is made unique (`chair`, `chair-2`). `label` defaults to the type name, max 60 characters. `color` kept only if `#rrggbb`. `notes` max 200 characters.
+- `openings`: `wall` not one of the four → dropped (warning). `kind` not door/window → window. If `from` > `to`, the two are swapped (warning). `from` clamped to [0, wall length − 0.3], `to` to [from + 0.3, wall length]; wall length is `width` for north/south, `length` for west/east. Doors: `bottom` = 0, `top` default 2.05. Windows: `bottom` default 0.9, clamped to [0, height − 0.3]; `top` default 2.2. `top` clamped to [bottom + 0.3, height − 0.05]. Missing `id` → `door-1`, `window-2`, …. **Overlapping openings:** two openings on the same wall whose `from`–`to` ranges overlap → warning naming both; the scene is not changed (the viewer copes, see §7), Claude decides which is wrong.
+- `objects`: unknown `type` → `other`, label kept (warning). Missing or malformed `size` → type default. `rot` snapped to the nearest multiple of 90, then into 0–270. **Then** `size` is clamped along the room axes it actually covers: for rot 0/180, w to [0.05, width] and d to [0.01, length]; for rot 90/270, w to [0.05, length] and d to [0.01, width]. h to [0.01, height]. Missing `at` → room centre. `elevation` clamped to [0, height]; a `ceiling-light` always hangs at height − its h. The footprint (w × d, swapped for rot 90/270) must lie inside the room: the centre is clamped, with a warning when it moves more than 5 cm. `id` becomes a slug of `id` or `label` and is made unique (`chair`, `chair-2`). `label` defaults to the type name, max 60 characters. `color` kept only if `#rrggbb`. `notes` max 200 characters.
 - **Overlap warning:** two floor-standing objects (elevation 0, not `rug`, `chair` or `ceiling-light`) whose footprints overlap by more than 0.05 m² → warning naming both. The scene is not changed; Claude decides what's wrong.
 - `confidence.room_size` not measured/estimated → estimated. `notes`: at most 12, each at most 300 characters.
 - `version` = 1, `units` = "m", `name` default "My space", max 80 characters. `source` kept as it is.
@@ -187,7 +193,9 @@ warning: "Bed" and "Wardrobe" overlap by 0.31 m²
 Runs `check` (stops on errors), then writes `spaces/<name>/twin.html`: `viewer/template.html` with the marker replaced by the scene JSON. Prints the path of `twin.html`.
 
 - Marker in the template: the text `__TWIN_SCENE__` inside `<script id="twin-scene" type="application/json">…</script>`.
-- In the inserted JSON, every `</` is written as `<\/` so the scene can't end the script tag early.
+- `bundle` replaces **only that one occurrence**: the marker inside the `twin-scene` tag, found by the tag, not a global text replace. If the tag or marker isn't found exactly once, exit 1 ("The viewer template is damaged").
+- The viewer's own code must never contain the full marker text; it builds it in pieces (`'__TWIN_' + 'SCENE__'`) to detect the empty template.
+- In the inserted JSON, every `<` is written as `<` (still valid JSON), so the scene can't end the script tag early or open an HTML comment. In particular no `</` appears.
 
 ---
 
@@ -241,16 +249,17 @@ One file: HTML, inline CSS, one inline `<script type="module">`. Three.js 0.160.
 **Reads the scene** from `<script id="twin-scene" type="application/json">`. If it still contains `__TWIN_SCENE__` → show "This is the empty template. Run `python3 tools/twin.py bundle <name>`." If the JSON is broken → show that, in words. If Three.js can't load → "The 3D library couldn't load. Check your internet connection."
 
 **3D**
-- Floor (`room.floor` or a light oak `#c4a27c`) on a dark plinth; walls 12 cm thick, light warm white, split into segments around openings; windows with a white frame, a sill and transparent glass; doors as wooden panels.
+- Floor (`room.floor` or a light oak `#c4a27c`) on a dark plinth; walls 12 cm thick, **built outward** from the room edges (§2), light warm white, split into segments around openings (overlapping openings on one wall are merged into one hole for drawing); windows with a white frame, a sill and transparent glass; doors as wooden panels.
 - **Cutaway:** walls between the camera and the room are hidden, so you always look inside.
 - Furniture: one builder per type, made of simple boxes, cylinders and spheres, recognisable at a glance (bed with mattress, pillow and blanket; wardrobe with door line and handles; shelf with boards and a few books; chair on a star base; monitor with a glowing screen; plant with pot and leaves; radiator ribs; etc.). Unknown types: a plain box. `color` overrides the main colour.
 - Each object is built around its own centre, standing on y = 0, front facing +z. Then `position = (x, elevation, z)` relative to the room's north-west corner, and `rotation.y = rot · π / 180`.
-- Look: see `docs/target-look.png`. Correct colour management, ACES filmic tone mapping (exposure ≈ 0.95), soft shadows, a hemisphere light plus a warm directional "sun" coming through the north side; a ceiling light adds a soft point light.
+- **Wall labels:** each wall gets a small, readable label in 3D (for example "N · window wall", "S · door wall", "W", "E"), so "1.20 m from the west wall" in the panel can be matched to the room.
+- Look: see `docs/target-look.png`. Copy the 3D style and the panel layout. The screenshot's top bar (space picker, "Rebuild twin") is from the old prototype and is **not** built: a static file can't rebuild itself. The top bar has only the name "TwinSpace" and **Reset view**. Correct colour management, ACES filmic tone mapping (exposure ≈ 0.95), soft shadows, a hemisphere light plus a warm directional "sun" coming through the north side; a ceiling light adds a soft point light.
 - Orbit with the mouse or touch, zoom, no panning, the camera can't go under the floor. **Reset view** button.
 
 **Panels** (right side; below the 3D view on narrow screens)
 - Room: name, `width × length m, ceiling h m`, a badge `measured`/`estimated`, number of objects and doors/windows, and either "Made from N photos by <model>" or "Sample room, written by hand".
-- Selected: click an object (in 3D or in the list) → highlight it and show label, type, size, position in words ("1.20 m from the west wall, 0.80 m from the north wall"), and which way it faces.
+- Selected: click an object (in 3D or in the list) → highlight it and show label, type, size, position in words that name the wall plainly ("1.20 m from the west wall (left of the window), 0.80 m from the window wall"), and which way it faces ("faces the door wall").
 - Objects: the list, clickable.
 - "How sure is this?": the `confidence.notes`.
 
@@ -268,8 +277,10 @@ For other coding agents (Codex, Cursor, Gemini CLI, …) that read `AGENTS.md` i
 
 At least:
 - the sample scene passes `check` with no warnings and its values don't change;
-- each cleaning rule in §4 (unknown type, clamping into the room, rot snapping and footprint swap, unique ids, bad openings, ceiling light, colours, overlap warning, empty scene error);
-- `bundle` writes a `twin.html` that contains the scene, no `__TWIN_SCENE__` marker, and escapes `</`;
+- each cleaning rule in §4 (unknown type, clamping into the room, rot snapping and footprint swap, size limits after rotation, unique ids, bad openings, swapped `from`/`to`, overlapping openings, ceiling light, colours, overlap warning, empty scene error);
+- `check` doesn't rewrite a scene that is already clean (file unchanged), and writes the §4 format when it does;
+- an invalid space name (`../x`, `My Room`) → exit 1, nothing written;
+- `bundle` writes a `twin.html` that contains the scene, no `__TWIN_SCENE__` marker, no `</` inside the scene, and a scene containing `</script>` and `<!--` still round-trips; the viewer's own empty-template check survives bundling;
 - `new` creates the folders and doesn't overwrite existing notes;
 - `prepare`: no photos → exit 1; more than 20 → exit 1; on macOS a rotated test photo comes out upright and at most 1568 px.
 

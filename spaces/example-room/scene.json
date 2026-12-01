@@ -2,26 +2,213 @@
   "version": 1,
   "name": "Sample room",
   "units": "m",
-  "room": { "width": 3.6, "length": 4.2, "height": 2.6 },
+  "room": {
+    "width": 3.6,
+    "length": 4.2,
+    "height": 2.6
+  },
   "openings": [
-    { "id": "window-1", "kind": "window", "wall": "north", "from": 1.0, "to": 2.6, "bottom": 0.9, "top": 2.2 },
-    { "id": "door-1", "kind": "door", "wall": "south", "from": 2.5, "to": 3.4, "bottom": 0.0, "top": 2.05 }
+    {
+      "id": "window-1",
+      "kind": "window",
+      "wall": "north",
+      "from": 1.0,
+      "to": 2.6,
+      "bottom": 0.9,
+      "top": 2.2
+    },
+    {
+      "id": "door-1",
+      "kind": "door",
+      "wall": "south",
+      "from": 2.5,
+      "to": 3.4,
+      "bottom": 0.0,
+      "top": 2.05
+    }
   ],
   "objects": [
-    { "id": "radiator", "type": "radiator", "label": "Radiator under the window", "at": [1.8, 0.08], "size": [1.2, 0.1, 0.6], "rot": 0, "elevation": 0.12 },
-    { "id": "desk", "type": "desk", "label": "Desk on the west wall", "at": [0.35, 1.25], "size": [1.4, 0.7, 0.75], "rot": 90, "elevation": 0 },
-    { "id": "monitor", "type": "monitor", "label": "Monitor", "at": [0.15, 1.25], "size": [0.6, 0.2, 0.45], "rot": 90, "elevation": 0.75 },
-    { "id": "desk-chair", "type": "chair", "label": "Desk chair", "at": [1.0, 1.25], "size": [0.55, 0.55, 1.0], "rot": 270, "elevation": 0 },
-    { "id": "bed", "type": "bed", "label": "Bed, head on the east wall", "at": [2.57, 1.6], "size": [1.4, 2.05, 0.5], "rot": 270, "elevation": 0 },
-    { "id": "nightstand", "type": "nightstand", "label": "Nightstand", "at": [3.4, 0.6], "size": [0.45, 0.4, 0.5], "rot": 270, "elevation": 0 },
-    { "id": "wardrobe", "type": "wardrobe", "label": "Wardrobe by the door", "at": [0.3, 3.5], "size": [1.2, 0.6, 2.1], "rot": 90, "elevation": 0 },
-    { "id": "shelf", "type": "shelf", "label": "Bookshelf", "at": [1.4, 4.05], "size": [0.8, 0.3, 1.9], "rot": 180, "elevation": 0 },
-    { "id": "rug", "type": "rug", "label": "Rug", "at": [1.7, 3.0], "size": [1.6, 1.0, 0.01], "rot": 0, "elevation": 0 },
-    { "id": "plant", "type": "plant", "label": "Plant in the corner", "at": [0.25, 0.25], "size": [0.4, 0.4, 1.0], "rot": 0, "elevation": 0 },
-    { "id": "ceiling-light", "type": "ceiling-light", "label": "Ceiling light", "at": [1.8, 2.1], "size": [0.4, 0.4, 0.08], "rot": 0, "elevation": 2.52 }
+    {
+      "id": "radiator",
+      "type": "radiator",
+      "label": "Radiator under the window",
+      "at": [
+        1.8,
+        0.08
+      ],
+      "size": [
+        1.2,
+        0.1,
+        0.6
+      ],
+      "rot": 0,
+      "elevation": 0.12
+    },
+    {
+      "id": "desk",
+      "type": "desk",
+      "label": "Desk on the west wall",
+      "at": [
+        0.35,
+        1.25
+      ],
+      "size": [
+        1.4,
+        0.7,
+        0.75
+      ],
+      "rot": 90,
+      "elevation": 0
+    },
+    {
+      "id": "monitor",
+      "type": "monitor",
+      "label": "Monitor",
+      "at": [
+        0.15,
+        1.25
+      ],
+      "size": [
+        0.6,
+        0.2,
+        0.45
+      ],
+      "rot": 90,
+      "elevation": 0.75
+    },
+    {
+      "id": "desk-chair",
+      "type": "chair",
+      "label": "Desk chair",
+      "at": [
+        1.0,
+        1.25
+      ],
+      "size": [
+        0.55,
+        0.55,
+        1.0
+      ],
+      "rot": 270,
+      "elevation": 0
+    },
+    {
+      "id": "bed",
+      "type": "bed",
+      "label": "Bed, head on the east wall",
+      "at": [
+        2.57,
+        1.6
+      ],
+      "size": [
+        1.4,
+        2.05,
+        0.5
+      ],
+      "rot": 270,
+      "elevation": 0
+    },
+    {
+      "id": "nightstand",
+      "type": "nightstand",
+      "label": "Nightstand",
+      "at": [
+        3.4,
+        0.6
+      ],
+      "size": [
+        0.45,
+        0.4,
+        0.5
+      ],
+      "rot": 270,
+      "elevation": 0
+    },
+    {
+      "id": "wardrobe",
+      "type": "wardrobe",
+      "label": "Wardrobe by the door",
+      "at": [
+        0.3,
+        3.5
+      ],
+      "size": [
+        1.2,
+        0.6,
+        2.1
+      ],
+      "rot": 90,
+      "elevation": 0
+    },
+    {
+      "id": "shelf",
+      "type": "shelf",
+      "label": "Bookshelf",
+      "at": [
+        1.4,
+        4.05
+      ],
+      "size": [
+        0.8,
+        0.3,
+        1.9
+      ],
+      "rot": 180,
+      "elevation": 0
+    },
+    {
+      "id": "rug",
+      "type": "rug",
+      "label": "Rug",
+      "at": [
+        1.7,
+        3.0
+      ],
+      "size": [
+        1.6,
+        1.0,
+        0.01
+      ],
+      "rot": 0,
+      "elevation": 0
+    },
+    {
+      "id": "plant",
+      "type": "plant",
+      "label": "Plant in the corner",
+      "at": [
+        0.25,
+        0.25
+      ],
+      "size": [
+        0.4,
+        0.4,
+        1.0
+      ],
+      "rot": 0,
+      "elevation": 0
+    },
+    {
+      "id": "ceiling-light",
+      "type": "ceiling-light",
+      "label": "Ceiling light",
+      "at": [
+        1.8,
+        2.1
+      ],
+      "size": [
+        0.4,
+        0.4,
+        0.08
+      ],
+      "rot": 0,
+      "elevation": 2.52
+    }
   ],
   "confidence": {
-    "room_size": "measured",
-    "notes": ["Sample layout for trying the viewer. It was written by hand, not built from photos."]
+    "room_size": "estimated",
+    "notes": [
+      "Sample layout for trying the viewer. It was written by hand, not built from photos."
+    ]
   }
 }
