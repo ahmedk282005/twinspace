@@ -1,0 +1,904 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>__TWIN_TITLE__</title>
+<!-- TwinSpace viewer (SPEC §7). tools/twin.py bundle fills in the title and the scene below. -->
+<style>
+  :root {
+    --bg: #f4f2ed; --panel: #ffffff; --card: #f7f5f0; --text: #1f1d1a; --muted: #6d675e;
+    --line: #e5e0d7; --accent: #c47f2c; --chip: #f7e6cc; --chip-text: #865619;
+    --active: #f3e3c9; --label-bg: rgba(255, 255, 255, 0.88); --shadow: 0 6px 24px rgba(0, 0, 0, 0.12);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #1a1917; --panel: #22211f; --card: #2a2926; --text: #ece8e1; --muted: #a49e94;
+      --line: #393631; --accent: #e3a457; --chip: #4a3a23; --chip-text: #f2d3a2;
+      --active: #3d3224; --label-bg: rgba(34, 33, 31, 0.9); --shadow: 0 6px 24px rgba(0, 0, 0, 0.5);
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #1a1917; --panel: #22211f; --card: #2a2926; --text: #ece8e1; --muted: #a49e94;
+    --line: #393631; --accent: #e3a457; --chip: #4a3a23; --chip-text: #f2d3a2;
+    --active: #3d3224; --label-bg: rgba(34, 33, 31, 0.9); --shadow: 0 6px 24px rgba(0, 0, 0, 0.5);
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    background: var(--bg); color: var(--text);
+    font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    height: 100vh; height: 100dvh; display: flex; flex-direction: column; overflow: hidden;
+  }
+  header {
+    display: flex; align-items: center; gap: 16px; padding: 10px 16px;
+    background: var(--panel); border-bottom: 1px solid var(--line); flex: none;
+  }
+  .brand { font-weight: 700; font-size: 17px; letter-spacing: -0.01em; margin-right: auto; }
+  .brand span { color: var(--accent); }
+  button {
+    font: inherit; color: var(--text); background: var(--panel); border: 1px solid var(--line);
+    border-radius: 7px; padding: 6px 12px; cursor: pointer;
+  }
+  button:hover { border-color: var(--muted); }
+  button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  main { flex: 1; display: flex; min-height: 0; }
+  #stage { flex: 1; position: relative; min-width: 0; overflow: hidden; touch-action: none; }
+  #stage canvas { display: block; }
+  #labels { position: absolute; inset: 0; pointer-events: none; }
+  .wall-label {
+    font-size: 11px; padding: 2px 8px; border-radius: 10px; white-space: nowrap;
+    background: var(--label-bg); color: var(--muted); border: 1px solid var(--line);
+  }
+  #msg {
+    position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+    width: min(420px, calc(100% - 32px)); background: var(--panel); border: 1px solid var(--line);
+    border-radius: 10px; padding: 18px 20px; box-shadow: var(--shadow); text-align: center;
+  }
+  #msg[hidden] { display: none; }
+  #msg small { color: var(--muted); display: block; margin-top: 6px; word-break: break-word; }
+  code { font: 12.5px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; background: var(--card); padding: 1px 5px; border-radius: 4px; }
+  aside {
+    width: 300px; flex: none; overflow-y: auto; padding: 4px 16px 24px;
+    background: var(--panel); border-left: 1px solid var(--line);
+  }
+  h2 {
+    font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase;
+    color: var(--muted); margin: 18px 0 8px;
+  }
+  .room-name { font-weight: 600; }
+  .badge {
+    display: inline-block; font-size: 11px; line-height: 1.5; padding: 0 7px; border-radius: 9px;
+    background: var(--chip); color: var(--chip-text); vertical-align: 1px; margin-left: 4px;
+  }
+  .small { font-size: 12px; color: var(--muted); }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
+  .card p { margin: 0 0 4px; }
+  .card p:last-child { margin-bottom: 0; }
+  .card .sel-label { font-weight: 600; }
+  ul.objects { list-style: none; margin: 0; padding: 0; }
+  ul.objects button {
+    width: 100%; display: flex; justify-content: space-between; align-items: baseline; gap: 8px;
+    text-align: left; border: 0; background: transparent; border-radius: 6px; padding: 5px 8px;
+  }
+  ul.objects button:hover { background: var(--card); }
+  ul.objects button.active { background: var(--active); }
+  ul.objects .type { font-size: 12px; color: var(--muted); white-space: nowrap; }
+  ul.notes { margin: 0; padding-left: 18px; color: var(--muted); }
+  ul.notes li { margin-bottom: 4px; }
+  @media (max-width: 760px) {
+    body { height: auto; min-height: 100dvh; overflow: auto; }
+    main { flex-direction: column; }
+    #stage { flex: none; height: 62vh; height: 62svh; }
+    aside { width: auto; border-left: 0; border-top: 1px solid var(--line); overflow: visible; }
+  }
+</style>
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+  }
+}
+</script>
+</head>
+<body>
+<header>
+  <div class="brand">Twin<span>Space</span></div>
+  <button id="reset" type="button">Reset view</button>
+</header>
+<main>
+  <div id="stage">
+    <div id="labels"></div>
+    <div id="msg" role="status" hidden></div>
+  </div>
+  <aside id="panel" aria-label="About this twin">
+    <h2>Room</h2>
+    <div id="room-info" class="small">Loading…</div>
+    <h2>Selected</h2>
+    <div id="selected" class="card">Click an object in the 3D view or in the list.</div>
+    <h2>Objects</h2>
+    <ul id="object-list" class="objects"></ul>
+    <h2>How sure is this?</h2>
+    <div id="confidence"></div>
+  </aside>
+</main>
+
+<script id="twin-scene" type="application/json">__TWIN_SCENE__</script>
+
+<script type="module">
+// ---------------------------------------------------------------------------
+// Constants
+// ---------------------------------------------------------------------------
+// Built in pieces so that bundle (which replaces the real markers) never touches these.
+const SCENE_MARK = '__TWIN_' + 'SCENE__';
+const TITLE_MARK = '__TWIN_' + 'TITLE__';
+
+const WALL_T = 0.12; // wall thickness, built outward from the room edges (SPEC §2)
+const WALLS = ['north', 'south', 'west', 'east'];
+
+// Default sizes [w, d, h] from SPEC §3.
+const DEFAULTS = {
+  'bed': [1.0, 2.05, 0.5], 'sofa': [2.0, 0.9, 0.85], 'armchair': [0.8, 0.8, 0.85],
+  'chair': [0.5, 0.5, 0.9], 'desk': [1.4, 0.7, 0.75], 'table': [1.4, 0.8, 0.75],
+  'coffee-table': [1.0, 0.55, 0.42], 'wardrobe': [1.2, 0.6, 2.0], 'shelf': [0.8, 0.3, 1.9],
+  'cabinet': [0.8, 0.45, 0.9], 'nightstand': [0.45, 0.4, 0.5], 'fitness': [0.8, 1.0, 2.0],
+  'tv': [1.2, 0.1, 0.7], 'monitor': [0.6, 0.2, 0.45], 'floor-lamp': [0.35, 0.35, 1.6],
+  'ceiling-light': [0.4, 0.4, 0.08], 'radiator': [1.2, 0.1, 0.6], 'plant': [0.4, 0.4, 1.0],
+  'rug': [1.6, 1.0, 0.01], 'box': [0.5, 0.4, 0.4], 'appliance': [0.6, 0.6, 0.85],
+  'sink': [0.6, 0.45, 0.85], 'kitchen-counter': [1.8, 0.6, 0.9], 'other': [0.5, 0.5, 0.5],
+};
+// Types without a meaningful front: the panel doesn't say which way they face.
+const NO_FRONT = new Set(['rug', 'plant', 'ceiling-light', 'box', 'floor-lamp', 'table', 'coffee-table', 'other']);
+
+const $ = (sel) => document.querySelector(sel);
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const num = (v, d) => (typeof v === 'number' && Number.isFinite(v) ? v : d);
+const isColor = (c) => typeof c === 'string' && /^#[0-9a-fA-F]{6}$/.test(c);
+const m2 = (v) => v.toFixed(2) + ' m';
+const short = (v) => String(+v.toFixed(2));
+
+function showMessage(html) {
+  const box = $('#msg');
+  box.innerHTML = html;
+  box.hidden = false;
+}
+
+// ---------------------------------------------------------------------------
+// Read the scene
+// ---------------------------------------------------------------------------
+if (document.title.includes(TITLE_MARK)) document.title = 'TwinSpace';
+const raw = ($('#twin-scene').textContent || '').trim();
+let scene = null;
+if (raw === SCENE_MARK || raw.includes(SCENE_MARK)) {
+  $('#room-info').textContent = 'No twin in this file.';
+  showMessage('This is the empty template. Run <code>python3 tools/twin.py bundle &lt;name&gt;</code>.');
+} else {
+  try {
+    scene = normalise(JSON.parse(raw));
+  } catch (e) {
+    $('#room-info').textContent = 'No twin could be read.';
+    showMessage("The twin's data in this file is broken, so it can't be shown." +
+      '<small>' + esc(e.message) + '</small>');
+  }
+}
+if (scene) {
+  fillPanels(scene);
+  start3D(scene);
+}
+
+// A light clean-up so the viewer copes with scenes that skipped `twin.py check`.
+function normalise(s) {
+  if (!s || typeof s !== 'object' || Array.isArray(s)) throw new Error('The scene is not an object.');
+  const r = s.room || {};
+  const room = {
+    width: Math.max(1, num(r.width, 4)), length: Math.max(1, num(r.length, 5)),
+    height: Math.max(2, num(r.height, 2.6)), floor: isColor(r.floor) ? r.floor : '#c4a27c',
+  };
+  const wallLen = (w) => (w === 'north' || w === 'south' ? room.width : room.length);
+  const openings = (Array.isArray(s.openings) ? s.openings : [])
+    .filter((o) => o && WALLS.includes(o.wall))
+    .map((o, i) => {
+      const kind = o.kind === 'door' ? 'door' : 'window';
+      let a = num(o.from, 0), b = num(o.to, a + 0.9);
+      if (a > b) [a, b] = [b, a];
+      const len = wallLen(o.wall);
+      a = Math.min(Math.max(0, a), len - 0.3);
+      b = Math.min(Math.max(a + 0.3, b), len);
+      let bottom = kind === 'door' ? 0 : Math.min(Math.max(0, num(o.bottom, 0.9)), room.height - 0.3);
+      let top = Math.min(Math.max(bottom + 0.3, num(o.top, kind === 'door' ? 2.05 : 2.2)), room.height - 0.05);
+      return { id: o.id || kind + '-' + (i + 1), kind, wall: o.wall, from: a, to: b, bottom, top };
+    });
+  const objects = (Array.isArray(s.objects) ? s.objects : []).map((o, i) => {
+    o = o || {};
+    const type = DEFAULTS[o.type] ? o.type : 'other';
+    const okSize = Array.isArray(o.size) && o.size.length === 3 && o.size.every((v) => typeof v === 'number' && v > 0);
+    const size = okSize ? o.size.slice() : DEFAULTS[type].slice();
+    const okAt = Array.isArray(o.at) && o.at.length === 2 && o.at.every((v) => typeof v === 'number');
+    const at = okAt ? o.at.slice() : [room.width / 2, room.length / 2];
+    const rot = (((Math.round(num(o.rot, 0) / 90) * 90) % 360) + 360) % 360;
+    let elevation = Math.max(0, num(o.elevation, 0));
+    if (type === 'ceiling-light') elevation = room.height - size[2];
+    return {
+      id: o.id || type + '-' + (i + 1), type, label: o.label || type, at, size, rot, elevation,
+      color: isColor(o.color) ? o.color : null, notes: typeof o.notes === 'string' ? o.notes : '',
+    };
+  });
+  const conf = s.confidence || {};
+  return {
+    name: typeof s.name === 'string' && s.name ? s.name : 'My space',
+    room, openings, objects,
+    confidence: {
+      room_size: conf.room_size === 'measured' ? 'measured' : 'estimated',
+      notes: Array.isArray(conf.notes) ? conf.notes.filter((n) => typeof n === 'string') : [],
+    },
+    source: s.source && typeof s.source === 'object' ? s.source : null,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Words: describing walls and positions for a person (SPEC §2, §7)
+// ---------------------------------------------------------------------------
+function wallWords(s) {
+  const has = (wall, kind) => s.openings.some((o) => o.wall === wall && o.kind === kind);
+  const windowNorth = has('north', 'window');
+  const desc = {};
+  for (const w of WALLS) {
+    if (has(w, 'window') && has(w, 'door')) desc[w] = 'window and door wall';
+    else if (has(w, 'window')) desc[w] = 'window wall';
+    else if (has(w, 'door')) desc[w] = 'door wall';
+    else desc[w] = null;
+  }
+  if (!desc.west && windowNorth) desc.west = 'left of the window wall';
+  if (!desc.east && windowNorth) desc.east = 'right of the window wall';
+  if (!desc.south && windowNorth) desc.south = 'opposite the window wall';
+  return {
+    full: (w) => w + ' wall' + (desc[w] ? ' (' + desc[w] + ')' : ''),
+    tag: (w) => w[0].toUpperCase() + (desc[w] && !desc[w].includes(' of the') && !desc[w].startsWith('opposite') ? ' · ' + desc[w] : ''),
+  };
+}
+
+function footprint(o) {
+  return o.rot === 90 || o.rot === 270 ? [o.size[1], o.size[0]] : [o.size[0], o.size[1]];
+}
+
+function describe(o, s, words) {
+  const [fw, fd] = footprint(o);
+  const W = s.room.width, L = s.room.length;
+  const dWest = o.at[0] - fw / 2, dEast = W - o.at[0] - fw / 2;
+  const dNorth = o.at[1] - fd / 2, dSouth = L - o.at[1] - fd / 2;
+  const phrase = (d, wall) => (d < 0.05 ? 'against the ' : m2(d) + ' from the ') + words.full(wall);
+  const xPart = dWest <= dEast ? phrase(dWest, 'west') : phrase(dEast, 'east');
+  const zPart = dNorth <= dSouth ? phrase(dNorth, 'north') : phrase(dSouth, 'south');
+  const facing = { 0: 'south', 90: 'east', 180: 'north', 270: 'west' }[o.rot];
+  const parts = [
+    '<p class="sel-label">' + esc(o.label) + '</p>',
+    '<p class="small">' + esc(o.type) + '</p>',
+    '<p>Size: ' + m2(o.size[0]) + ' wide, ' + m2(o.size[1]) + ' deep, ' + m2(o.size[2]) + ' high</p>',
+    '<p>Position: ' + esc(xPart) + ', ' + esc(zPart) + '</p>',
+  ];
+  if (o.elevation > 0.01) parts.push('<p>Bottom ' + m2(o.elevation) + ' above the floor</p>');
+  if (!NO_FRONT.has(o.type)) parts.push('<p>Faces the ' + esc(words.full(facing)) + '</p>');
+  if (o.notes) parts.push('<p class="small">' + esc(o.notes) + '</p>');
+  return parts.join('');
+}
+
+// ---------------------------------------------------------------------------
+// Panels (work even if the 3D library can't load)
+// ---------------------------------------------------------------------------
+let onSelect3D = () => {};
+let selectedIndex = -1;
+
+function fillPanels(s) {
+  const n = s.objects.length, k = s.openings.length;
+  let made = 'Sample room, written by hand';
+  if (s.source) {
+    const photos = Array.isArray(s.source.photos) ? s.source.photos.length : 0;
+    made = 'Made from ' + photos + (photos === 1 ? ' photo' : ' photos');
+    if (Array.isArray(s.source.plan) && s.source.plan.length) made += ' and a floor plan';
+    if (s.source.made_by) made += ' by ' + s.source.made_by;
+  }
+  $('#room-info').className = '';
+  $('#room-info').innerHTML =
+    '<div class="room-name">' + esc(s.name) + '</div>' +
+    '<div>' + short(s.room.width) + ' × ' + short(s.room.length) + ' m, ceiling ' + short(s.room.height) + ' m' +
+    '<span class="badge">' + s.confidence.room_size + '</span></div>' +
+    '<div>' + n + (n === 1 ? ' object' : ' objects') + ' · ' + k + (k === 1 ? ' door or window' : ' doors and windows') + '</div>' +
+    '<div class="small">' + esc(made) + '</div>';
+
+  const list = $('#object-list');
+  list.innerHTML = '';
+  s.objects.forEach((o, i) => {
+    const li = document.createElement('li');
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.innerHTML = '<span>' + esc(o.label) + '</span><span class="type">' + esc(o.type) + '</span>';
+    b.addEventListener('click', () => select(i === selectedIndex ? -1 : i));
+    li.appendChild(b);
+    list.appendChild(li);
+  });
+
+  $('#confidence').innerHTML = s.confidence.notes.length
+    ? '<ul class="notes">' + s.confidence.notes.map((t) => '<li>' + esc(t) + '</li>').join('') + '</ul>'
+    : '<p class="small">No notes.</p>';
+  const words = wallWords(s);
+  select.render = (i) => {
+    $('#selected').innerHTML = i < 0
+      ? 'Click an object in the 3D view or in the list.'
+      : describe(s.objects[i], s, words);
+    list.querySelectorAll('button').forEach((b, j) => b.classList.toggle('active', j === i));
+  };
+}
+
+function select(i) {
+  selectedIndex = i;
+  if (select.render) select.render(i);
+  onSelect3D(i);
+}
+
+// ---------------------------------------------------------------------------
+// 3D
+// ---------------------------------------------------------------------------
+async function start3D(s) {
+  let THREE, OrbitControls, CSS2DRenderer, CSS2DObject;
+  try {
+    THREE = await import('three');
+    ({ OrbitControls } = await import('three/addons/controls/OrbitControls.js'));
+    ({ CSS2DRenderer, CSS2DObject } = await import('three/addons/renderers/CSS2DRenderer.js'));
+  } catch (e) {
+    showMessage("The 3D library couldn't load. Check your internet connection.");
+    return;
+  }
+
+  const stage = $('#stage');
+  const W = s.room.width, L = s.room.length, H = s.room.height;
+
+  // Renderer: colour-managed, ACES filmic, soft shadows.
+  let renderer;
+  try {
+    renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+  } catch (e) {
+    showMessage("This browser can't show 3D (WebGL is turned off or not supported).");
+    return;
+  }
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 0.95;
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  stage.insertBefore(renderer.domElement, stage.firstChild);
+
+  const labelRenderer = new CSS2DRenderer({ element: $('#labels') });
+
+  const world = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(40, 1, 0.05, 300);
+  const controls = new OrbitControls(camera, renderer.domElement);
+  controls.enablePan = false;
+  controls.enableDamping = true;
+  controls.dampingFactor = 0.08;
+  controls.maxPolarAngle = Math.PI / 2 - 0.04; // never under the floor
+  const span = Math.hypot(W, L, H);
+  controls.minDistance = Math.max(1.2, span * 0.25);
+  controls.maxDistance = span * 4;
+
+  // The room's north-west corner is (0,0,0) in `room`; the room is centred on the origin.
+  const room = new THREE.Group();
+  room.position.set(-W / 2, 0, -L / 2);
+  world.add(room);
+
+  // ---- materials & primitive helpers ----
+  const mat = (color, o = {}) => new THREE.MeshStandardMaterial(Object.assign({ color, roughness: 0.82, metalness: 0 }, o));
+  const darker = (c, f = 0.55) => '#' + new THREE.Color(c).multiplyScalar(f).getHexString();
+  function box(g, w, h, d, x, y, z, m) {
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(Math.max(w, 0.002), Math.max(h, 0.002), Math.max(d, 0.002)), m);
+    mesh.position.set(x, y + h / 2, z);
+    g.add(mesh);
+    return mesh;
+  }
+  function cyl(g, rTop, rBot, h, x, y, z, m, seg = 24) {
+    const mesh = new THREE.Mesh(new THREE.CylinderGeometry(rTop, rBot, h, seg), m);
+    mesh.position.set(x, y + h / 2, z);
+    g.add(mesh);
+    return mesh;
+  }
+  function ball(g, r, x, y, z, m) {
+    const mesh = new THREE.Mesh(new THREE.SphereGeometry(r, 20, 14), m);
+    mesh.position.set(x, y, z);
+    g.add(mesh);
+    return mesh;
+  }
+  function seeded(str) { // small deterministic random, so books and leaves don't change on reload
+    let h = 2166136261;
+    for (const ch of str) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
+    return () => { h = Math.imul(h ^ (h >>> 15), 2246822507); h = Math.imul(h ^ (h >>> 13), 3266489909); return ((h ^= h >>> 16) >>> 0) / 4294967296; };
+  }
+  // Vertical door lines and handles on a front (+z face at z = d/2).
+  function fronts(g, w, h, d, y0, n, c) {
+    const line = mat(darker(c, 0.5));
+    const handle = mat('#c9c9c6', { metalness: 0.6, roughness: 0.35 });
+    for (let k = 1; k < n; k++) box(g, 0.012, h - 0.04, 0.008, -w / 2 + (k * w) / n, y0 + 0.02, d / 2 + 0.002, line);
+    const hy = y0 + Math.min(h * 0.5, 1.0);
+    const hh = Math.min(0.22, h * 0.3);
+    if (n === 1) box(g, 0.02, hh, 0.025, w / 2 - 0.06, hy - hh / 2, d / 2 + 0.012, handle);
+    for (let k = 1; k < n; k += 2) {
+      const x = -w / 2 + (k * w) / n;
+      box(g, 0.02, hh, 0.025, x - 0.045, hy - hh / 2, d / 2 + 0.012, handle);
+      box(g, 0.02, hh, 0.025, x + 0.045, hy - hh / 2, d / 2 + 0.012, handle);
+    }
+  }
+
+  // ---- furniture builders: centred, standing on y = 0, front facing +z ----
+  const B = {
+    bed(g, w, d, h, c) {
+      const wood = mat('#8d5d36');
+      const deckH = h * 0.5;
+      box(g, w, deckH, d, 0, 0, 0, wood);
+      box(g, w, h + 0.42, 0.06, 0, 0, -d / 2 + 0.03, wood); // headboard
+      box(g, w, h + 0.06, 0.05, 0, 0, d / 2 - 0.025, wood); // footboard
+      const md = d - 0.12;
+      box(g, w - 0.07, h - deckH, md, 0, deckH, 0, mat('#ebe7df', { roughness: 0.95 })); // mattress
+      const n = w > 1.2 ? 2 : 1;
+      const pw = (w - 0.18) / n - 0.04;
+      for (let i = 0; i < n; i++) {
+        const x = -w / 2 + 0.09 + (i + 0.5) * ((w - 0.18) / n);
+        box(g, pw, 0.12, 0.38, x, h, -d / 2 + 0.3, mat('#f6f3ec', { roughness: 1 }));
+      }
+      const bd = md * 0.62;
+      box(g, w - 0.03, 0.06, bd, 0, h - 0.03, d / 2 - 0.06 - bd / 2, mat(c || '#b9ad99', { roughness: 1 })); // blanket
+    },
+    sofa(g, w, d, h, c) {
+      const fabric = mat(c || '#7a8592', { roughness: 0.95 });
+      const legs = mat('#3a2f27');
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) cyl(g, 0.02, 0.02, 0.06, sx * (w / 2 - 0.08), 0, sz * (d / 2 - 0.08), legs, 10);
+      const arm = Math.min(0.16, w * 0.15);
+      box(g, w, h * 0.42, d, 0, 0.06, 0, fabric);
+      box(g, w, h - 0.06, d * 0.24, 0, 0.06, -d / 2 + d * 0.12, fabric);
+      for (const sx of [-1, 1]) box(g, arm, h * 0.68, d, sx * (w / 2 - arm / 2), 0.06, 0, fabric);
+      const inner = w - 2 * arm;
+      const n = Math.max(1, Math.round(inner / 0.65));
+      const cushion = mat(darker(c || '#7a8592', 1.12), { roughness: 1 });
+      for (let i = 0; i < n; i++) {
+        box(g, inner / n - 0.02, h * 0.14, d * 0.72, -inner / 2 + (i + 0.5) * (inner / n), 0.06 + h * 0.42, d * 0.13, cushion);
+      }
+    },
+    armchair(g, w, d, h, c) { B.sofa(g, w, d, h, c || '#8b7a66'); },
+    chair(g, w, d, h, c) {
+      const black = mat('#262628', { roughness: 0.6 });
+      const seat = mat(c || '#2c2c30', { roughness: 0.9 });
+      const seatH = Math.min(0.5, h * 0.5);
+      for (let i = 0; i < 5; i++) {
+        const a = (i / 5) * Math.PI * 2;
+        const r = Math.min(w, d) * 0.4;
+        const leg = box(g, 0.035, 0.03, r, Math.sin(a) * r / 2, 0.045, Math.cos(a) * r / 2, black);
+        leg.rotation.y = a;
+        ball(g, 0.025, Math.sin(a) * r, 0.025, Math.cos(a) * r, black);
+      }
+      cyl(g, 0.025, 0.025, seatH - 0.13, 0, 0.075, 0, black, 12);
+      box(g, w * 0.9, 0.07, d * 0.85, 0, seatH - 0.07, 0.02, seat);
+      box(g, w * 0.82, h - seatH - 0.02, 0.06, 0, seatH + 0.02, -d / 2 + 0.06, seat);
+      box(g, 0.04, 0.12, 0.04, 0, seatH - 0.05, -d / 2 + 0.09, black);
+    },
+    desk(g, w, d, h, c) {
+      const top = mat(c || '#c9a679', { roughness: 0.6 });
+      const metal = mat('#2a2a2c', { roughness: 0.5, metalness: 0.3 });
+      box(g, w, 0.035, d, 0, h - 0.035, 0, top);
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) box(g, 0.04, h - 0.035, 0.04, sx * (w / 2 - 0.05), 0, sz * (d / 2 - 0.05), metal);
+    },
+    table(g, w, d, h, c) {
+      const wood = mat(c || '#b88d5f', { roughness: 0.65 });
+      box(g, w, 0.04, d, 0, h - 0.04, 0, wood);
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) box(g, 0.06, h - 0.04, 0.06, sx * (w / 2 - 0.07), 0, sz * (d / 2 - 0.07), wood);
+    },
+    'coffee-table'(g, w, d, h, c) {
+      const wood = mat(c || '#9b7150', { roughness: 0.6 });
+      box(g, w, 0.04, d, 0, h - 0.04, 0, wood);
+      box(g, w - 0.1, 0.02, d - 0.1, 0, Math.min(0.12, h * 0.3), 0, wood);
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) box(g, 0.045, h - 0.04, 0.045, sx * (w / 2 - 0.04), 0, sz * (d / 2 - 0.04), wood);
+    },
+    wardrobe(g, w, d, h, c) {
+      const body = mat(c || '#a2693c', { roughness: 0.7 });
+      box(g, w - 0.03, 0.07, d - 0.03, 0, 0, -0.015, mat(darker(c || '#a2693c', 0.4)));
+      box(g, w, h - 0.07, d, 0, 0.07, 0, body);
+      fronts(g, w, h - 0.07, d, 0.07, w > 1.7 ? 3 : w > 0.7 ? 2 : 1, c || '#a2693c');
+    },
+    shelf(g, w, d, h, c, o) {
+      const wood = mat(c || '#b98a5a', { roughness: 0.7 });
+      const t = 0.02;
+      for (const sx of [-1, 1]) box(g, t, h, d, sx * (w / 2 - t / 2), 0, 0, wood);
+      box(g, w, t, d, 0, h - t, 0, wood);
+      box(g, w - 2 * t, 0.006, d, 0, 0, 0, wood);
+      box(g, w, h, 0.01, 0, 0, -d / 2 + 0.005, mat(darker(c || '#b98a5a', 0.8)));
+      const levels = Math.max(1, Math.round(h / 0.36));
+      const gap = h / levels;
+      const rand = seeded(o.id);
+      const colors = ['#7d3b33', '#33536b', '#b88a3e', '#3f6b4a', '#d8cfc0', '#5b4a7a', '#a85b3b', '#2f3e46'];
+      for (let i = 0; i < levels; i++) {
+        const y = i * gap + (i === 0 ? 0.006 : t / 2);
+        if (i > 0) box(g, w - 2 * t, t, d - 0.01, 0, i * gap - t / 2, 0.005, wood);
+        const space = gap - t - 0.03;
+        if (space < 0.1) continue;
+        let x = -w / 2 + t + 0.01;
+        const end = w / 2 - t - 0.01;
+        while (x < end - 0.03) {
+          if (rand() < 0.12) { x += 0.06 + rand() * 0.12; continue; }
+          const bw = 0.022 + rand() * 0.03;
+          if (x + bw > end) break;
+          const bh = Math.min(space, 0.32) * (0.6 + rand() * 0.4);
+          box(g, bw, bh, d * 0.72, x + bw / 2, y, 0.01, mat(colors[Math.floor(rand() * colors.length)], { roughness: 0.9 }));
+          x += bw + 0.002;
+        }
+      }
+    },
+    cabinet(g, w, d, h, c) {
+      const body = mat(c || '#d9d2c5', { roughness: 0.7 });
+      box(g, w - 0.03, 0.05, d - 0.03, 0, 0, -0.015, mat('#2b2a28'));
+      box(g, w, h - 0.05, d, 0, 0.05, 0, body);
+      fronts(g, w, h - 0.05, d, 0.05, w > 0.6 ? 2 : 1, c || '#d9d2c5');
+    },
+    nightstand(g, w, d, h, c) {
+      const body = mat(c || '#a2693c', { roughness: 0.7 });
+      box(g, w, h, d, 0, 0, 0, body);
+      box(g, w - 0.04, 0.01, 0.006, 0, h * 0.62, d / 2 + 0.002, mat(darker(c || '#a2693c', 0.5)));
+      ball(g, 0.018, 0, h * 0.8, d / 2 + 0.012, mat('#c9c9c6', { metalness: 0.6, roughness: 0.35 }));
+    },
+    fitness(g, w, d, h, c) {
+      const steel = mat(c || '#3a3a3e', { roughness: 0.45, metalness: 0.4 });
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) box(g, 0.06, h, 0.06, sx * (w / 2 - 0.03), 0, sz * (d / 2 - 0.03), steel);
+      for (const sz of [-1, 1]) box(g, w, 0.06, 0.06, 0, h - 0.06, sz * (d / 2 - 0.03), steel);
+      for (const sx of [-1, 1]) box(g, 0.06, 0.06, d, sx * (w / 2 - 0.03), h - 0.06, 0, steel);
+      const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, w + 0.3, 12), mat('#bdbdbd', { metalness: 0.8, roughness: 0.3 }));
+      bar.rotation.z = Math.PI / 2;
+      bar.position.set(0, h * 0.55, d / 2 - 0.03);
+      g.add(bar);
+      for (const sx of [-1, 1]) {
+        const plate = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.04, 28), mat('#1d1d1f', { roughness: 0.6 }));
+        plate.rotation.z = Math.PI / 2;
+        plate.position.set(sx * (w / 2 + 0.08), h * 0.55, d / 2 - 0.03);
+        g.add(plate);
+      }
+    },
+    tv(g, w, d, h, c) {
+      const black = mat(c || '#161618', { roughness: 0.4 });
+      const standing = d >= 0.15;
+      const y0 = standing ? 0.08 : 0;
+      const pd = Math.min(d, 0.06);
+      if (standing) {
+        box(g, w * 0.35, 0.02, d, 0, 0, 0, black);
+        box(g, 0.06, y0, 0.03, 0, 0.02, 0, black);
+      }
+      box(g, w, h - y0, pd, 0, y0, 0, black);
+      box(g, w - 0.03, h - y0 - 0.03, 0.004, 0, y0 + 0.015, pd / 2 + 0.002,
+        mat('#1c2330', { emissive: '#22344f', emissiveIntensity: 0.35, roughness: 0.2 }));
+    },
+    monitor(g, w, d, h, c) {
+      const black = mat(c || '#1c1c1e', { roughness: 0.5 });
+      const sh = h * 0.62;
+      box(g, w * 0.35, 0.015, d * 0.9, 0, 0, 0, black);
+      box(g, 0.04, h - sh + 0.02, 0.03, 0, 0.015, -d * 0.2, black);
+      box(g, w, sh, 0.025, 0, h - sh, 0, black);
+      box(g, w - 0.025, sh - 0.025, 0.004, 0, h - sh + 0.0125, 0.0145,
+        mat('#2f6fe0', { emissive: '#2a63d6', emissiveIntensity: 0.9, roughness: 0.25 }));
+    },
+    'floor-lamp'(g, w, d, h, c) {
+      const metal = mat('#2c2c2e', { roughness: 0.4, metalness: 0.5 });
+      cyl(g, w * 0.4, w * 0.42, 0.03, 0, 0, 0, metal);
+      cyl(g, 0.012, 0.012, h - 0.33, 0, 0.03, 0, metal, 10);
+      cyl(g, w * 0.32, w * 0.48, 0.3, 0, h - 0.3, 0,
+        mat(c || '#efe5d1', { emissive: '#ffe7bf', emissiveIntensity: 0.45, roughness: 0.9, side: THREE.DoubleSide }));
+      const light = new THREE.PointLight('#ffd9a8', 1.2, 0, 2);
+      light.position.set(0, h - 0.2, 0);
+      g.add(light);
+    },
+    'ceiling-light'(g, w, d, h, c) {
+      cyl(g, w / 2, w / 2, h, 0, 0, 0, mat(c || '#f2ede3', { emissive: '#fff1d6', emissiveIntensity: 0.55, roughness: 0.9 }), 32);
+      const light = new THREE.PointLight('#ffe3bd', 4, 0, 2);
+      light.position.set(0, -0.15, 0);
+      g.add(light);
+    },
+    radiator(g, w, d, h, c) {
+      const white = mat(c || '#f1f1ef', { roughness: 0.45, metalness: 0.15 });
+      const n = Math.max(3, Math.round(w / 0.045));
+      for (let i = 0; i < n; i++) box(g, 0.028, h - 0.04, d * 0.9, -w / 2 + (i + 0.5) * (w / n), 0.02, 0, white);
+      box(g, w, 0.03, d * 0.45, 0, h - 0.06, 0, white);
+      box(g, w, 0.03, d * 0.45, 0, 0.03, 0, white);
+    },
+    plant(g, w, d, h, c, o) {
+      const potH = h * 0.3;
+      cyl(g, w * 0.33, w * 0.25, potH, 0, 0, 0, mat('#b4553a', { roughness: 0.85 }));
+      cyl(g, w * 0.3, w * 0.3, 0.01, 0, potH - 0.02, 0, mat('#3b2a1e'));
+      cyl(g, 0.012, 0.015, h * 0.4, 0, potH, 0, mat('#4b3a24'), 8);
+      const rand = seeded(o.id);
+      const leaf = mat(c || '#2f6a35', { roughness: 0.85 });
+      const leaf2 = mat(darker(c || '#2f6a35', 0.75), { roughness: 0.85 });
+      const r = Math.min(w, d) * 0.28;
+      for (let i = 0; i < 7; i++) {
+        const a = rand() * Math.PI * 2, rr = rand() * w * 0.2;
+        const y = potH + r + (h - potH - 2 * r) * (0.25 + rand() * 0.75);
+        ball(g, r * (0.75 + rand() * 0.35), Math.cos(a) * rr, y, Math.sin(a) * rr, i % 2 ? leaf : leaf2);
+      }
+    },
+    rug(g, w, d, h, c) {
+      const t = Math.max(h, 0.008);
+      const base = c || '#9d8a70';
+      box(g, w, t, d, 0, 0, 0, mat(darker(base, 0.7), { roughness: 1 }));
+      box(g, w - 0.12, 0.002, d - 0.12, 0, t, 0, mat(base, { roughness: 1 }));
+    },
+    box(g, w, d, h, c) {
+      box(g, w, h, d, 0, 0, 0, mat(c || '#c49a6b', { roughness: 0.9 }));
+      box(g, w + 0.004, 0.003, 0.05, 0, h, 0, mat('#d9bf93', { roughness: 0.6 }));
+    },
+    appliance(g, w, d, h, c) {
+      const white = mat(c || '#eeeeec', { roughness: 0.35, metalness: 0.1 });
+      box(g, w, h, d, 0, 0, 0, white);
+      const dark = mat('#2a2d31', { roughness: 0.2 });
+      if (h > 1.2) { // fridge-like
+        box(g, w, 0.008, 0.006, 0, h * 0.62, d / 2 + 0.002, mat('#bdbdbb'));
+        box(g, 0.02, 0.28, 0.03, w / 2 - 0.07, h * 0.66, d / 2 + 0.015, mat('#9a9a98', { metalness: 0.6 }));
+        box(g, 0.02, 0.28, 0.03, w / 2 - 0.07, h * 0.62 - 0.34, d / 2 + 0.015, mat('#9a9a98', { metalness: 0.6 }));
+      } else { // washer-like
+        box(g, w - 0.04, 0.08, 0.006, 0, h - 0.11, d / 2 + 0.002, mat('#d8d8d6'));
+        const door = new THREE.Mesh(new THREE.CylinderGeometry(Math.min(w, h) * 0.3, Math.min(w, h) * 0.3, 0.02, 32), dark);
+        door.rotation.x = Math.PI / 2;
+        door.position.set(0, h * 0.45, d / 2 + 0.01);
+        g.add(door);
+      }
+    },
+    sink(g, w, d, h, c) {
+      const body = mat(c || '#e8e4dc', { roughness: 0.6 });
+      box(g, w, h - 0.04, d, 0, 0, 0, body);
+      fronts(g, w, h - 0.04, d, 0, w > 0.7 ? 2 : 1, c || '#e8e4dc');
+      box(g, w + 0.02, 0.04, d + 0.02, 0, h - 0.04, 0, mat('#d4d1ca', { roughness: 0.4 }));
+      box(g, w * 0.62, 0.004, d * 0.55, 0, h, 0.03, mat('#9aa0a6', { metalness: 0.7, roughness: 0.3 }));
+      const chrome = mat('#cfd2d4', { metalness: 0.9, roughness: 0.2 });
+      cyl(g, 0.014, 0.014, 0.24, 0, h, -d / 2 + 0.07, chrome, 12);
+      box(g, 0.025, 0.025, 0.14, 0, h + 0.2, -d / 2 + 0.13, chrome);
+    },
+    'kitchen-counter'(g, w, d, h, c) {
+      const body = mat(c || '#e9e5dd', { roughness: 0.6 });
+      box(g, w, 0.08, d - 0.08, 0, 0, -0.04, mat('#2b2a28'));
+      box(g, w, h - 0.12, d - 0.03, 0, 0.08, -0.015, body);
+      box(g, w, 0.04, d, 0, h - 0.04, 0, mat('#5b5650', { roughness: 0.4 }));
+      const n = Math.max(1, Math.round(w / 0.6));
+      const line = mat(darker(c || '#e9e5dd', 0.6));
+      const handle = mat('#a9a9a7', { metalness: 0.6, roughness: 0.35 });
+      for (let k = 1; k < n; k++) box(g, 0.01, h - 0.14, 0.006, -w / 2 + (k * w) / n, 0.09, d / 2 - 0.013, line);
+      for (let k = 0; k < n; k++) box(g, 0.14, 0.018, 0.022, -w / 2 + (k + 0.5) * (w / n), h - 0.16, d / 2 - 0.005, handle);
+    },
+    other(g, w, d, h, c) {
+      box(g, w, h, d, 0, 0, 0, mat(c || '#b8b1a5', { roughness: 0.8 }));
+    },
+  };
+
+  // ---- floor and plinth ----
+  const floorMat = mat(s.room.floor, { roughness: 0.75 });
+  const floor = box(room, W, 0.04, L, W / 2, -0.04, L / 2, floorMat);
+  floor.receiveShadow = true;
+  const plinthPad = WALL_T + 0.1;
+  box(room, W + 2 * plinthPad, 0.22, L + 2 * plinthPad, W / 2, -0.26, L / 2, mat('#1e1e21', { roughness: 0.6 }));
+  box(room, W + 2 * plinthPad + 0.08, 0.06, L + 2 * plinthPad + 0.08, W / 2, -0.32, L / 2, mat('#141416', { roughness: 0.6 }));
+
+  // ---- walls with openings ----
+  // Each wall is a group whose local +x runs along the wall (u), local -z points outside.
+  const wallMat = mat('#efe9df', { roughness: 0.92 });
+  const trimMat = mat('#f6f5f2', { roughness: 0.5 });
+  const glassMat = new THREE.MeshStandardMaterial({
+    color: '#e4eef5', roughness: 0.05, metalness: 0, transparent: true, opacity: 0.6,
+    emissive: '#dcebf6', emissiveIntensity: 0.75, depthWrite: false,
+  });
+  const doorMat = mat('#b0855a', { roughness: 0.65 });
+  const wallDefs = {
+    north: { pos: [0, 0, 0], ry: 0, u0: -WALL_T, u1: W + WALL_T, map: (a, b) => [a, b], normal: [0, 0, -1], centre: [W / 2, 0, 0] },
+    south: { pos: [W, 0, L], ry: Math.PI, u0: -WALL_T, u1: W + WALL_T, map: (a, b) => [W - b, W - a], normal: [0, 0, 1], centre: [W / 2, 0, L] },
+    west: { pos: [0, 0, L], ry: Math.PI / 2, u0: 0, u1: L, map: (a, b) => [L - b, L - a], normal: [-1, 0, 0], centre: [0, 0, L / 2] },
+    east: { pos: [W, 0, 0], ry: -Math.PI / 2, u0: 0, u1: L, map: (a, b) => [a, b], normal: [1, 0, 0], centre: [W, 0, L / 2] },
+  };
+  const walls = [];
+  for (const name of WALLS) {
+    const def = wallDefs[name];
+    const g = new THREE.Group();
+    g.position.set(...def.pos);
+    g.rotation.y = def.ry;
+    room.add(g);
+    // Openings on this wall in local u, sorted; overlapping ones merged into one hole.
+    const ops = s.openings.filter((o) => o.wall === name).map((o) => {
+      const [a, b] = def.map(o.from, o.to);
+      return { a, b, bottom: o.bottom, top: o.top, kind: o.kind };
+    }).sort((p, q) => p.a - q.a);
+    const holes = [];
+    for (const o of ops) {
+      const last = holes[holes.length - 1];
+      if (last && o.a < last.b) {
+        last.b = Math.max(last.b, o.b); last.bottom = Math.min(last.bottom, o.bottom); last.top = Math.max(last.top, o.top);
+        if (o.kind === 'door') last.kind = 'door';
+      } else holes.push({ ...o });
+    }
+    let u = def.u0;
+    const seg = (u0, u1, y0, y1) => { if (u1 - u0 > 0.001 && y1 - y0 > 0.001) box(g, u1 - u0, y1 - y0, WALL_T, (u0 + u1) / 2, y0, -WALL_T / 2, wallMat); };
+    for (const hole of holes) {
+      seg(u, hole.a, 0, H);
+      seg(hole.a, hole.b, 0, hole.bottom);
+      seg(hole.a, hole.b, hole.top, H);
+      if (hole.kind === 'window') buildWindow(g, hole); else buildDoor(g, hole);
+      u = hole.b;
+    }
+    seg(u, def.u1, 0, H);
+    walls.push({ name, group: g, normal: new THREE.Vector3(...def.normal), centre: new THREE.Vector3(...def.centre).add(room.position) });
+  }
+
+  function buildWindow(g, { a, b, bottom, top }) {
+    const f = 0.05, fd = 0.07, z = -WALL_T / 2 - fd / 2, hw = b - a, hh = top - bottom;
+    box(g, f, hh, fd, a + f / 2, bottom, z + fd / 2, trimMat);
+    box(g, f, hh, fd, b - f / 2, bottom, z + fd / 2, trimMat);
+    box(g, hw, f, fd, (a + b) / 2, top - f, z + fd / 2, trimMat);
+    box(g, hw, f, fd, (a + b) / 2, bottom, z + fd / 2, trimMat);
+    if (hw > 1.2) box(g, f * 0.8, hh, fd, (a + b) / 2, bottom, z + fd / 2, trimMat);
+    const glass = box(g, hw - 2 * f, hh - 2 * f, 0.01, (a + b) / 2, bottom + f, -WALL_T / 2, glassMat);
+    glass.userData.noShadow = true;
+    const sillD = WALL_T / 2 + 0.07;
+    box(g, hw + 0.12, 0.035, sillD, (a + b) / 2, bottom - 0.035, -WALL_T / 2 + sillD / 2, trimMat);
+  }
+  function buildDoor(g, { a, b, top }) {
+    const hw = b - a;
+    box(g, hw - 0.01, top - 0.005, 0.04, (a + b) / 2, 0, -WALL_T / 2, doorMat);
+    for (const x of [a - 0.03, b + 0.03]) box(g, 0.06, top + 0.06, 0.02, x, 0, 0.01, trimMat);
+    box(g, hw + 0.12, 0.06, 0.02, (a + b) / 2, top, 0.01, trimMat);
+    const handle = mat('#c9c9c6', { metalness: 0.7, roughness: 0.3 });
+    box(g, 0.12, 0.02, 0.03, b - 0.12, 1.0, -WALL_T / 2 + 0.035, handle);
+  }
+
+  // ---- furniture ----
+  const pickables = [];
+  const objGroups = s.objects.map((o, i) => {
+    const g = new THREE.Group();
+    const [w, d, h] = o.size;
+    (B[o.type] || B.other)(g, w, d, h, o.color, o);
+    g.position.set(o.at[0], o.elevation, o.at[1]);
+    g.rotation.y = (o.rot * Math.PI) / 180;
+    g.userData.index = i;
+    g.traverse((m) => {
+      if (m.isMesh) {
+        m.castShadow = o.type !== 'rug' && o.type !== 'ceiling-light';
+        m.receiveShadow = true;
+        m.userData.objIndex = i;
+        pickables.push(m);
+      }
+    });
+    room.add(g);
+    return g;
+  });
+
+  // Shadows for walls, floor details and trim.
+  room.traverse((m) => {
+    if (m.isMesh && m.userData.objIndex === undefined) {
+      m.castShadow = !m.userData.noShadow;
+      m.receiveShadow = true;
+    }
+  });
+
+  // ---- wall labels ----
+  const words = wallWords(s);
+  // Visible walls: label on top of the wall. Cut-away walls: label on the floor where the wall is.
+  const labelPos = {
+    north: { top: [W / 2, H + 0.12, -WALL_T / 2], floor: [W / 2, 0, -plinthPad - 0.15] },
+    south: { top: [W / 2, H + 0.12, L + WALL_T / 2], floor: [W / 2, 0, L + plinthPad + 0.15] },
+    west: { top: [-WALL_T / 2, H + 0.12, L / 2], floor: [-plinthPad - 0.15, 0, L / 2] },
+    east: { top: [W + WALL_T / 2, H + 0.12, L / 2], floor: [W + plinthPad + 0.15, 0, L / 2] },
+  };
+  for (const w of walls) {
+    const div = document.createElement('div');
+    div.className = 'wall-label';
+    div.textContent = words.tag(w.name);
+    w.label = new CSS2DObject(div);
+    w.label.position.set(...labelPos[w.name].top);
+    room.add(w.label);
+  }
+
+  // ---- lights ----
+  world.add(new THREE.HemisphereLight('#fffaf1', '#8b7762', 1.5));
+  const sun = new THREE.DirectionalLight('#ffe4c2', 2.6);
+  const sunDir = new THREE.Vector3(0.3, 1.1, -1.0).normalize();
+  sun.position.copy(sunDir.multiplyScalar(span * 2 + 6));
+  sun.target.position.set(0, 0, 0);
+  world.add(sun, sun.target);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(2048, 2048);
+  const ext = span / 2 + 1;
+  Object.assign(sun.shadow.camera, { left: -ext, right: ext, top: ext, bottom: -ext, near: 0.5, far: span * 4 + 20 });
+  sun.shadow.camera.updateProjectionMatrix();
+  sun.shadow.bias = -0.0004;
+  sun.shadow.normalBias = 0.02;
+  sun.shadow.camera.layers.enable(1); // hidden (cut-away) walls still cast shadows
+
+  // ---- cutaway: hide walls between the camera and the room ----
+  const tmp = new THREE.Vector3();
+  function updateCutaway() {
+    for (const w of walls) {
+      const hide = tmp.copy(camera.position).sub(w.centre).dot(w.normal) > 0;
+      if (w.hidden === hide) continue;
+      w.hidden = hide;
+      w.group.traverse((m) => { if (hide) m.layers.set(1); else m.layers.set(0); });
+      w.label.position.set(...labelPos[w.name][hide ? 'floor' : 'top']);
+    }
+  }
+
+  // ---- camera ----
+  const target = new THREE.Vector3(0, H * 0.22, 0);
+  function homeView() {
+    const vfov = (camera.fov * Math.PI) / 180;
+    const hfov = 2 * Math.atan(Math.tan(vfov / 2) * camera.aspect);
+    const fit = Math.min(vfov, hfov);
+    const dist = (span / 2) / Math.sin(fit / 2) * 0.92;
+    camera.position.copy(new THREE.Vector3(0.62, 0.8, 0.95).normalize().multiplyScalar(dist)).add(target);
+    controls.target.copy(target);
+    controls.update();
+  }
+
+  function resize() {
+    const w = stage.clientWidth, h = stage.clientHeight;
+    if (!w || !h) return;
+    renderer.setSize(w, h);
+    labelRenderer.setSize(w, h);
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+  }
+  resize();
+  homeView();
+  new ResizeObserver(resize).observe(stage);
+  $('#reset').addEventListener('click', homeView);
+
+  // ---- selection ----
+  const accent = new THREE.Color('#d08a2e');
+  let outline = null;
+  onSelect3D = (i) => {
+    for (const g of objGroups) {
+      g.traverse((m) => {
+        if (!m.isMesh) return;
+        if (!m.userData.e0) m.userData.e0 = { c: m.material.emissive.clone(), i: m.material.emissiveIntensity };
+        if (g.userData.index === i) { m.material.emissive.copy(accent); m.material.emissiveIntensity = 0.35; }
+        else { m.material.emissive.copy(m.userData.e0.c); m.material.emissiveIntensity = m.userData.e0.i; }
+      });
+    }
+    if (outline) { world.remove(outline); outline = null; }
+    if (i >= 0) {
+      const bb = new THREE.Box3().setFromObject(objGroups[i]);
+      bb.expandByScalar(0.02);
+      outline = new THREE.Box3Helper(bb, accent);
+      world.add(outline);
+    }
+  };
+  if (selectedIndex >= 0) onSelect3D(selectedIndex);
+
+  const ray = new THREE.Raycaster();
+  const ndc = new THREE.Vector2();
+  function pick(ev) {
+    const r = renderer.domElement.getBoundingClientRect();
+    ndc.set(((ev.clientX - r.left) / r.width) * 2 - 1, -((ev.clientY - r.top) / r.height) * 2 + 1);
+    ray.setFromCamera(ndc, camera);
+    const hit = ray.intersectObjects(pickables, false)[0];
+    return hit ? hit.object.userData.objIndex : -1;
+  }
+  let down = null;
+  renderer.domElement.addEventListener('pointerdown', (ev) => { down = [ev.clientX, ev.clientY]; });
+  renderer.domElement.addEventListener('pointerup', (ev) => {
+    if (!down) return;
+    const moved = Math.hypot(ev.clientX - down[0], ev.clientY - down[1]);
+    down = null;
+    if (moved < 6) select(pick(ev));
+  });
+  renderer.domElement.addEventListener('pointermove', (ev) => {
+    if (ev.buttons) return;
+    renderer.domElement.style.cursor = pick(ev) >= 0 ? 'pointer' : 'grab';
+  });
+
+  renderer.setAnimationLoop(() => {
+    controls.update();
+    updateCutaway();
+    renderer.render(world, camera);
+    labelRenderer.render(world, camera);
+  });
+  window.__twinReady = true;
+}
+</script>
+</body>
+</html>

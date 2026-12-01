@@ -82,7 +82,7 @@ twinspace/
 
 ## Status (update this list as phases finish)
 
-- [ ] Phase 1 – viewer + bundle, sample room opens with a double-click
+- [x] Phase 1 – viewer + bundle, sample room opens with a double-click (see docs/progress.md)
 - [ ] Phase 2 – check/new/prepare + tests
 - [ ] Phase 3 – build-twin skill, AGENTS.md, permissions
 - [ ] Phase 4 – first real twin (Ahmed's room) + skill improvements
