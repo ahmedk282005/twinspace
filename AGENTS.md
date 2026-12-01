@@ -1,0 +1,15 @@
+# TwinSpace – for coding agents
+
+TwinSpace turns photos of a room into an interactive 3D twin: one `twin.html` file the person can turn, click and share. The person's own agent does the seeing, so there's no API key, no server and no sign-up.
+
+**To make a twin** (the person says something like "make a twin of my room"): read `.claude/skills/build-twin/SKILL.md` and follow it step by step. It's written for Claude Code but works for any agent that can run shell commands and read files.
+
+**You must be able to look at image files.** The twin is built from what you see in the photos. If you can't view images, tell the person plainly: "To make a twin I need to see your photos, and the model I'm running on can't. Please switch to a model that can look at images." Don't guess a room without seeing it.
+
+Rules while making a twin:
+- Only create or change files in `spaces/`. Don't edit `tools/`, `viewer/` or the docs. If a tool is broken, say so plainly instead of working around it.
+- The person may not be a developer: short messages in plain language, no jargon.
+- Never commit or upload a person's photos, floor plan or room. They stay in `spaces/<name>/`.
+- The "make it an app" step needs Claude's Artifact tool. Other agents skip that step and say `twin.html` works with a double-click.
+
+**To work on TwinSpace itself**, read `CLAUDE.md` and `SPEC.md` (the contract). Tests: `python3 -m unittest`.

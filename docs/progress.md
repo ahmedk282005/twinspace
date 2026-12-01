@@ -41,3 +41,22 @@ Manual checks: `check example-room` → OK, no warnings, file untouched; `new te
 `prepare` with no photos → plain error; `git status` never lists `spaces/test-room`.
 
 Needs Ahmed: run `prepare` once on two real iPhone photos (portrait and landscape) and look at `work/`.
+
+## Phase 3 – skill, AGENTS.md, permissions (2026-12-01)
+Wrote `.claude/skills/build-twin/SKILL.md` (SPEC §5, plus a self-check step after bundling, now also in SPEC §5 step 8),
+`AGENTS.md` (§8) and `.claude/settings.json` (§6: `python3 tools/twin.py`, `open`/`xdg-open spaces/…`, Read/Edit in `spaces/`).
+
+Viewer adjusted for the Artifact page rules: `color-scheme: dark` in the dark blocks, `height: 100%` instead of `100vh`.
+The sample room was published once as a private test artifact: https://claude.ai/artifact/Rjp3xnUFHe9g7w41pB6FzV
+
+Tested with headless Claude Code (`claude -p`, Opus 5.5), where anything not pre-allowed is refused and reported:
+1. "make a twin of my room" with no photos → 6 turns, **0 permission denials**; made `spaces/my-room`, opened the
+   photos folder in Finder, asked for photos + optional floor plan, then stopped and waited. (`spaces/my-room` kept for Phase 4.)
+2. Full run on 8 eye-level renders of the sample room, no measurement → 16 turns, 64 s, **0 denials**. Result vs. the
+   hand-written sample: room 3.6 × 4.2 m estimated exactly (ceiling 2.5 vs 2.6); 11/11 objects found, all on the right wall,
+   all facing the right way; door and window on the right walls. Biggest error: bed 1.7 × 2.1 × 0.9 m instead of
+   1.4 × 2.05 × 0.5 (counted the headboard in the height) → the skill now says a bed's `h` is the mattress top.
+   Rendered photos are much easier than real ones; Phase 4 is the real test.
+
+Needs Ahmed: open the test artifact link in the Claude desktop app and find the "install as app" option (what is it
+called exactly? does the 3D view load there?). Then the skill's wording in step 12 gets the real steps.

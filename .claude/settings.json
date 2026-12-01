@@ -1,0 +1,11 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(python3 tools/twin.py:*)",
+      "Bash(open spaces/:*)",
+      "Bash(xdg-open spaces/:*)",
+      "Read(./spaces/**)",
+      "Edit(./spaces/**)"
+    ]
+  }
+}
