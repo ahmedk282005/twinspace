@@ -44,7 +44,7 @@ photos ──► the person's Claude looks at them ──► scene.json ──�
 
 ```
 twinspace/
-  CLAUDE.md  SPEC.md  PROMPTS.md  README.md  AGENTS.md
+  CLAUDE.md  SPEC.md  PROMPTS.md  README.md  AGENTS.md  LICENSE
   .gitignore
   .claude/
     settings.json                 # narrow permission allowlist for the skill (SPEC §6)
@@ -86,4 +86,4 @@ twinspace/
 - [x] Phase 2 – check/new/prepare + tests (54 tests, see docs/progress.md)
 - [x] Phase 3 – build-twin skill, AGENTS.md, permissions (tested headless, see docs/progress.md)
 - [x] Phase 4 – first real twin (Ahmed's room) + skill improvements (see docs/progress.md)
-- [ ] Phase 5 – README, model tests, ready to publish (README and first model test done; open: tape measurements, second room, license/public)
+- [x] Phase 5 – README, model tests, public under MIT (open for later: tape measurements and a second room for the model tests)

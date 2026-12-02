@@ -105,4 +105,7 @@ for now.
   tested, one room), privacy, limits, and a short developer section. The screenshot is the sample room
   (`docs/sample-room.png`), not his room. I checked every step in it against the skill.
 
-Open (Ahmed): tape measurements and the kitchen for the model tests; whether to make the repo public, and a license.
+Open (Ahmed, later): tape measurements and the kitchen for the model tests.
+
+Published (2026-12-02): MIT license added, history checked (no private email, secrets or private rooms), repo made
+public on GitHub.
