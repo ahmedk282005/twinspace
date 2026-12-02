@@ -20,4 +20,4 @@ All three ran with 0 permission prompts and 0 warnings from `check`.
 is 40 cm too long and one piece is turned the wrong way, so the person needs a round of fixes. Haiku 5.5 turns
 half the furniture the wrong way and misses a window: not recommended.
 
-**Still to do:** compare with real tape measurements of the room, and test a second room.
+**Still to do (Ahmed, later):** compare with real tape measurements of the room, and test a second room (the kitchen).

@@ -93,3 +93,16 @@ measurement): 17 turns, 97 s, 0 prompts. All 13 objects found, all on the right 
 the wardrobe in the corner, the bookcase against the east wall facing west. Room 2.8 × 4.5 m against his corrected
 2.8 × 4.6. So the two lessons now work the first time. The same test with Sonnet and Haiku is in
 `docs/model-tests.md`.
+
+## Phase 5 – README, model tests (2026-12-02)
+
+Ahmed confirmed the pull-up station looks right. He's skipping the tape measurements and the second room (kitchen)
+for now.
+
+- `docs/model-tests.md`: Opus 5.5, Sonnet 5.5 and Haiku 5.5 on his room, from scratch, compared with his corrected
+  twin (not a tape-measured reference, as the file says).
+- `README.md` rewritten for people making a twin: what you need, the steps, photo tips, which model (only what was
+  tested, one room), privacy, limits, and a short developer section. The screenshot is the sample room
+  (`docs/sample-room.png`), not his room. I checked every step in it against the skill.
+
+Open (Ahmed): tape measurements and the kitchen for the model tests; whether to make the repo public, and a license.

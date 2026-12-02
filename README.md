@@ -2,29 +2,62 @@
 
 **Drop photos of your room into a folder, ask Claude, and get a 3D twin you can turn, click and share as one file.**
 
-> **Status:** being built with Claude Code. This repo currently holds the plan, the specification and a sample scene. The step-by-step build is in [PROMPTS.md](PROMPTS.md).
+![The sample room in TwinSpace](docs/sample-room.png)
 
-![The look we're aiming for](docs/target-look.png)
+*The sample room that comes with TwinSpace. Your twin looks like this, but it's your room.*
 
-*The target look, from an earlier prototype, showing the hand-written sample room.*
+## What you need
 
-## How it will work
+- **Claude Code** (or another coding agent), running a model that can look at images. See [Which model?](#which-model) below.
+- **Python 3**. Macs usually have it: if not, type `python3` once in Terminal and your Mac offers to install it. Nothing else to install, no API key, no sign-up.
+- **An internet connection** when you open the twin (the 3D view loads its drawing library from the web).
 
-1. Download this folder.
-2. Open it in Claude Code (or another coding agent whose model can look at images).
-3. Say **"make a twin of my room"**. Claude asks for 4–12 photos and, optionally, one measurement. Then it looks at the photos, writes the twin, and opens it in your browser.
+## Make your twin
 
-No API key, no sign-up and no server. Your own Claude does the work, so it runs on the Claude plan you already have.
+1. **Download** this folder: on GitHub click **Code → Download ZIP** and unzip it, or run `git clone https://github.com/ahmedk282005/twinspace.git`.
+2. **Open it in Claude Code:** open Terminal, go into the folder (`cd twinspace`) and run `claude`.
+3. **Say "make a twin of my room"** (or "of my office", "of the kitchen"). Claude opens a folder for your photos.
+4. **Add your photos** to that folder (see the tips below) and tell Claude they're in. If you have a floor plan, add it too.
+5. **Answer one question** about a measurement, if you know one. "I don't know" is fine.
+6. Claude looks at the photos, builds the twin and **opens it in your browser**. Drag to turn the room, pinch or scroll to zoom, click any piece of furniture to see its size and where it is.
+7. **Tell Claude what's wrong** in plain words ("the bed is against the other wall", "the sofa is longer") and it fixes the twin.
+8. **Optional:** Claude can put the twin into your Claude account as a private page. Open it in the Claude desktop app, click **Share → Install as app**, and your room opens from the Dock like any app.
 
-You can turn the room, click any piece of furniture to see its size and position, and tell Claude what's wrong ("the bed is against the other wall"). The result, `twin.html`, is a single file you can keep or send to a friend.
+The twin is one file, `spaces/<your room>/twin.html`. Double-click it any time, keep it, or send it to a friend. To change it later, open Claude Code in the folder again and say "improve my twin".
 
-**Privacy:** your photos stay in your folder. The only place they go is your own Claude conversation, just as when you show Claude any picture. TwinSpace has no server of its own, and git ignores your photos.
+## Photo tips
 
-## The files
+- **4 to 12 photos.** Stand in each corner and photograph the opposite corner, then take one photo of each wall.
+- **Daylight or the lights on.** Make sure the door is in at least one photo.
+- Straight from your phone is fine, including iPhone HEIC photos.
+- **A floor plan helps most.** A drawing, a PDF or a photo of one (for example from your rental contract) gives Claude the exact room size.
+- **One real measurement** ("the room is 3.6 m wide", "my desk is 1.4 m long") makes every size more accurate. Without one, all sizes are estimates, and the twin says so.
 
-| File | What it is |
+## Which model?
+
+Tested on one real room (a long, narrow bedroom with 13 pieces of furniture), from 9 phone photos, with no measurement. Details in [docs/model-tests.md](docs/model-tests.md).
+
+| Model | Result |
 |---|---|
-| [CLAUDE.md](CLAUDE.md) | Project context Claude Code reads automatically |
-| [SPEC.md](SPEC.md) | The contract: folders, the scene format, the tool, the viewer, the twin-making steps |
-| [PROMPTS.md](PROMPTS.md) | The phases to build it, as prompts for Claude Code |
-| `spaces/example-room/scene.json` | A hand-written sample room for testing the viewer |
+| **Opus 5.5** (recommended) | Everything on the right wall and facing the right way, room size within 10 cm. Recognisable first time. |
+| Sonnet 5.5 | Layout right, but the room came out 40 cm too long and one piece was turned the wrong way. Expect a round of fixes. |
+| Haiku 5.5 | Half the furniture turned the wrong way and a window missing. Not recommended. |
+
+That's one room so far, so take it as a first impression. In Claude Code you pick the model with `/model`.
+
+## Privacy
+
+- Your photos and floor plan stay in your folder. The only place they go is your own Claude conversation, just as when you show Claude any picture. TwinSpace has no server of its own.
+- Git ignores your rooms, so they're never committed or pushed.
+- If you choose to make it an app, only the 3D model (room size and furniture) goes into your Claude account, never your photos or plan. It stays private unless you share it.
+
+## Limits
+
+- **Rectangular rooms only**, one room per twin. An L-shaped room or a sloped ceiling is drawn as a plain box.
+- **Sizes are estimates** unless you give a measurement or a floor plan.
+- **Furniture is drawn simply:** a bed looks like a bed and a wardrobe like a wardrobe, but not like *your* bed. Small things (clothes, cables, things on the desk) are left out.
+- **The 3D view needs internet** to load its drawing library.
+
+## For developers
+
+How it works: Claude follows the [`build-twin` skill](.claude/skills/build-twin/SKILL.md), writes `scene.json` (the room as data), and [`tools/twin.py`](tools/twin.py) checks it and inserts it into the [viewer](viewer/template.html) to make `twin.html`. [SPEC.md](SPEC.md) is the contract, [CLAUDE.md](CLAUDE.md) the project context, [PROMPTS.md](PROMPTS.md) how it was built step by step, and [docs/progress.md](docs/progress.md) the build log. Tests: `python3 -m unittest`. Other agents: see [AGENTS.md](AGENTS.md).

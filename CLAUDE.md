@@ -86,4 +86,4 @@ twinspace/
 - [x] Phase 2 – check/new/prepare + tests (54 tests, see docs/progress.md)
 - [x] Phase 3 – build-twin skill, AGENTS.md, permissions (tested headless, see docs/progress.md)
 - [x] Phase 4 – first real twin (Ahmed's room) + skill improvements (see docs/progress.md)
-- [ ] Phase 5 – README, model tests, ready to publish
+- [ ] Phase 5 – README, model tests, ready to publish (README and first model test done; open: tape measurements, second room, license/public)
