@@ -25,7 +25,9 @@ One sentence for the README: *"Drop photos of your room into a folder, ask Claud
 4. A real twin of a real room (Ahmed's) is good enough that a person recognises their room. Lessons go back into the skill, not into hand-fixed scene files.
 5. README for users, model recommendations based on real tests, ready to publish.
 
-Later, not now: a hosted upload website, editing furniture in 3D, smart-home suggestions.
+6. **Smart devices in the twin** (Phase 7): the room's lights, plugs, blinds, thermostat and sensors are in the twin and can be used there. For now they're pretend: changes stay in the twin, and the twin says so.
+
+Later, not now: a hosted upload website, editing furniture in 3D, smart-home suggestions, connecting the twin to real devices.
 
 Don't start on a numbered item before the one above it works end to end.
 
@@ -89,3 +91,5 @@ twinspace/
 - [x] Phase 4 – first real twin (Ahmed's room) + skill improvements (see docs/progress.md)
 - [x] Phase 5 – README, model tests, public under MIT (open for later: tape measurements and a second room for the model tests)
 - [x] Phase 6 – rooms that aren't rectangles (`room.outline`, see docs/progress.md)
+- [x] Offline twins and `twin.py look` (see docs/progress.md)
+- [ ] Phase 7 – smart devices you can use in the twin (pretend for now; PROMPTS.md Phase 7)

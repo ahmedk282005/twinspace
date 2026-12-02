@@ -147,6 +147,48 @@ Wall 0 is the north wall, wall 1 the upper part of the east side, wall 2 the ste
 | nightstand | 0.45, 0.4, 0.5 | | kitchen-counter | 1.8, 0.6, 0.9 |
 | fitness | 0.8, 1.0, 2.0 | | other | 0.5, 0.5, 0.5 |
 
+### `devices[]`: smart devices (optional)
+
+The room's smart devices, so the twin can be used, not only looked at. **For now they are pretend:** changing a device in the twin changes only the twin (§7). Leave `devices` out when the room has none.
+
+```json
+"devices": [
+  { "id": "ceiling-light", "kind": "light", "label": "Ceiling light", "object": "light",
+    "state": { "on": true, "brightness": 80, "color": "#ffd9a0" } },
+  { "id": "blinds", "kind": "blinds", "label": "Window blinds", "opening": "window-1", "state": { "open": 100 } },
+  { "id": "door-sensor", "kind": "sensor", "measures": "contact", "label": "Door sensor", "opening": "door-1",
+    "state": { "open": false } },
+  { "id": "climate", "kind": "sensor", "measures": "temperature", "label": "Temperature sensor",
+    "at": [3.5, 1.2], "elevation": 1.5, "state": { "value": 21.5 } }
+]
+```
+
+| Field | Meaning |
+|---|---|
+| `id` | unique among devices, lowercase with hyphens (a device may share its id with an object: the lamp object `light` and its device `light`) |
+| `kind` | `light`, `plug`, `blinds`, `thermostat` or `sensor` |
+| `measures` | sensors only: `temperature`, `humidity`, `motion`, `contact` or `air` |
+| `label` | short name shown in the viewer ("Desk lamp") |
+| `object` | optional: the id of the piece of furniture the device is, or sits on (a lamp, the TV a plug powers, the radiator a thermostat valve sits on) |
+| `opening` | `blinds` and `contact` sensors: the id of the window (blinds) or door/window (contact) |
+| `at`, `elevation` | where it is when it has no `object` or `opening`: `[x, z]` and the device's height above the floor |
+| `state` | its state when the twin opens (below) |
+| `notes` | optional, one short sentence |
+
+**Where it is:** with `opening` → in the middle of that opening; else with `object` → on top of that object (under it for a ceiling light); else `at` and `elevation` (default heights: light 0.3 m below the ceiling, thermostat 1.5, sensor 1.5 (motion 2.2), plug 0.3).
+
+**States** (each value has a default, used when it is missing):
+
+| kind | state | default |
+|---|---|---|
+| `light` | `on` (true/false), `brightness` 1–100, `color` `#rrggbb` | true, 100, `#ffd9a0` (warm white) |
+| `plug` | `on` | true |
+| `blinds` | `open`: 0 (closed) – 100 (fully open) | 100 |
+| `thermostat` | `target` 5–30 °C, `current` 5–35 °C | 21, 20 |
+| `sensor` temperature / humidity / air | `value`: °C 5–35 / % 0–100 / ppm CO₂ 350–5000 | 21 / 45 / 600 |
+| `sensor` motion | `detected` (true/false) | false |
+| `sensor` contact | `open` (true/false) | false |
+
 ### `confidence`
 
 - `room_size`: `measured` when the person gave at least one real measurement that the sizes were scaled from, otherwise `estimated`.
@@ -183,7 +225,7 @@ Reads `scene.json`, cleans it, and reports. Missing file or invalid JSON → exi
 
 **Writing back:** the cleaned scene is written as JSON with 2-space indentation, keys in the order of §3, UTF-8, ending in a newline. The file is written **only if the cleaned scene differs** from what was read (compared as data, not as text), so a clean scene's file stays untouched. The committed sample is stored in exactly this format.
 
-**Cleaning order:** `room` first (with its `outline`), then `openings`, then `objects` (within each object: `type`, `size` defaults, `rot`, then size limits, then position), then the overlap warnings, then `confidence` and the top-level fields.
+**Cleaning order:** `room` first (with its `outline`), then `openings`, then `objects`, then `devices` (within each object: `type`, `size` defaults, `rot`, then size limits, then position), then the overlap warnings, then `confidence` and the top-level fields.
 
 **Cleaning rules** (each change that moves or drops something adds a warning):
 
@@ -198,8 +240,9 @@ Reads `scene.json`, cleans it, and reports. Missing file or invalid JSON → exi
 - **Resting warning:** an object above the floor (elevation > 0, not a `ceiling-light`) whose footprint centre lies over another object is resting on the highest one whose top (elevation + h) is at most 15 cm above the object's bottom. If its bottom is 1–15 cm above or below that top → warning with the gap and the `elevation` that makes it sit on top ("floats 4 cm above the Desk", "sinks 3 cm into the Desk"). A `monitor`, `box` or `plant` above the floor with nothing under it → warning "nothing under it". The scene is not changed.
 - **Door swing warning:** for a door with a `hinge`, a quarter circle on the floor inside the room, centred on the hinge side with the door's width as radius, is the space it needs to open. An object (not a `rug` or `ceiling-light`, bottom below the door's top) whose footprint covers part of it → warning ("Wardrobe is in the way of door-1 opening"). The scene is not changed.
 - **Overlap warning:** two floor-standing objects (elevation 0, not `rug`, `chair` or `ceiling-light`) whose footprints overlap by more than 0.05 m² → warning naming both. The scene is not changed; Claude decides what's wrong.
+- `devices` (optional; left out of the written scene when empty): not a list → dropped (warning). Each device must be an object with a known `kind` (else dropped, warning); a sensor needs a known `measures` (else dropped, warning). At most 50 devices (the rest dropped, one warning). `id` cleaned like object ids (lowercase, hyphens, made unique among devices, default `<kind>-<n>`); `label` like object labels (default the kind in words: "Light", "Temperature sensor"). `object` that isn't an object's id → removed (warning). `opening` that isn't an opening's id → removed (warning); `blinds` need a window and a `contact` sensor a door or window (wrong kind → removed, warning); `opening` on other kinds → removed silently. A `blinds` or `contact` device with no `opening` left → dropped (warning). A device with no `object` and no `opening` needs `at`: missing or malformed → the middle of the room (warning); `at` moved inside the room's rectangle; `elevation` clamped to 0–room height (default as in §3). `at`/`elevation` are removed when `object` or `opening` is set. `state`: unknown keys dropped silently, values clamped into the §3 ranges (temperatures and humidity rounded to one decimal, brightness, open and ppm to whole numbers), wrong types → default; missing values filled with the defaults, so every written device has its full state. `measures` only on sensors. Key order: id, kind, measures, label, object, opening, at, elevation, state, notes.
 - `confidence.room_size` not measured/estimated → estimated. `notes`: at most 12, each at most 300 characters.
-- `version` = 1, `units` = "m", `name` default "My space", max 80 characters. `source` kept as it is.
+- `version` = 1, `units` = "m", `name` default "My space", max 80 characters. `source` kept as it is. Top-level key order: version, name, units, room, openings, objects, devices (only when there are any), confidence, source.
 - **Errors (exit 1):** no objects and no openings; `version` present but not 1.
 
 Output example:
@@ -209,6 +252,8 @@ OK  Student room · 2.8 × 5.1 m · 9 objects · 2 doors/windows · room size es
 warning: "Lava lamp": unknown type 'lava-lamp', drawn as a box
 warning: "Bed" and "Wardrobe" overlap by 0.31 m²
 ```
+
+With devices, the OK line adds ` · 4 devices` after the doors/windows.
 
 ### `bundle <name>`
 
@@ -271,6 +316,7 @@ File: `.claude/skills/build-twin/SKILL.md`. Its description must make Claude use
    - what you couldn't see and had to guess.
    - **If there is a floor plan:** find this room on it (a plan of a whole home shows many rooms; ask if it's unclear which one). Take the room's width and length, and the positions of doors and windows, from the plan; they beat any estimate from photos. Scale furniture from those walls. Furniture still comes from the photos (plans often show none, or old furniture). If the plan disagrees with the photos (a wall moved, a door missing), trust the photos for what exists and say so in `confidence.notes`. A north arrow on the plan doesn't change §2: north is still the window wall.
 7. **Write** `spaces/<name>/scene.json` as in §3. Only include what is visible in the photos. Furniture that stands against a wall goes against that wall. Fill `confidence` honestly and fill `source`. Sizes taken from a readable floor plan count as `measured`; `source.measurements` then says so (for example `"floor plan: 3.62 × 4.18 m"`) and `source.plan` lists the plan files used.
+7b. **Smart devices (optional).** After writing the scene, ask once, in one short message: "Do you have any smart devices in this room, like smart lights, plugs, blinds, a thermostat or sensors? Tell me which (and roughly where), and I'll add them so you can try them in the twin. 'None' is fine." Add each device the person names; a smart device clearly visible in the photos only if they confirm it. Attach lights to their lamp, plugs to what they power, blinds and contact sensors to their window or door. Never invent devices. Say once that switching things in the twin doesn't change the real devices yet. (The skill numbers this as its own step.)
 8. **Bundle.** `python3 tools/twin.py bundle <name>`. Fix every error. Read the warnings: fix real mistakes (overlaps, things pushed back into the room), and leave the ones that are fine. Then **look**: `python3 tools/twin.py look <name>` and view the three pictures next to the photos: windows, door and each piece of furniture where the photos show them, facing the right way, sizes in proportion. Fix and look again (at most three rounds). If `look` can't take pictures (no browser), re-read `scene.json` against the photos once instead. The skill numbers this self-check as its own step, so its step numbers after 8 are one higher than here.
 9. **Show.** Open `twin.html` (`open` on macOS, `xdg-open` on Linux, `start ""` on Windows). If opening fails, give the full path to double-click.
 10. **Summary.** Three to five lines: room size (measured or estimated), what's in the twin, what was uncertain. Then: "Does anything look wrong? Tell me like 'the bed is against the other wall' and I'll fix it."
@@ -309,7 +355,7 @@ One file: HTML, inline CSS, one inline `<script type="module">`. Three.js 0.160.
 - works at phone width: 16 px side margins, no sideways scrolling, panels below the 3D view;
 - no `localStorage` needed for anything that matters; if used at all (for example to remember the camera), wrapped in try/catch.
 
-**Reads the scene** from `<script id="twin-scene" type="application/json">`. If it still contains `__TWIN_SCENE__` → show "This is the empty template. Run `python3 tools/twin.py bundle <name>`." If the JSON is broken → show that, in words. If Three.js can't load → "The 3D library couldn't load. Check your internet connection."
+**Reads the scene** from `<script id="twin-scene" type="application/json">`. If it still contains `__TWIN_SCENE__` → show "This is the empty template. Run `python3 tools/twin.py bundle <name>`." If the JSON is broken → show that, in words. If Three.js can't load (only possible for a file without the library inside) → "The 3D library couldn't load. Check your internet connection."
 
 **3D**
 - The room is drawn from its outline (a rectangle's four corners when there is none), so one code path draws every room. Floor (`room.floor` or a light oak `#c4a27c`) in the outline's shape on a dark plinth that follows the outline; walls 12 cm thick, one per outline wall, **built outward** from the room edges (§2) and lengthened at outside corners so corners close, light warm white, split into segments around openings (overlapping openings on one wall are merged into one hole for drawing); windows with a white frame, a sill and transparent glass (a window with `depth` sits that far back, with the opening's sides and head drawn as thick wall and a deep sill); doors as wooden panels; a door with a `hinge` also gets its swing drawn on the floor as a thin quarter circle, as on a floor plan.
@@ -324,6 +370,20 @@ One file: HTML, inline CSS, one inline `<script type="module">`. Three.js 0.160.
 - **Escape** clears the selection.
 - **Links to a view:** opening `twin.html#plan` or `twin.html#inside` starts in that view, and changing the address's `#…` switches to it. Pressing From above, Inside or Reset view changes the address to match (`#plan`, `#inside`, or none) with `history.replaceState`, so a copied link opens the same view; where the address can't be changed this is skipped silently.
 - **Sizes** (a toggle): each wall's length ("3.60 m") is written on the floor just inside it, so the twin can be checked against a tape measure or a floor plan. It also shows the ceiling height: a thin vertical line from floor to ceiling with "2.60 m high", standing in the room corner farthest from the camera (so it's always a corner you look into); hidden From above. With Sizes on, a selected object also shows its gap to the nearest wall on each side where it doesn't touch (5 cm or more): an orange line at floor level (at its bottom if it's above the floor) from its edge to the wall, with the distance; not in the Inside view, not for ceiling lights.
+
+**Devices** (only when the scene has `devices`; §3). **Pretend for now:** changing a device changes only the twin, never a real device, and the Devices panel says so in one line ("Pretend for now: switching things here doesn't change your real devices.").
+- **Panel "Devices"** (after Selected): one row per device: an icon, the label, its state in words ("On · 80%", "Open 60%", "21.5 °C", "Motion", "Closed") and a control: a switch (`role="switch"`, `aria-checked`) for `on` (light, plug) and for `open` (contact sensor: opens and closes the door or window in the twin, as you would by hand), and a range slider for `brightness` (light), `open` (blinds) and `target` (thermostat, 5–30 °C in 0.5 steps). Motion and value sensors have no control: they report. Clicking a row's name selects the device.
+- **Badges in 3D:** each device has a small round badge (CSS2D) at its place with its icon, dimmed when off and highlighted when active (motion, heating, open); clicking it selects the device. Shown in every view.
+- **Lights:** a light that is on makes its lamp object glow (emissive in the light's `color`, scaled by brightness) and adds a warm point light (no shadows) at its place, intensity by brightness; off → no glow, no light. The ceiling-light object's own built-in point light follows its device when it has one.
+- **Evening** (top bar toggle, `aria-pressed`, shown only when the scene has at least one `light`): the sun and sky light drop to about a fifth and the window glass turns dark blue, so the room is lit by its own lights. Off again → daylight.
+- **Plugs:** a plug on a `tv` or `monitor` turns its screen on (glowing) or off (dark); on other objects only the badge changes.
+- **Blinds:** a light-grey panel with horizontal lines inside the window opening, coming down from the top: its height is `(100 − open)%` of the window. Blinds also dim the daylight: the sun's strength scales with how open the blinds are (average over windows with blinds, at least 30%).
+- **Contact sensor:** on a door, `open` swings the door leaf about 75° into the room (around its `hinge` side; when it has none, the end nearer `from`); on a window it shows only in the badge.
+- **Pretend sensors:** the thermostat moves the room's `current` temperature 0.1 °C toward `target` every 3 seconds and says "Heating" while it is more than 0.2 °C below (a radiator in the room glows faintly warm meanwhile). Temperature sensors follow the thermostat's current temperature when there is one, otherwise they drift by up to ±0.3 °C around their start value. Humidity and air drift a little. Motion sensors report "Motion" for 8 seconds at random every 20–60 seconds.
+- **Activity** (panel after Devices): the last 20 changes, newest first, with the time ("14:02 Ceiling light: off", "14:03 Door sensor: open", "14:05 Motion sensor: motion"). Drift isn't listed.
+- **Remembered:** states are saved in the browser (`localStorage`, key `twinspace:<scene name>:devices`; wrapped in try/catch, so where that isn't allowed it simply doesn't remember) and restored when the twin opens again, for devices whose id and kind still match. **Reset devices** (button in the Devices panel) goes back to the scene's states and clears the activity.
+- **The seam for real devices later:** every change made in the twin (not drift) is announced as `window.dispatchEvent(new CustomEvent('twin:device', { detail: { id, kind, state } }))`. Nothing listens yet; a future connection to real devices hooks in here.
+- **Selected device:** label, kind (and what it measures), where it is in words (on which object or opening, or its nearest walls), its state and the same control as in the list.
 
 **Panels** (right side; below the 3D view on narrow screens)
 - Room: name, `width × length m, ceiling h m` (a room with an `outline` says "4.0 × 5.0 m at its widest, not a rectangle"), a badge `measured`/`estimated`, the floor area and how much of it is free ("Floor 15.1 m², about 8.4 m² free", see **Floor area** below), number of objects and doors/windows, and either "Made from N photos by <model>" or "Sample room, written by hand".
@@ -354,6 +414,7 @@ At least:
 - `bundle` sets the `<title>` from the scene name, HTML-escaped.
 - `bundle` puts the library in the file: one inline module per vendor file, no `import`/`export` left, no `__TWIN_LIBRARY__` left, no `</script` inside; a damaged vendor file → exit 1. `look` with no browser → exit 1 with the plain message, nothing written.
 - `floorplan` writes valid SVG (parses as XML) with one rectangle per object (except ceiling lights), escapes labels, works for an outline room, and exits 1 on a broken scene.
+- devices: every rule in §4 (`devices` not a list; unknown kind; sensor without or with unknown `measures`; more than 50; ids made unique; missing labels; unknown `object`/`opening` removed; blinds on a door dropped; contact without an opening dropped; `at` defaulted and moved inside; `at` removed when attached; states clamped, wrong types defaulted, missing filled, unknown keys dropped); a scene without devices is written without the key; the sample's devices are clean.
 - scale warning (door too wide, bed too long; none for a measured room); reach warning (furniture across the room, door blocked, chairs ignored, no doors → none); floor area and free area (rug and wall shelf leave the floor free, L-shaped area).
 
 **Viewer smoke test** (optional, `tests/test_viewer.py`): skipped unless `TWIN_VIEWER_TESTS=1` is set and Google Chrome is installed (slow, about 30 s; no internet needed). It also runs `look` on the sample and checks the three pictures exist and aren't blank. It bundles about ten unusual rooms (the sample, every type, no openings, only openings, 1 × 1 m, 40 × 50 m, 200 objects, an L-shape, a U-shape with a niche, labels full of `</script>`, overlapping door and window), opens each in headless Chrome, presses every button, selects every object, and fails on any JavaScript error, if the 3D view never finishes loading, or if the room panel's floor area differs from `twin.py`'s. It also opens the sample with `#plan` and checks that From above is on. Run it after viewer changes: `TWIN_VIEWER_TESTS=1 python3 -m unittest tests.test_viewer`.

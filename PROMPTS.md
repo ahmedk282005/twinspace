@@ -167,10 +167,40 @@ Steps, each working end to end before the next:
 
 ---
 
+## Phase 7 – Smart devices you can use in the twin
+
+**Goal:** the twin becomes a space you use, not only look at. The room's smart devices (lights, plugs, blinds, a thermostat, sensors) are in the twin: you see their state in 3D and change it there. Switch a light off and the lamp goes dark; close the blinds and they come down; open the door and the door sensor says so. **For now everything is pretend:** changes stay in the twin and nothing reaches the real devices. The twin says so plainly. The design leaves one clear seam (an event the page sends for every change) where a real connection can be added later. The contract is in SPEC §3 (`devices`), §4 (cleaning devices), §5 (the skill asks about devices) and §7 (devices in the viewer).
+
+Design, in short:
+- `scene.json` gets an optional `devices` list. Each device has an `id`, a `kind` (`light`, `plug`, `blinds`, `thermostat`, `sensor`), a label, where it is (on a piece of furniture via `object`, on a window or door via `opening`, or at a point via `at` and `elevation`), and its starting `state`. A sensor also says what it `measures` (`temperature`, `humidity`, `motion`, `contact`, `air`).
+- `check` cleans devices as strictly as furniture: unknown kinds left out, references to missing furniture or openings dropped with a warning, states clamped to sensible ranges, and defaults filled in.
+- The viewer adds:
+  - a **Devices** panel with a switch or slider for each device;
+  - a small badge on each device in 3D;
+  - real light from lamps that are on;
+  - an **Evening** button, so lights matter;
+  - blinds that move, a door that opens with its contact sensor, a thermostat that slowly heats the room, and sensors whose readings drift;
+  - a short **Activity** list.
+  State is remembered in the browser (`localStorage`, best effort), and **Reset devices** goes back to the scene.
+- The skill asks once, in plain words, which smart devices the room has, and adds the ones it can also see or that the person names.
+
+Steps, each working end to end before the next:
+1. **Plan and SPEC** (done first, since the scene format changes).
+2. **`check`:** clean `devices`, with tests for every rule. Old scenes without devices don't change.
+3. **Viewer:** devices panel and controls, badges, lights and Evening, blinds, door contact, thermostat and sensor simulation, activity, remembering, reset, the change event. Smoke test presses every control.
+4. **Sample room:** a few devices, so the sample shows it off.
+5. **Skill and README:** the device question, how to write devices, honest wording ("pretend for now").
+6. **End to end:** a headless run on Ahmed's photos that names some devices; then `look`.
+
+Then keep improving (ideas in `docs/ideas.md`): routines ("Good night": lights off, blinds down), devices on the floor plan, sensor history, more kinds (speaker, TV, fan, lock), and a real connection (for example Home Assistant) once Ahmed decides how.
+
+---
+
 ## Later (not now)
 
 - **Angled walls and sloped ceilings** (attic rooms).
 
 - **Upload website:** people upload photos on your site, and the server builds the twin with your API key (never with your Claude subscription: Anthropic's terms don't allow serving other people through a personal plan). Needs invite codes, limits, deleting photos after the build, and a tunnel or a small server.
 - **Edit mode:** move, rotate, add and remove furniture in the 3D view, saved back into `scene.json`.
-- **Smart-home suggestions:** Claude reads the twin and suggests sensors, lights and devices for this room, placed in 3D, with reasons.
+- **Smart-home suggestions:** Claude reads the twin and suggests sensors, lights and devices for this room, placed in 3D, with reasons (builds on Phase 7).
+- **Real devices:** connect the twin's devices to the real ones (for example through Home Assistant), so a switch in the twin switches the real light. Needs a decision on how and where the connection runs.
