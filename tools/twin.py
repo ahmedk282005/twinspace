@@ -912,6 +912,134 @@ def resting_warnings(objects, warn):
             warn(f'"{o["label"]}" {how} "{q["label"]}"; to sit on it, set "elevation" to {fmt(top)}')
 
 
+# ---------------------------------------------------------------------------
+# devices: smart devices you can use in the twin (SPEC §3 devices, §4)
+# ---------------------------------------------------------------------------
+
+DEVICE_KINDS = ["light", "plug", "blinds", "thermostat", "sensor"]
+SENSOR_MEASURES = ["temperature", "humidity", "motion", "contact", "air"]
+DEVICE_WORDS = {"light": "Light", "plug": "Smart plug", "blinds": "Blinds", "thermostat": "Thermostat",
+                "temperature": "Temperature sensor", "humidity": "Humidity sensor", "motion": "Motion sensor",
+                "contact": "Contact sensor", "air": "Air quality sensor"}
+MAX_DEVICES = 50
+# state key: (type, default, low, high, decimals); type "bool", "num" or "color"
+DEVICE_STATES = {
+    "light": {"on": ("bool", True), "brightness": ("num", 100, 1, 100, 0), "color": ("color", "#ffd9a0")},
+    "plug": {"on": ("bool", True)},
+    "blinds": {"open": ("num", 100, 0, 100, 0)},
+    "thermostat": {"target": ("num", 21, 5, 30, 1), "current": ("num", 20, 5, 35, 1)},
+    "temperature": {"value": ("num", 21, 5, 35, 1)},
+    "humidity": {"value": ("num", 45, 0, 100, 1)},
+    "air": {"value": ("num", 600, 350, 5000, 0)},
+    "motion": {"detected": ("bool", False)},
+    "contact": {"open": ("bool", False)},
+}
+
+
+def device_elevation(kind, measures, H):
+    if kind == "light":
+        return r3(max(H - 0.3, 0))
+    if kind == "plug":
+        return 0.3
+    if measures == "motion":
+        return min(2.2, H)
+    return min(1.5, H)
+
+
+def clean_state(raw, schema):
+    raw = raw if isinstance(raw, dict) else {}
+    out = {}
+    for key, spec in schema.items():
+        v = raw.get(key)
+        if spec[0] == "bool":
+            out[key] = v if isinstance(v, bool) else spec[1]
+        elif spec[0] == "color":
+            out[key] = v.lower() if is_color(v) else spec[1]
+        else:
+            _, default, lo, hi, dec = spec
+            if not isnum(v):
+                v = default
+            v = round(min(max(float(v), lo), hi), dec)
+            out[key] = int(v) if dec == 0 or v == int(v) else v
+    return out
+
+
+def clean_devices(raw, room, openings, objects, warn):
+    if raw is None:
+        return []
+    if not isinstance(raw, list):
+        warn("devices isn't a list, left out")
+        return []
+    W, L, H = room["width"], room["length"], room["height"]
+    object_ids = {o["id"] for o in objects}
+    opening_kind = {o["id"]: o["kind"] for o in openings}
+    out, used = [], set()
+    for i, d in enumerate(raw):
+        if len(out) == MAX_DEVICES:
+            warn(f"there were {len(raw)} devices, kept the first {MAX_DEVICES}")
+            break
+        if not isinstance(d, dict):
+            warn(f"device #{i + 1} isn't an object, left out")
+            continue
+        label = d.get("label").strip()[:60] if isinstance(d.get("label"), str) and d.get("label").strip() else None
+        kind = d.get("kind").strip().lower() if isinstance(d.get("kind"), str) else ""
+        who = label or kind or f"device #{i + 1}"
+        if kind not in DEVICE_KINDS:
+            warn(f'"{who}": kind {d.get("kind")!r} isn\'t one of {", ".join(DEVICE_KINDS)}, left out')
+            continue
+        measures = None
+        if kind == "sensor":
+            measures = d.get("measures").strip().lower() if isinstance(d.get("measures"), str) else None
+            if measures not in SENSOR_MEASURES:
+                warn(f'"{who}": a sensor needs "measures" ({", ".join(SENSOR_MEASURES)}), left out')
+                continue
+        label = label or DEVICE_WORDS[measures or kind]
+        who = label
+        dev = {"id": unique(slug(d.get("id") or "") or slug(label) or kind, used), "kind": kind}
+        if measures:
+            dev["measures"] = measures
+        dev["label"] = label
+
+        obj = d.get("object")
+        if obj is not None and obj not in object_ids:
+            warn(f'"{who}": object {obj!r} isn\'t in the room, removed')
+            obj = None
+        opening = d.get("opening")
+        needs_opening = kind == "blinds" or measures == "contact"
+        if needs_opening:
+            why = (f'needs the window{"" if kind == "blinds" else " or door"} it belongs to ("opening")' if opening is None
+                   else f"door/window {opening!r} isn't in the room" if opening not in opening_kind
+                   else f"blinds belong on a window, not on {opening!r}" if kind == "blinds" and opening_kind[opening] != "window"
+                   else None)
+            if why:
+                warn(f'"{who}": {why}, left out')
+                used.discard(dev["id"])
+                continue
+        else:
+            opening = None
+        if obj is not None:
+            dev["object"] = obj
+        if opening is not None:
+            dev["opening"] = opening
+        if obj is None and opening is None:
+            at = d.get("at")
+            if isinstance(at, list) and len(at) == 2 and all(isnum(v) for v in at):
+                x, z = min(max(float(at[0]), 0), W), min(max(float(at[1]), 0), L)
+                if math.hypot(x - at[0], z - at[1]) > 0.05:
+                    warn(f'"{who}": was outside the room, moved back in')
+                dev["at"] = [r3(x), r3(z)]
+            else:
+                warn(f'"{who}": position missing, put in the middle of the room')
+                dev["at"] = [r3(W / 2), r3(L / 2)]
+            elev = d.get("elevation")
+            dev["elevation"] = r3(min(max(float(elev), 0), H)) if isnum(elev) else device_elevation(kind, measures, H)
+        dev["state"] = clean_state(d.get("state"), DEVICE_STATES[measures or kind])
+        if isinstance(d.get("notes"), str) and d["notes"].strip():
+            dev["notes"] = d["notes"].strip()[:200]
+        out.append(dev)
+    return out
+
+
 def clean_scene(scene):
     """Clean a scene as SPEC §4 says. Returns (cleaned scene, warnings). Raises Fail on errors."""
     if not isinstance(scene, dict):
@@ -931,6 +1059,7 @@ def clean_scene(scene):
     resting_warnings(objects, warn)
     door_swing_warnings(openings, objects, room, warn)
     reach_warnings(openings, objects, room, warn)
+    devices = clean_devices(scene.get("devices"), room, openings, objects, warn)
 
     conf = scene.get("confidence") if isinstance(scene.get("confidence"), dict) else {}
     room_size = conf.get("room_size")
@@ -946,8 +1075,10 @@ def clean_scene(scene):
 
     name = scene.get("name")
     name = name.strip()[:80] if isinstance(name, str) and name.strip() else "My space"
-    out = {"version": 1, "name": name, "units": "m", "room": room, "openings": openings,
-           "objects": objects, "confidence": {"room_size": room_size, "notes": notes}}
+    out = {"version": 1, "name": name, "units": "m", "room": room, "openings": openings, "objects": objects}
+    if devices:
+        out["devices"] = devices
+    out["confidence"] = {"room_size": room_size, "notes": notes}
     if "source" in scene:
         out["source"] = scene["source"]
     return out, warnings
@@ -981,6 +1112,7 @@ def run_check(name):
     say(f"OK  {scene['name']} · {fmt(room['width'])} × {fmt(room['length'])} m"
         f"{' (not a rectangle)' if room.get('outline') else ''} · "
         f"{n} object{'s' if n != 1 else ''} · {k} {'door/window' if k == 1 else 'doors/windows'} · "
+        f"{'' if not scene.get('devices') else str(len(scene['devices'])) + (' device · ' if len(scene['devices']) == 1 else ' devices · ')}"
         f"room size {scene['confidence']['room_size']}")
     for w in warnings:
         say(f"warning: {w}")

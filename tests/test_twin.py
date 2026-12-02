@@ -656,6 +656,96 @@ class FloorplanTests(TempSpaces):
         self.assertTrue((self.spaces / "room" / "floorplan.svg").exists())
 
 
+class DeviceRules(unittest.TestCase):
+    def scene(self, devices):
+        return base_scene(
+            openings=[{"id": "window-1", "kind": "window", "wall": "north", "from": 1, "to": 2, "bottom": 0.9, "top": 2.2},
+                      {"id": "door-1", "kind": "door", "wall": "south", "from": 1, "to": 1.9}],
+            objects=[obj(id="lamp", type="floor-lamp", label="Lamp", at=[0.3, 0.3], size=[0.35, 0.35, 1.6])],
+            devices=devices)
+
+    def test_no_devices_no_key(self):
+        cleaned, w = clean(base_scene(objects=[obj()]))
+        self.assertNotIn("devices", cleaned)
+        cleaned, w = clean(self.scene([]))
+        self.assertNotIn("devices", cleaned)
+
+    def test_full_device_and_key_order(self):
+        cleaned, w = clean(self.scene([{"id": "Desk Lamp", "kind": "light", "object": "lamp", "label": "Desk lamp",
+                                        "state": {"on": False}, "at": [1, 1]}]))
+        self.assertEqual(w, [])
+        d = cleaned["devices"][0]
+        self.assertEqual(list(d), ["id", "kind", "label", "object", "state"])
+        self.assertEqual(d["id"], "desk-lamp")
+        self.assertEqual(d["state"], {"on": False, "brightness": 100, "color": "#ffd9a0"})
+        self.assertEqual(list(cleaned)[:7], ["version", "name", "units", "room", "openings", "objects", "devices"])
+
+    def test_bad_devices(self):
+        _, w = clean(self.scene({"kind": "light"}))
+        self.assertIn("devices isn't a list, left out", w)
+        cleaned, w = clean(self.scene([
+            "nope",
+            {"kind": "toaster", "label": "Toaster"},
+            {"kind": "sensor"},
+            {"kind": "sensor", "measures": "smell"},
+            {"kind": "blinds", "opening": "door-1"},
+            {"kind": "sensor", "measures": "contact"},
+            {"kind": "blinds", "opening": "nowhere"},
+        ]))
+        self.assertNotIn("devices", cleaned)
+        self.assertEqual(len(w), 7, w)
+        self.assertIn('"Toaster": kind \'toaster\' isn\'t one of light, plug, blinds, thermostat, sensor, left out', w)
+        self.assertIn('"Blinds": blinds belong on a window, not on \'door-1\', left out', w)
+
+    def test_references_positions_and_defaults(self):
+        cleaned, w = clean(self.scene([
+            {"kind": "plug", "object": "ghost", "at": [9, 1]},
+            {"kind": "sensor", "measures": "motion"},
+            {"kind": "sensor", "measures": "contact", "opening": "door-1", "at": [1, 1], "elevation": 1},
+            {"kind": "blinds", "opening": "window-1"},
+            {"kind": "light", "label": "Light"},
+            {"kind": "light", "label": "Light", "opening": "window-1"},
+        ]))
+        devs = cleaned["devices"]
+        self.assertIn('"Smart plug": object \'ghost\' isn\'t in the room, removed', w)
+        self.assertIn('"Smart plug": was outside the room, moved back in', w)
+        self.assertEqual(devs[0]["at"], [4, 1])
+        self.assertEqual(devs[0]["elevation"], 0.3)
+        self.assertEqual(devs[1]["label"], "Motion sensor")
+        self.assertEqual(devs[1]["elevation"], 2.2)
+        self.assertEqual(devs[1]["at"], [2, 2.5])
+        self.assertEqual(devs[2], {"id": "contact-sensor", "kind": "sensor", "measures": "contact",
+                                   "label": "Contact sensor", "opening": "door-1", "state": {"open": False}})
+        self.assertEqual(devs[3]["state"], {"open": 100})
+        self.assertEqual([d["id"] for d in devs[4:]], ["light", "light-2"])
+        self.assertEqual(devs[4]["elevation"], 2.3)
+        self.assertNotIn("opening", devs[5])
+
+    def test_states_clamped(self):
+        cleaned, _ = clean(self.scene([
+            {"kind": "light", "state": {"on": "yes", "brightness": 250, "color": "red", "flash": True}},
+            {"kind": "thermostat", "state": {"target": 40, "current": 19.96}},
+            {"kind": "sensor", "measures": "air", "state": {"value": 120.7}},
+            {"kind": "sensor", "measures": "humidity", "state": {"value": 55.55}},
+        ]))
+        states = [d["state"] for d in cleaned["devices"]]
+        self.assertEqual(states[0], {"on": True, "brightness": 100, "color": "#ffd9a0"})
+        self.assertEqual(states[1], {"target": 30, "current": 20})
+        self.assertEqual(states[2], {"value": 350})
+        self.assertEqual(states[3], {"value": 55.5})
+
+    def test_at_most_50(self):
+        cleaned, w = clean(self.scene([{"kind": "plug", "at": [1, 1]} for _ in range(60)]))
+        self.assertEqual(len(cleaned["devices"]), 50)
+        self.assertIn("there were 60 devices, kept the first 50", w)
+
+    def test_cleaned_is_stable(self):
+        cleaned, _ = clean(self.scene([{"kind": "sensor", "measures": "temperature", "state": {"value": 21.25}}]))
+        again, w = clean(copy.deepcopy(cleaned))
+        self.assertEqual(again, cleaned)
+        self.assertEqual(w, [])
+
+
 class LibraryTests(TempSpaces):
     def test_bundle_puts_the_library_in_the_file(self):
         self.write_scene("room", json.loads(SAMPLE.read_text()))

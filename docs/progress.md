@@ -234,3 +234,15 @@ Ahmed asked me to keep improving TwinSpace on my own. The list of ideas and thei
 - Tests: library inlining (import/export rewrite, damaged vendor files, missing vendor), `look` with no
   browser (85 unit tests), and the viewer smoke test now also runs `look` on the sample (needs Chrome, no
   internet).
+
+## Phase 7 – Smart devices you can use in the twin (2026-12-02)
+
+Plan in PROMPTS.md Phase 7; contract in SPEC §3 `devices`, §4, §5 step 7b, §7 Devices.
+
+- **Step 1, plan and SPEC:** five kinds (light, plug, blinds, thermostat, sensor with temperature, humidity,
+  motion, contact or air). Each device sits on furniture (`object`), on a window or door (`opening`) or at a
+  point. Pretend for now. The `twin:device` event is the seam for real devices later.
+- **Step 2, `check`:** `clean_devices` with every SPEC rule: unknown kinds and measures, missing or wrong
+  openings (one warning per dropped device), unknown objects, positions, default heights, states clamped and
+  filled, at most 50, unique ids. Old scenes are untouched (`devices` is written only when there are some).
+  The OK line counts devices. 7 new tests (93).
