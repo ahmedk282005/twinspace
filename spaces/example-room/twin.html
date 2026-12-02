@@ -43,11 +43,16 @@
     border-radius: 7px; padding: 6px 12px; cursor: pointer;
   }
   button:hover { border-color: var(--muted); }
+  button[aria-pressed="true"] { background: var(--active); border-color: var(--accent); }
   button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
   main { flex: 1; display: flex; min-height: 0; }
   #stage { flex: 1; position: relative; min-width: 0; overflow: hidden; touch-action: none; }
   #stage canvas { display: block; }
   #labels { position: absolute; inset: 0; pointer-events: none; }
+  .size-label {
+    font-size: 11px; font-weight: 600; padding: 1px 6px; border-radius: 6px; white-space: nowrap;
+    background: var(--label-bg); color: var(--text);
+  }
   .wall-label {
     font-size: 11px; padding: 2px 8px; border-radius: 10px; white-space: nowrap;
     background: var(--label-bg); color: var(--muted); border: 1px solid var(--line);
@@ -89,6 +94,8 @@
   ul.notes { margin: 0; padding-left: 18px; color: var(--muted); }
   ul.notes li { margin-bottom: 4px; }
   @media (max-width: 760px) {
+    header { gap: 8px; }
+    header button { padding: 6px 9px; }
     body { height: auto; min-height: 100%; overflow: auto; }
     main { flex-direction: column; }
     #stage { flex: none; height: 62vh; height: 62svh; }
@@ -107,6 +114,8 @@
 <body>
 <header>
   <div class="brand">Twin<span>Space</span></div>
+  <button id="plan" type="button" aria-pressed="false">From above</button>
+  <button id="sizes" type="button" aria-pressed="false">Sizes</button>
   <button id="reset" type="button">Reset view</button>
 </header>
 <main>
@@ -976,6 +985,25 @@ async function start3D(s) {
     room.add(w.label);
   }
 
+  // ---- wall sizes: written on the floor just inside each wall ----
+  const sizeLabels = walls.map((w) => {
+    const div = document.createElement('div');
+    div.className = 'size-label';
+    div.textContent = m2(w.end - w.start);
+    const lab = new CSS2DObject(div);
+    lab.position.set(w.mid[0] - w.normal.x * 0.22, 0.02, w.mid[1] - w.normal.z * 0.22);
+    lab.visible = false;
+    room.add(lab);
+    return lab;
+  });
+  let sizesOn = false;
+  function showSizes(on) {
+    sizesOn = on;
+    $('#sizes').setAttribute('aria-pressed', String(on));
+    for (const lab of sizeLabels) lab.visible = on;
+  }
+  $('#sizes').addEventListener('click', () => showSizes(!sizesOn));
+
   // ---- lights ----
   world.add(new THREE.HemisphereLight('#fffaf1', '#8b7762', 1.5));
   const sun = new THREE.DirectionalLight('#ffe4c2', 2.6);
@@ -998,6 +1026,7 @@ async function start3D(s) {
     const outer = walls.map((w) => tmp.copy(camera.position).sub(w.centre).dot(w.normal) > 0);
     const n = walls.length;
     for (const w of walls) {
+      if (planMode) { if (w.hidden) { w.hidden = false; w.group.traverse((m) => m.layers.set(0)); if (w.label) w.label.position.set(...w.labelPos.top); } continue; }
       // Hidden when the camera is outside it; a short wall (under 1 m, like the side of a niche) also goes
       // when both its neighbours are hidden, so it doesn't stand alone like a pillar.
       const hide = outer[w.i] || (w.end - w.start < 1 && outer[(w.i - 1 + n) % n] && outer[(w.i + 1) % n]);
@@ -1010,7 +1039,32 @@ async function start3D(s) {
 
   // ---- camera ----
   const target = new THREE.Vector3(0, H * 0.22, 0);
+  // ---- view from above: straight down, window wall at the top, no turning ----
+  let planMode = false;
+  const ceilingLights = objGroups.filter((g, i) => s.objects[i].type === 'ceiling-light');
+  function planView(on) {
+    planMode = on;
+    $('#plan').setAttribute('aria-pressed', String(on));
+    controls.enableRotate = !on;
+    for (const g of ceilingLights) g.visible = !on;
+    camera.fov = on ? 12 : 40;
+    camera.updateProjectionMatrix();
+    if (on) {
+      const half = Math.max(L, W / camera.aspect) / 2 + 0.6;
+      const dist = half / Math.tan((camera.fov * Math.PI) / 360) + H;
+      controls.target.set(0, 0, 0);
+      camera.position.set(0, dist, 0.001);
+      controls.update();
+      showSizes(true);
+      updateCutaway();
+    } else {
+      homeView();
+    }
+  }
+  $('#plan').addEventListener('click', () => planView(!planMode));
+
   function homeView() {
+    if (planMode) { planView(false); return; }
     const vfov = (camera.fov * Math.PI) / 180;
     const hfov = 2 * Math.atan(Math.tan(vfov / 2) * camera.aspect);
     const fit = Math.min(vfov, hfov);

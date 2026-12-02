@@ -134,3 +134,14 @@ Ahmed asked why rooms had to be rectangles and agreed to this phase.
    (those are thick walls, not floor-level niches) and said so in the notes. Room 2.5 × 4.5 m this time
    (2.8 × 4.6 before): the width varies between runs without a measurement.
 5. README limits updated.
+
+## Improvement loop (2026-12-02, overnight)
+
+Ahmed asked me to keep improving TwinSpace on my own. The list of ideas and their status is in
+`docs/ideas.md`.
+
+- **From above and Sizes** (SPEC §7): two toggle buttons in the top bar. From above: camera straight down
+  (narrow 12° view so walls barely lean), window wall at the top, no turning, no cutaway, ceiling lights
+  hidden, sizes on. Sizes: each wall's length on the floor just inside it. Reset view leaves the view
+  from above. Checked with screenshots: sample room and L-shaped room from above, sizes in 3D, phone width
+  (500 px). README and skill step 10 mention both.
