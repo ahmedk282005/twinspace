@@ -93,6 +93,47 @@
   ul.objects button.active { background: var(--active); }
   ul.objects .type { font-size: 12px; color: var(--muted); white-space: nowrap; }
   ul.notes { margin: 0; padding-left: 18px; color: var(--muted); }
+  /* Smart devices (SPEC §7 Devices) */
+  .pretend { margin: 0 0 8px; }
+  ul.devices { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+  .dev {
+    display: grid; grid-template-columns: 26px minmax(0, 1fr) auto; align-items: center; gap: 2px 8px;
+    padding: 6px 8px; border-radius: 8px;
+  }
+  .dev.active-row { background: var(--active); }
+  .dev-icon { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: var(--card); color: var(--muted); }
+  .dev-icon.on { background: var(--chip); color: var(--chip-text); }
+  .dev-icon svg, .dev-badge svg { width: 15px; height: 15px; }
+  .dev-name { border: 0; background: none; padding: 0; text-align: left; font-weight: 500; cursor: pointer; min-width: 0; }
+  .dev-name:hover { text-decoration: underline; }
+  .dev-main { min-width: 0; display: flex; flex-direction: column; }
+  .dev-state { font-size: 12px; color: var(--muted); }
+  .dev-ctl { display: flex; align-items: center; }
+  .dev-range { grid-column: 2 / 4; display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); }
+  .dev-range input { flex: 1; min-width: 0; accent-color: var(--accent); }
+  .switch {
+    width: 40px; height: 22px; border-radius: 11px; padding: 0; position: relative; flex: none;
+    background: var(--line); border: 0;
+  }
+  .switch::after {
+    content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%;
+    background: #fff; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3); transition: left 0.15s;
+  }
+  .switch[aria-checked="true"] { background: var(--accent); }
+  .switch[aria-checked="true"]::after { left: 21px; }
+  .card .dev-range { margin-top: 6px; }
+  .card .switch { margin-top: 4px; }
+  .dev-badge {
+    pointer-events: auto; cursor: pointer; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center;
+    background: rgba(34, 33, 31, 0.82); color: #bdb6aa; border: 1.5px solid rgba(255, 255, 255, 0.35);
+  }
+  .dev-badge.on { background: #f3c66b; color: #3b2a10; border-color: #fff3d6; }
+  .dev-badge.alert { background: #e86a4a; color: #fff; border-color: #ffd7cc; }
+  .dev-badge.picked { outline: 2px solid #d08a2e; outline-offset: 2px; }
+  ul.activity { list-style: none; margin: 0; padding: 0; font-size: 12px; color: var(--muted); }
+  ul.activity li { padding: 2px 0; }
+  ul.activity time { color: var(--text); font-variant-numeric: tabular-nums; margin-right: 6px; }
+  #reset-devices { margin-top: 8px; font-size: 12px; padding: 4px 10px; }
   ul.notes li { margin-bottom: 4px; }
   @media (max-width: 760px) {
     header { gap: 6px; flex-wrap: wrap; }
@@ -117,6 +158,7 @@
   <div class="brand">Twin<span>Space</span></div>
   <button id="plan" type="button" aria-pressed="false">From above</button>
   <button id="inside" type="button" aria-pressed="false">Inside</button>
+  <button id="evening" type="button" aria-pressed="false" hidden>Evening</button>
   <button id="sizes" type="button" aria-pressed="false">Sizes</button>
   <button id="reset" type="button">Reset view</button>
 </header>
@@ -130,6 +172,14 @@
     <div id="room-info" class="small">Loading…</div>
     <h2>Selected</h2>
     <div id="selected" class="card">Click an object in the 3D view or in the list.</div>
+    <section id="devices-panel" hidden>
+      <h2>Devices</h2>
+      <p class="small pretend">Pretend for now: switching things here doesn't change your real devices.</p>
+      <ul id="device-list" class="devices"></ul>
+      <button id="reset-devices" type="button">Reset devices</button>
+      <h2>Activity</h2>
+      <ul id="activity" class="activity"><li>Nothing yet.</li></ul>
+    </section>
     <h2>Objects</h2>
     <ul id="object-list" class="objects"></ul>
     <h2>How sure is this?</h2>
@@ -137,7 +187,7 @@
   </aside>
 </main>
 
-<script id="twin-scene" type="application/json">{"version":1,"name":"Sample room","units":"m","room":{"width":3.6,"length":4.2,"height":2.6},"openings":[{"id":"window-1","kind":"window","wall":"north","from":1.0,"to":2.6,"bottom":0.9,"top":2.2},{"id":"door-1","kind":"door","wall":"south","from":2.5,"to":3.4,"bottom":0,"top":2.05,"hinge":"left"}],"objects":[{"id":"radiator","type":"radiator","label":"Radiator under the window","at":[1.8,0.08],"size":[1.2,0.1,0.6],"rot":0,"elevation":0.12},{"id":"desk","type":"desk","label":"Desk on the west wall","at":[0.35,1.25],"size":[1.4,0.7,0.75],"rot":90,"elevation":0},{"id":"monitor","type":"monitor","label":"Monitor","at":[0.15,1.25],"size":[0.6,0.2,0.45],"rot":90,"elevation":0.75},{"id":"desk-chair","type":"chair","label":"Desk chair","at":[1.0,1.25],"size":[0.55,0.55,1.0],"rot":270,"elevation":0},{"id":"bed","type":"bed","label":"Bed, head on the east wall","at":[2.57,1.6],"size":[1.4,2.05,0.5],"rot":270,"elevation":0},{"id":"nightstand","type":"nightstand","label":"Nightstand","at":[3.4,0.6],"size":[0.45,0.4,0.5],"rot":270,"elevation":0},{"id":"wardrobe","type":"wardrobe","label":"Wardrobe by the door","at":[0.3,3.5],"size":[1.2,0.6,2.1],"rot":90,"elevation":0},{"id":"shelf","type":"shelf","label":"Bookshelf","at":[1.4,4.05],"size":[0.8,0.3,1.9],"rot":180,"elevation":0},{"id":"rug","type":"rug","label":"Rug","at":[1.7,3.0],"size":[1.6,1.0,0.01],"rot":0,"elevation":0},{"id":"plant","type":"plant","label":"Plant in the corner","at":[0.25,0.25],"size":[0.4,0.4,1.0],"rot":0,"elevation":0},{"id":"ceiling-light","type":"ceiling-light","label":"Ceiling light","at":[1.8,2.1],"size":[0.4,0.4,0.08],"rot":0,"elevation":2.52}],"confidence":{"room_size":"estimated","notes":["Sample layout for trying the viewer. It was written by hand, not built from photos."]}}</script>
+<script id="twin-scene" type="application/json">{"version":1,"name":"Sample room","units":"m","room":{"width":3.6,"length":4.2,"height":2.6},"openings":[{"id":"window-1","kind":"window","wall":"north","from":1.0,"to":2.6,"bottom":0.9,"top":2.2},{"id":"door-1","kind":"door","wall":"south","from":2.5,"to":3.4,"bottom":0,"top":2.05,"hinge":"left"}],"objects":[{"id":"radiator","type":"radiator","label":"Radiator under the window","at":[1.8,0.08],"size":[1.2,0.1,0.6],"rot":0,"elevation":0.12},{"id":"desk","type":"desk","label":"Desk on the west wall","at":[0.35,1.25],"size":[1.4,0.7,0.75],"rot":90,"elevation":0},{"id":"monitor","type":"monitor","label":"Monitor","at":[0.15,1.25],"size":[0.6,0.2,0.45],"rot":90,"elevation":0.75},{"id":"desk-chair","type":"chair","label":"Desk chair","at":[1.0,1.25],"size":[0.55,0.55,1.0],"rot":270,"elevation":0},{"id":"bed","type":"bed","label":"Bed, head on the east wall","at":[2.57,1.6],"size":[1.4,2.05,0.5],"rot":270,"elevation":0},{"id":"nightstand","type":"nightstand","label":"Nightstand","at":[3.4,0.6],"size":[0.45,0.4,0.5],"rot":270,"elevation":0},{"id":"wardrobe","type":"wardrobe","label":"Wardrobe by the door","at":[0.3,3.5],"size":[1.2,0.6,2.1],"rot":90,"elevation":0},{"id":"shelf","type":"shelf","label":"Bookshelf","at":[1.4,4.05],"size":[0.8,0.3,1.9],"rot":180,"elevation":0},{"id":"rug","type":"rug","label":"Rug","at":[1.7,3.0],"size":[1.6,1.0,0.01],"rot":0,"elevation":0},{"id":"plant","type":"plant","label":"Plant in the corner","at":[0.25,0.25],"size":[0.4,0.4,1.0],"rot":0,"elevation":0},{"id":"ceiling-light","type":"ceiling-light","label":"Ceiling light","at":[1.8,2.1],"size":[0.4,0.4,0.08],"rot":0,"elevation":2.52}],"devices":[{"id":"ceiling-light","kind":"light","label":"Ceiling light","object":"ceiling-light","state":{"on":true,"brightness":80,"color":"#ffd9a0"}},{"id":"monitor-plug","kind":"plug","label":"Desk plug","object":"monitor","state":{"on":true}},{"id":"blinds","kind":"blinds","label":"Window blinds","opening":"window-1","state":{"open":100}},{"id":"door-sensor","kind":"sensor","measures":"contact","label":"Door sensor","opening":"door-1","state":{"open":false}},{"id":"radiator-valve","kind":"thermostat","label":"Radiator thermostat","object":"radiator","state":{"target":21,"current":20.5}},{"id":"climate","kind":"sensor","measures":"temperature","label":"Temperature sensor","at":[3.6,2.6],"elevation":1.5,"state":{"value":20.5}},{"id":"motion","kind":"sensor","measures":"motion","label":"Motion sensor","at":[3.55,4.15],"elevation":2.2,"state":{"detected":false}}],"confidence":{"room_size":"estimated","notes":["Sample layout for trying the viewer. It was written by hand, not built from photos.","The smart devices are examples, and they're pretend: switching them changes only the twin."]}}</script>
 
 <script type="module">
 window.__twinLib ||= { three: {}, addons: {} };
@@ -1951,6 +2001,51 @@ const DEFAULTS = {
 // Types without a meaningful front: the panel doesn't say which way they face.
 const NO_FRONT = new Set(['rug', 'plant', 'ceiling-light', 'box', 'floor-lamp', 'table', 'coffee-table', 'other']);
 
+// Smart devices (SPEC §3 devices). state key: [type, default, low, high, decimals]
+const DEVICE_STATES = {
+  light: { on: ['bool', true], brightness: ['num', 100, 1, 100, 0], color: ['color', '#ffd9a0'] },
+  plug: { on: ['bool', true] },
+  blinds: { open: ['num', 100, 0, 100, 0] },
+  thermostat: { target: ['num', 21, 5, 30, 1], current: ['num', 20, 5, 35, 1] },
+  temperature: { value: ['num', 21, 5, 35, 1] },
+  humidity: { value: ['num', 45, 0, 100, 1] },
+  air: { value: ['num', 600, 350, 5000, 0] },
+  motion: { detected: ['bool', false] },
+  contact: { open: ['bool', false] },
+};
+const SENSORS = ['temperature', 'humidity', 'motion', 'contact', 'air'];
+const DEVICE_WORDS = {
+  light: 'Light', plug: 'Smart plug', blinds: 'Blinds', thermostat: 'Thermostat', temperature: 'Temperature sensor',
+  humidity: 'Humidity sensor', motion: 'Motion sensor', contact: 'Contact sensor', air: 'Air quality sensor',
+};
+const svgIcon = (body) => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + body + '</svg>';
+const DEVICE_ICONS = {
+  light: svgIcon('<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/>'),
+  plug: svgIcon('<path d="M9 2v6M15 2v6M6 8h12v4a6 6 0 0 1-12 0zM12 18v4"/>'),
+  blinds: svgIcon('<path d="M4 3h16M5 7h14M5 11h14M5 15h14M12 15v5"/>'),
+  thermostat: svgIcon('<path d="M14 14.8V4a2 2 0 0 0-4 0v10.8a4 4 0 1 0 4 0z"/><path d="M12 9v8"/>'),
+  temperature: svgIcon('<path d="M14 14.8V4a2 2 0 0 0-4 0v10.8a4 4 0 1 0 4 0z"/>'),
+  humidity: svgIcon('<path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z"/>'),
+  motion: svgIcon('<circle cx="12" cy="12" r="2"/><path d="M7.8 7.8a6 6 0 0 0 0 8.4M16.2 7.8a6 6 0 0 1 0 8.4M4.9 4.9a10 10 0 0 0 0 14.2M19.1 4.9a10 10 0 0 1 0 14.2"/>'),
+  contact: svgIcon('<path d="M5 21V4a1 1 0 0 1 1-1h9v18M15 3l4 2v14l-4 2M11 12h.01"/>'),
+  air: svgIcon('<path d="M3 8h11a3 3 0 1 0-3-3M3 12h15a3 3 0 1 1-3 3M3 16h7"/>'),
+};
+function cleanState(raw, schema) {
+  raw = raw && typeof raw === 'object' ? raw : {};
+  const out = {};
+  for (const [k, spec] of Object.entries(schema)) {
+    const v = raw[k];
+    if (spec[0] === 'bool') out[k] = typeof v === 'boolean' ? v : spec[1];
+    else if (spec[0] === 'color') out[k] = isColor(v) ? v.toLowerCase() : spec[1];
+    else {
+      const [, d, lo, hi, dec] = spec;
+      const f = 10 ** dec;
+      out[k] = Math.round(Math.min(Math.max(typeof v === 'number' && Number.isFinite(v) ? v : d, lo), hi) * f) / f;
+    }
+  }
+  return out;
+}
+
 const $ = (sel) => document.querySelector(sel);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const num = (v, d) => (typeof v === 'number' && Number.isFinite(v) ? v : d);
@@ -2030,10 +2125,27 @@ function normalise(s) {
       color: isColor(o.color) ? o.color : null, notes: typeof o.notes === 'string' ? o.notes : '',
     };
   });
+  const objIds = new Set(objects.map((o) => o.id));
+  const openingIds = new Map(openings.map((o) => [o.id, o]));
+  const devices = (Array.isArray(s.devices) ? s.devices : []).map((d, i) => {
+    if (!d || typeof d !== 'object') return null;
+    const key = d.kind === 'sensor' ? d.measures : d.kind;
+    if (!DEVICE_STATES[key] || (d.kind === 'sensor') !== SENSORS.includes(key)) return null;
+    const opening = openingIds.has(d.opening) ? d.opening : null;
+    if ((key === 'blinds' || key === 'contact') && !opening) return null;
+    const okAt = Array.isArray(d.at) && d.at.length === 2 && d.at.every((v) => typeof v === 'number');
+    return {
+      id: String(d.id || key + '-' + (i + 1)), kind: d.kind, key, label: typeof d.label === 'string' && d.label ? d.label : DEVICE_WORDS[key],
+      object: objIds.has(d.object) ? d.object : null, opening,
+      at: okAt ? d.at.slice() : [room.width / 2, room.length / 2],
+      elevation: num(d.elevation, key === 'light' ? room.height - 0.3 : key === 'plug' ? 0.3 : key === 'motion' ? 2.2 : 1.5),
+      state: cleanState(d.state, DEVICE_STATES[key]),
+    };
+  }).filter(Boolean).slice(0, 50);
   const conf = s.confidence || {};
   return {
     name: typeof s.name === 'string' && s.name ? s.name : 'My space',
-    room, walls, openings, objects,
+    room, walls, openings, objects, devices,
     confidence: {
       room_size: conf.room_size === 'measured' ? 'measured' : 'estimated',
       notes: Array.isArray(conf.notes) ? conf.notes.filter((n) => typeof n === 'string') : [],
@@ -2222,22 +2334,225 @@ function fillPanels(s) {
     : '<p class="small">No notes.</p>';
   const words = wallWords(s);
   select.render = (i) => {
-    $('#selected').innerHTML = i < 0
-      ? 'Click an object in the 3D view or in the list.'
+    $('#selected').innerHTML = selectedDevice >= 0 ? describeDevice(selectedDevice, s, words)
+      : i < 0 ? 'Click an object in the 3D view or in the list.'
       : describe(s.objects[i], s, words);
     list.querySelectorAll('button').forEach((b, j) => b.classList.toggle('active', j === i));
+    document.querySelectorAll('#device-list .dev').forEach((r, j) => r.classList.toggle('active-row', j === selectedDevice));
   };
 }
 
 function select(i) {
   selectedIndex = i;
+  selectedDevice = -1;
   if (select.render) select.render(i);
   onSelect3D(i);
+  onDevicePick3D(-1);
 }
 // Escape clears the selection (not while typing in a field, if a page ever adds one).
 addEventListener('keydown', (ev) => {
-  if (ev.key === 'Escape' && selectedIndex >= 0 && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement && document.activeElement.tagName)) select(-1);
+  if (ev.key === 'Escape' && (selectedIndex >= 0 || selectedDevice >= 0) && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement && document.activeElement.tagName)) select(-1);
 });
+
+// ---------------------------------------------------------------------------
+// Smart devices (SPEC §7 Devices). Pretend for now: every change stays in this page.
+// The panel works without the 3D view; start3D hooks in through onDevice3D and onDevicePick3D.
+// ---------------------------------------------------------------------------
+let devs = [], devState = [], activity = [], selectedDevice = -1, deviceScene = null;
+let onDevice3D = () => {}, onDevicePick3D = () => {};
+const fmtT = (v) => (Math.round(v * 10) / 10).toFixed(1) + ' °C';
+const heating = (st) => st.current < st.target - 0.2;
+function deviceText(d, st) {
+  switch (d.key) {
+    case 'light': return st.on ? 'On · ' + st.brightness + '%' : 'Off';
+    case 'plug': return st.on ? 'On' : 'Off';
+    case 'blinds': return st.open >= 100 ? 'Open' : st.open <= 0 ? 'Closed' : 'Open ' + st.open + '%';
+    case 'thermostat': return fmtT(st.current) + ' · set to ' + fmtT(st.target) + (heating(st) ? ' · Heating' : '');
+    case 'temperature': return fmtT(st.value);
+    case 'humidity': return Math.round(st.value) + '% humidity';
+    case 'air': return Math.round(st.value) + ' ppm CO₂';
+    case 'motion': return st.detected ? 'Motion' : 'No motion';
+    case 'contact': return st.open ? 'Open' : 'Closed';
+  }
+  return '';
+}
+// "on" (lit badge) and "alert" (something happening) for badges and icons.
+function deviceLook(d, st) {
+  if (d.key === 'light' || d.key === 'plug') return st.on ? 'on' : '';
+  if (d.key === 'blinds') return st.open > 0 ? 'on' : '';
+  if (d.key === 'thermostat') return heating(st) ? 'alert' : 'on';
+  if (d.key === 'motion') return st.detected ? 'alert' : '';
+  if (d.key === 'contact') return st.open ? 'alert' : '';
+  return 'on';
+}
+function deviceControls(j) {
+  const d = devs[j], st = devState[j];
+  const sw = (key, on, label) => '<button type="button" class="switch" role="switch" aria-checked="' + on + '" aria-label="' +
+    esc(label + ' ' + d.label) + '" data-dev="' + j + '" data-key="' + key + '"></button>';
+  const range = (key, lo, hi, step, v, label) => '<label class="dev-range">' + esc(label) +
+    ' <input type="range" min="' + lo + '" max="' + hi + '" step="' + step + '" value="' + v + '" data-dev="' + j + '" data-key="' + key +
+    '" aria-label="' + esc(label + ', ' + d.label) + '"></label>';
+  if (d.key === 'light') return { sw: sw('on', st.on, 'Switch'), range: range('brightness', 1, 100, 1, st.brightness, 'Brightness') };
+  if (d.key === 'plug') return { sw: sw('on', st.on, 'Switch'), range: '' };
+  if (d.key === 'contact') return { sw: sw('open', st.open, 'Open'), range: '' };
+  if (d.key === 'blinds') return { sw: '', range: range('open', 0, 100, 5, st.open, 'Open %') };
+  if (d.key === 'thermostat') return { sw: '', range: range('target', 5, 30, 0.5, st.target, 'Set to') };
+  return { sw: '', range: '' };
+}
+function deviceRow(j) {
+  const d = devs[j], st = devState[j], c = deviceControls(j);
+  return '<span class="dev-icon ' + deviceLook(d, st) + '" data-dev-icon="' + j + '">' + DEVICE_ICONS[d.key] + '</span>' +
+    '<div class="dev-main"><button type="button" class="dev-name" data-pick="' + j + '">' + esc(d.label) + '</button>' +
+    '<span class="dev-state" data-dev-state="' + j + '">' + esc(deviceText(d, st)) + '</span></div>' +
+    '<div class="dev-ctl">' + c.sw + '</div>' + c.range;
+}
+function describeDevice(j, s, words) {
+  const d = devs[j], c = deviceControls(j);
+  let where;
+  if (d.opening) {
+    const op = s.openings.find((o) => o.id === d.opening);
+    where = 'On the ' + (op.kind === 'door' ? 'door' : 'window') + ' in the ' + words.full(op.side);
+  } else if (d.object) {
+    const o = s.objects.find((x) => x.id === d.object);
+    where = o.label === d.label ? 'Built into the ' + o.type.replace('-', ' ') : 'On: ' + o.label;
+  } else {
+    const probe = { at: d.at, size: [0.05, 0.05, 0.05], rot: 0 };
+    const near = ['west', 'east', 'north', 'south'].map((dir) => [dir, nearestWall(probe, s, dir)]).filter(([, b]) => b)
+      .sort((a, b) => a[1].d - b[1].d).slice(0, 2);
+    where = near.map(([dir, b]) => m2(b.d) + ' from the ' + (b.w.main ? words.full(dir) : 'wall to its ' + dir)).join(', ') +
+      ', ' + m2(d.elevation) + ' up';
+  }
+  return '<p class="sel-label">' + esc(d.label) + '</p><p class="small">' + esc(DEVICE_WORDS[d.key]) + ' · pretend</p>' +
+    '<p>' + esc(where) + '</p><p><span data-dev-state="' + j + '">' + esc(deviceText(d, devState[j])) + '</span></p>' +
+    (c.sw ? '<p>' + c.sw + '</p>' : '') + c.range;
+}
+// Update every place that shows device j, without rebuilding controls (so a slider keeps being dragged).
+function renderDevice(j) {
+  const d = devs[j], st = devState[j];
+  document.querySelectorAll('[data-dev-state="' + j + '"]').forEach((el) => { el.textContent = deviceText(d, st); });
+  document.querySelectorAll('[data-dev-icon="' + j + '"]').forEach((el) => { el.className = 'dev-icon ' + deviceLook(d, st); });
+  document.querySelectorAll('[data-dev="' + j + '"]').forEach((el) => {
+    const v = st[el.dataset.key];
+    if (el.getAttribute('role') === 'switch') el.setAttribute('aria-checked', String(v));
+    else if (el !== document.activeElement) el.value = v;
+  });
+}
+const deviceStoreKey = () => 'twinspace:' + deviceScene.name + ':devices';
+function saveDevices() {
+  try {
+    localStorage.setItem(deviceStoreKey(), JSON.stringify(Object.fromEntries(devs.map((d, j) => [d.id, { key: d.key, state: devState[j] }]))));
+  } catch (e) { /* not allowed here: the twin simply doesn't remember */ }
+}
+function logActivity(text) {
+  const now = new Date();
+  activity.unshift({ time: String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0'), text });
+  activity = activity.slice(0, 20);
+  renderActivity();
+}
+function renderActivity() {
+  $('#activity').innerHTML = activity.length
+    ? activity.map((a) => '<li><time>' + a.time + '</time>' + esc(a.text) + '</li>').join('')
+    : '<li>Nothing yet.</li>';
+}
+// how: 'user' (a finished change: saved, listed, announced), 'drag' (slider moving: saved only), 'sim' (pretend world)
+function setDevice(j, patch, how) {
+  const d = devs[j];
+  devState[j] = cleanState(Object.assign({}, devState[j], patch), DEVICE_STATES[d.key]);
+  renderDevice(j);
+  onDevice3D(j);
+  if (how === 'sim') return;
+  saveDevices();
+  if (how !== 'user') return;
+  const st = devState[j];
+  logActivity(d.label + ': ' + (d.key === 'thermostat' ? 'set to ' + fmtT(st.target) : deviceText(d, st)));
+  // The seam for real devices later (SPEC §7): nothing listens yet.
+  dispatchEvent(new CustomEvent('twin:device', { detail: { id: d.id, kind: d.kind, state: Object.assign({}, st) } }));
+}
+function selectDevice(j) {
+  selectedDevice = j;
+  selectedIndex = -1;
+  if (select.render) select.render(-1);
+  const d = devs[j];
+  onSelect3D(d && d.object ? deviceScene.objects.findIndex((o) => o.id === d.object) : -1);
+  onDevicePick3D(j);
+}
+function fillDevices(s) {
+  deviceScene = s;
+  devs = s.devices;
+  if (!devs.length) return;
+  devState = devs.map((d) => Object.assign({}, d.state));
+  try {
+    const saved = JSON.parse(localStorage.getItem(deviceStoreKey()) || 'null');
+    if (saved && typeof saved === 'object') {
+      devs.forEach((d, j) => {
+        const m = saved[d.id];
+        if (m && m.key === d.key) devState[j] = cleanState(m.state, DEVICE_STATES[d.key]);
+      });
+    }
+  } catch (e) { /* nothing remembered */ }
+  $('#devices-panel').hidden = false;
+  $('#evening').hidden = !devs.some((d) => d.key === 'light');
+  $('#device-list').innerHTML = devs.map((d, j) => '<li class="dev" data-row="' + j + '">' + deviceRow(j) + '</li>').join('');
+  document.addEventListener('click', (ev) => {
+    const sw = ev.target.closest('[role="switch"][data-dev]');
+    if (sw) {
+      const j = +sw.dataset.dev;
+      setDevice(j, { [sw.dataset.key]: !devState[j][sw.dataset.key] }, 'user');
+      return;
+    }
+    const pick = ev.target.closest('[data-pick]');
+    if (pick) selectDevice(+pick.dataset.pick === selectedDevice ? -1 : +pick.dataset.pick);
+  });
+  document.addEventListener('input', (ev) => {
+    const el = ev.target.closest('input[data-dev]');
+    if (el) setDevice(+el.dataset.dev, { [el.dataset.key]: +el.value }, 'drag');
+  });
+  document.addEventListener('change', (ev) => {
+    const el = ev.target.closest('input[data-dev]');
+    if (el) setDevice(+el.dataset.dev, { [el.dataset.key]: +el.value }, 'user');
+  });
+  $('#reset-devices').addEventListener('click', () => {
+    devs.forEach((d, j) => {
+      devState[j] = Object.assign({}, d.state);
+      renderDevice(j);
+      onDevice3D(j);
+      dispatchEvent(new CustomEvent('twin:device', { detail: { id: d.id, kind: d.kind, state: Object.assign({}, devState[j]) } }));
+    });
+    activity = [];
+    renderActivity();
+    saveDevices();
+  });
+  startPretendWorld();
+}
+// The pretend world (SPEC §7): the thermostat heats, sensors drift, motion comes and goes.
+function startPretendWorld() {
+  const base = devState.map((st) => Object.assign({}, st));
+  const thermo = devs.findIndex((d) => d.key === 'thermostat');
+  setInterval(() => {
+    devs.forEach((d, j) => {
+      const st = devState[j];
+      if (d.key === 'thermostat' && Math.abs(st.current - st.target) >= 0.05) {
+        setDevice(j, { current: st.current + Math.sign(st.target - st.current) * Math.min(0.1, Math.abs(st.target - st.current)) }, 'sim');
+      } else if (d.key === 'temperature') {
+        const v = thermo >= 0 ? devState[thermo].current : base[j].value + Math.max(-0.3, Math.min(0.3, st.value - base[j].value + (Math.random() - 0.5) * 0.1));
+        if (Math.abs(v - st.value) >= 0.05) setDevice(j, { value: v }, 'sim');
+      } else if (d.key === 'humidity' || d.key === 'air') {
+        const spread = d.key === 'humidity' ? 2 : 60;
+        const v = base[j].value + Math.max(-spread, Math.min(spread, st.value - base[j].value + (Math.random() - 0.5) * spread * 0.3));
+        setDevice(j, { value: v }, 'sim');
+      }
+    });
+  }, 3000);
+  devs.forEach((d, j) => {
+    if (d.key !== 'motion') return;
+    const later = () => setTimeout(() => {
+      setDevice(j, { detected: true }, 'sim');
+      logActivity(d.label + ': motion');
+      setTimeout(() => { setDevice(j, { detected: false }, 'sim'); later(); }, 8000);
+    }, 20000 + Math.random() * 40000);
+    later();
+  });
+}
 
 // ---------------------------------------------------------------------------
 // 3D
@@ -2687,6 +3002,21 @@ async function start3D(s) {
     emissive: '#dcebf6', emissiveIntensity: 0.75, depthWrite: false,
   });
   const doorMat = mat('#b0855a', { roughness: 0.65 });
+  const doorLeaves = new Map(), blindMeshes = new Map();
+  const blindMat = (() => {
+    // Light fabric with horizontal slat lines.
+    const c = document.createElement('canvas');
+    c.width = 8; c.height = 64;
+    const x = c.getContext('2d');
+    x.fillStyle = '#dcd3c3'; x.fillRect(0, 0, 8, 64);
+    x.fillStyle = '#a89c87';
+    for (let y = 0; y < 64; y += 8) x.fillRect(0, y, 8, 1);
+    const t = new THREE.CanvasTexture(c);
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.repeat.set(1, 6);
+    t.colorSpace = THREE.SRGBColorSpace;
+    return mat('#ffffff', { map: t, roughness: 0.9, side: THREE.DoubleSide });
+  })();
   // Group per wall: local +x runs along the wall (u = sgn · room coordinate), local -z points outside.
   // At an outside corner the east-west wall is lengthened by WALL_T to close the corner; at an inside corner
   // it is shortened by WALL_T, because the north-south wall's thickness already fills that spot.
@@ -2717,14 +3047,14 @@ async function start3D(s) {
     // Openings on this wall in local u, sorted; overlapping ones merged into one hole.
     const ops = s.openings.filter((o) => o.wall === w.i).map((o) => {
       const [a, b] = toU(o.from, o.to);
-      return { a, b, bottom: o.bottom, top: o.top, kind: o.kind, depth: o.depth };
+      return { a, b, bottom: o.bottom, top: o.top, kind: o.kind, depth: o.depth, id: o.id, from: o.from, to: o.to, hinge: o.hinge };
     }).sort((p, q) => p.a - q.a);
     const holes = [];
     for (const o of ops) {
       const last = holes[holes.length - 1];
       if (last && o.a < last.b) {
         last.b = Math.max(last.b, o.b); last.bottom = Math.min(last.bottom, o.bottom); last.top = Math.max(last.top, o.top);
-        if (o.kind === 'door') last.kind = 'door';
+        if (o.kind === 'door' && last.kind !== 'door') Object.assign(last, { kind: 'door', id: o.id, from: o.from, to: o.to, hinge: o.hinge });
         last.depth = Math.max(last.depth, o.depth);
       } else holes.push({ ...o });
     }
@@ -2734,7 +3064,7 @@ async function start3D(s) {
       seg(u, hole.a, 0, H);
       seg(hole.a, hole.b, 0, hole.bottom);
       seg(hole.a, hole.b, hole.top, H);
-      if (hole.kind === 'window') buildWindow(g, hole); else buildDoor(g, hole);
+      if (hole.kind === 'window') buildWindow(g, hole); else buildDoor(g, hole, w, sgn);
       u = hole.b;
     }
     seg(u, u1, 0, H);
@@ -2744,7 +3074,7 @@ async function start3D(s) {
       centre: new THREE.Vector3(cx, 0, cz).add(room.position), mid: [cx, cz] });
   }
 
-  function buildWindow(g, { a, b, bottom, top, depth }) {
+  function buildWindow(g, { a, b, bottom, top, depth, id }) {
     // A deep window: the glass sits `depth` back from the room side; the opening's sides, head and the
     // part under it are drawn as thick wall reaching out to the glass, with a deep sill on top.
     const deep = depth > WALL_T;
@@ -2764,16 +3094,36 @@ async function start3D(s) {
     if (hw > 1.2) box(g, f * 0.8, hh, fd, (a + b) / 2, bottom, z + fd / 2, trimMat);
     const glass = box(g, hw - 2 * f, hh - 2 * f, 0.01, (a + b) / 2, bottom + f, -back, glassMat);
     glass.userData.noShadow = true;
+    if (s.devices.some((d) => d.key === 'blinds' && d.opening === id)) {
+      // Blinds: a panel hanging from the top of the window, scaled down as they open (SPEC §7).
+      const bh = hh - 2 * f;
+      const geo = new THREE.BoxGeometry(hw - 2 * f, bh, 0.012);
+      geo.translate(0, -bh / 2, 0);
+      const blind = new THREE.Mesh(geo, blindMat);
+      blind.position.set((a + b) / 2, top - f, -back + 0.035);
+      blind.userData.noShadow = true;
+      g.add(blind);
+      blindMeshes.set(id, blind);
+    }
     const sillD = back + 0.07;
     box(g, (deep ? hw : hw + 0.12), 0.035, sillD, (a + b) / 2, bottom - 0.035, -back + sillD / 2, trimMat);
   }
-  function buildDoor(g, { a, b, top }) {
+  function buildDoor(g, { a, b, top, id, from, to, hinge }, w, sgn) {
     const hw = b - a;
-    box(g, hw - 0.01, top - 0.005, 0.04, (a + b) / 2, 0, -WALL_T / 2, doorMat);
+    // The leaf hangs on a pivot at its hinge side, so a contact sensor can swing it open into the room (+z here).
+    const [nx, nz] = w.normal;
+    const left = w.axis === 'x' ? nz : -nx;
+    const atFrom = hinge ? (left < 0) === (hinge === 'left') : true;
+    const uh = sgn * (atFrom ? from : to), dir = Math.sign(sgn * (atFrom ? to : from) - uh) || 1;
+    const pivot = new THREE.Group();
+    pivot.position.set(uh, 0, -WALL_T / 2 + 0.02);
+    g.add(pivot);
+    box(pivot, hw - 0.01, top - 0.005, 0.04, dir * hw / 2, 0, -0.02, doorMat);
+    const handle = mat('#c9c9c6', { metalness: 0.7, roughness: 0.3 });
+    box(pivot, 0.12, 0.02, 0.03, dir * (hw - 0.12), 1.0, 0.015, handle);
+    if (id) doorLeaves.set(id, { pivot, dir });
     for (const x of [a - 0.03, b + 0.03]) box(g, 0.06, top + 0.06, 0.02, x, 0, 0.01, trimMat);
     box(g, hw + 0.12, 0.06, 0.02, (a + b) / 2, top, 0.01, trimMat);
-    const handle = mat('#c9c9c6', { metalness: 0.7, roughness: 0.3 });
-    box(g, 0.12, 0.02, 0.03, b - 0.12, 1.0, -WALL_T / 2 + 0.035, handle);
   }
 
   // ---- door swings: a thin quarter circle and the open door's line on the floor, as on a floor plan ----
@@ -2912,7 +3262,8 @@ async function start3D(s) {
   $('#sizes').addEventListener('click', () => showSizes(!sizesOn));
 
   // ---- lights ----
-  world.add(new THREE.HemisphereLight('#fffaf1', '#8b7762', 1.5));
+  const hemi = new THREE.HemisphereLight('#fffaf1', '#8b7762', 1.5);
+  world.add(hemi);
   const sun = new THREE.DirectionalLight('#ffe4c2', 2.6);
   const sunDir = new THREE.Vector3(0.3, 1.1, -1.0).normalize();
   sun.position.copy(sunDir.multiplyScalar(span * 2 + 6));
@@ -2926,6 +3277,121 @@ async function start3D(s) {
   sun.shadow.bias = -0.0004;
   sun.shadow.normalBias = 0.02;
   sun.shadow.camera.layers.enable(1); // hidden (cut-away) walls still cast shadows
+
+  // ---- smart devices (SPEC §7 Devices): lamps that light up, screens, blinds, doors, badges ----
+  const objIndexById = new Map(s.objects.map((o, i) => [o.id, i]));
+  const glassDay = { color: glassMat.color.clone(), emissive: glassMat.emissive.clone(), i: glassMat.emissiveIntensity };
+  let evening = false;
+  const emissives = (g) => {
+    const out = [];
+    g.traverse((m) => { if (m.isMesh && m.material.emissiveIntensity > 0 && !m.material.emissive.equals(new THREE.Color(0))) out.push(m); });
+    return out;
+  };
+  // Where a device is, in room coordinates (SPEC §3 "Where it is").
+  function devicePlace(d, k) {
+    if (d.opening) {
+      const op = s.openings.find((o) => o.id === d.opening), w = s.walls[op.wall];
+      const along = (op.from + op.to) / 2 + 0.3 * k, y = Math.min(op.top + 0.14, H - 0.08);
+      return w.axis === 'x' ? new THREE.Vector3(along, y, w.fixed - w.normal[1] * 0.06) : new THREE.Vector3(w.fixed - w.normal[0] * 0.06, y, along);
+    }
+    if (d.object) {
+      const o = s.objects[objIndexById.get(d.object)];
+      const y = o.type === 'ceiling-light' ? o.elevation - 0.12 : o.elevation + o.size[2] + 0.14;
+      return new THREE.Vector3(o.at[0], Math.min(y, H - 0.1), o.at[1]);
+    }
+    return new THREE.Vector3(d.at[0], d.elevation, d.at[1]);
+  }
+  const perOpening = new Map();
+  const devRecs = s.devices.map((d, j) => {
+    const k = d.opening ? (perOpening.get(d.opening) || 0) : 0;
+    if (d.opening) perOpening.set(d.opening, k + 1);
+    const place = devicePlace(d, k);
+    const rec = { place, lights: [], glow: [], screens: [] };
+    const og = d.object ? objGroups[objIndexById.get(d.object)] : null;
+    if (d.key === 'light') {
+      if (og) og.traverse((m) => { if (m.isPointLight) rec.lights.push(m); });
+      if (og) rec.glow = emissives(og);
+      if (!rec.lights.length) {
+        const pl = new THREE.PointLight('#ffd9a8', 2, 0, 2);
+        pl.position.copy(place).add(new THREE.Vector3(0, -0.1, 0));
+        room.add(pl);
+        rec.lights.push(pl);
+      }
+      if (!rec.glow.length) {
+        const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.06, 16, 12), mat('#fff6e5', { emissive: '#ffd9a0', emissiveIntensity: 1 }));
+        bulb.position.copy(place).add(new THREE.Vector3(0, og ? -0.08 : 0, 0));
+        bulb.userData.noShadow = true;
+        room.add(bulb);
+        rec.glow.push(bulb);
+      }
+      for (const l of rec.lights) l.userData.base = l.intensity;
+      for (const m of rec.glow) m.userData.baseGlow = m.material.emissiveIntensity;
+    }
+    if (d.key === 'plug' && og && (s.objects[objIndexById.get(d.object)].type === 'tv' || s.objects[objIndexById.get(d.object)].type === 'monitor')) {
+      rec.screens = emissives(og);
+      for (const m of rec.screens) m.userData.screen = { color: m.material.color.clone(), emissive: m.material.emissive.clone(), i: m.material.emissiveIntensity };
+    }
+    // Badge.
+    const div = document.createElement('div');
+    div.className = 'dev-badge';
+    div.innerHTML = DEVICE_ICONS[d.key];
+    div.title = d.label;
+    div.addEventListener('pointerdown', (ev) => ev.stopPropagation());
+    div.addEventListener('click', (ev) => { ev.stopPropagation(); selectDevice(j === selectedDevice ? -1 : j); });
+    const badge = new CSS2DObject(div);
+    badge.position.copy(place);
+    room.add(badge);
+    rec.badge = div;
+    return rec;
+  });
+  const radiators = objGroups.filter((g, i) => s.objects[i].type === 'radiator');
+  let lastHighlight = -1;
+  function applyDevice(j) {
+    const d = s.devices[j], st = devState[j], rec = devRecs[j];
+    rec.badge.className = 'dev-badge ' + deviceLook(d, st) + (j === selectedDevice ? ' picked' : '');
+    if (d.key === 'light') {
+      const f = st.on ? st.brightness / 100 : 0, col = new THREE.Color(st.color);
+      for (const l of rec.lights) { l.intensity = l.userData.base * f * (evening ? 3.5 : 1); l.color.copy(col); }
+      for (const m of rec.glow) m.userData.e0 = { c: col.clone(), i: (m.userData.baseGlow || 0.6) * f * (evening ? 1.5 : 1) };
+    } else if (d.key === 'plug') {
+      for (const m of rec.screens) {
+        const sc = m.userData.screen;
+        m.material.color.copy(st.on ? sc.color : new THREE.Color('#0c0d0f'));
+        m.userData.e0 = st.on ? { c: sc.emissive.clone(), i: sc.i } : { c: new THREE.Color(0), i: 0 };
+      }
+    } else if (d.key === 'blinds') {
+      const m = blindMeshes.get(d.opening);
+      if (m) { const closed = (100 - st.open) / 100; m.scale.y = Math.max(closed, 0.001); m.visible = closed > 0.005; }
+      updateDaylight();
+    } else if (d.key === 'contact') {
+      const leaf = doorLeaves.get(d.opening);
+      if (leaf) leaf.pivot.rotation.y = st.open ? -leaf.dir * (75 * Math.PI) / 180 : 0;
+    } else if (d.key === 'thermostat') {
+      const warm = devs.some((x, i) => x.key === 'thermostat' && heating(devState[i]));
+      for (const g of radiators) {
+        g.traverse((m) => {
+          if (!m.isMesh) return;
+          m.userData.e0 = warm ? { c: new THREE.Color('#ff9a5c'), i: 0.1 } : { c: new THREE.Color(0), i: 0 };
+        });
+      }
+    }
+    onSelect3D(lastHighlight); // re-applies every glow, keeping the highlighted object highlighted
+  }
+  function updateDaylight() {
+    const blinds = s.devices.map((d, j) => [d, j]).filter(([d]) => d.key === 'blinds');
+    const open = blinds.length ? blinds.reduce((t, [, j]) => t + devState[j].open, 0) / blinds.length / 100 : 1;
+    sun.intensity = 2.6 * Math.max(0.3, open) * (evening ? 0.15 : 1);
+    hemi.intensity = evening ? 0.3 : 1.5;
+  }
+  function setEvening(on) {
+    evening = on;
+    $('#evening').setAttribute('aria-pressed', String(on));
+    if (on) { glassMat.color.set('#1b2740'); glassMat.emissive.set('#0d1626'); glassMat.emissiveIntensity = 0.4; }
+    else { glassMat.color.copy(glassDay.color); glassMat.emissive.copy(glassDay.emissive); glassMat.emissiveIntensity = glassDay.i; }
+    updateDaylight();
+    s.devices.forEach((d, j) => { if (d.key === 'light') applyDevice(j); });
+  }
+  $('#evening').addEventListener('click', () => setEvening(!evening));
 
   // ---- cutaway: hide walls between the camera and the room ----
   const tmp = new THREE.Vector3();
@@ -3056,6 +3522,7 @@ async function start3D(s) {
   const accent = new THREE.Color('#d08a2e');
   let outline = null;
   onSelect3D = (i) => {
+    lastHighlight = i;
     showGaps();
     for (const g of objGroups) {
       g.traverse((m) => {
@@ -3073,6 +3540,9 @@ async function start3D(s) {
       world.add(outline);
     }
   };
+  onDevice3D = applyDevice;
+  onDevicePick3D = (j) => devRecs.forEach((r, k) => r.badge.classList.toggle('picked', k === j));
+  s.devices.forEach((d, j) => applyDevice(j));
   if (selectedIndex >= 0) onSelect3D(selectedIndex);
 
   const ray = new THREE.Raycaster();
@@ -3112,6 +3582,7 @@ async function start3D(s) {
 // ---------------------------------------------------------------------------
 if (scene) {
   fillPanels(scene);
+  fillDevices(scene);
   start3D(scene);
 }
 </script>

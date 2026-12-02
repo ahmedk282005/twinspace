@@ -28,12 +28,25 @@ ENABLED = os.environ.get("TWIN_VIEWER_TESTS") == "1" and CHROME is not None
 # Runs inside the page: collect errors, press every button, select every object, then write a report.
 PROBE = """<script>
 window.__errors = [];
+window.__deviceEvents = 0;
+addEventListener('twin:device', () => { __deviceEvents++; });
 addEventListener('error', (e) => __errors.push(String(e.message || e)));
 addEventListener('unhandledrejection', (e) => __errors.push('promise: ' + String(e.reason)));
 setTimeout(() => {
   try {
     for (const id of ['plan', 'sizes', 'inside', 'plan', 'reset', 'sizes', 'inside', 'reset']) document.getElementById(id).click();
     document.querySelectorAll('#object-list button').forEach((b) => { b.click(); b.click(); });
+    // Every device control: switches twice, sliders to both ends, a device picked by name and by badge.
+    document.querySelectorAll('[role="switch"][data-dev]').forEach((b) => { b.click(); b.click(); });
+    document.querySelectorAll('input[data-dev]').forEach((r) => {
+      for (const v of [r.min, r.max]) { r.value = v; r.dispatchEvent(new Event('input', { bubbles: true })); r.dispatchEvent(new Event('change', { bubbles: true })); }
+    });
+    document.querySelectorAll('[data-pick]').forEach((b) => b.click());
+    document.querySelectorAll('.dev-badge').forEach((b) => b.click());
+    const ev = document.getElementById('evening');
+    if (!ev.hidden) { ev.click(); ev.click(); }
+    const reset = document.getElementById('reset-devices');
+    if (reset) reset.click();
     const first = document.querySelector('#object-list button');
     if (first) {
       first.click();
@@ -45,7 +58,8 @@ setTimeout(() => {
   pre.id = 'twin-test';
   pre.textContent = JSON.stringify({ ready: !!window.__twinReady, errors: __errors,
     selected: document.querySelector('#selected') ? document.querySelector('#selected').textContent.length : -1,
-    room: document.querySelector('#room-info').textContent });
+    room: document.querySelector('#room-info').textContent, deviceEvents: __deviceEvents,
+    devices: document.querySelectorAll('#device-list .dev').length });
   document.body.appendChild(pre);
 }, 4000);
 </script>"""
@@ -82,6 +96,20 @@ def scenes():
         "U-shape and niche": {"name": "U", "room": {"width": 6, "length": 5, "height": 2.5, "outline": [
             [0, 0.4], [2, 0.4], [2, 0], [2.8, 0], [2.8, 0.4], [6, 0.4], [6, 5], [3.5, 5], [3.5, 3], [2.5, 3], [2.5, 5], [0, 5]]},
             "openings": [{"kind": "window", "wall": 2, "from": 2, "to": 2.8, "depth": 0.3}], "objects": [obj(at=[1, 2])]},
+        "every device": {"name": "Smart", "room": {"width": 4, "length": 4},
+                         "openings": [{"id": "w", "kind": "window", "wall": "north", "from": 1, "to": 2},
+                                      {"id": "d", "kind": "door", "wall": "west", "from": 1, "to": 1.9, "hinge": "right"}],
+                         "objects": [obj(id="tv", type="tv", at=[2, 3.9], size=[1.2, 0.1, 0.7], rot=180, elevation=1),
+                                     obj(id="lamp", type="floor-lamp", at=[3.6, 0.4], size=[0.35, 0.35, 1.6]),
+                                     obj(id="rad", type="radiator", at=[1.5, 0.1], size=[1, 0.1, 0.6])],
+                         "devices": [{"kind": "light", "object": "lamp"}, {"kind": "light", "at": [2, 2]},
+                                     {"kind": "plug", "object": "tv"}, {"kind": "blinds", "opening": "w"},
+                                     {"kind": "thermostat", "object": "rad", "state": {"target": 25}},
+                                     {"kind": "sensor", "measures": "contact", "opening": "d"},
+                                     {"kind": "sensor", "measures": "contact", "opening": "w"},
+                                     {"kind": "sensor", "measures": "temperature"}, {"kind": "sensor", "measures": "humidity"},
+                                     {"kind": "sensor", "measures": "motion"}, {"kind": "sensor", "measures": "air"},
+                                     {"kind": "light", "label": "</script><b>x", "at": [1, 1]}]},
         "nasty text": {"name": "</script><!-- \"quotes\" & <b>", "room": {"width": 3, "length": 3},
                        "objects": [obj(label="</script><img src=x onerror=alert(1)>", notes="<!--")],
                        "confidence": {"notes": ["</script>"]}},
@@ -116,6 +144,10 @@ class ViewerSmoke(unittest.TestCase):
                 cleaned, _ = twin.clean_scene(scene)
                 area, free = twin.floor_area(cleaned["room"], cleaned["objects"])
                 self.assertIn(f"Floor {twin.fmt(area)} m², about {twin.fmt(free)} m² free", report["room"])
+                n = len(cleaned.get("devices", []))
+                self.assertEqual(report["devices"], n)
+                if n:
+                    self.assertGreater(report["deviceEvents"], n, "device changes weren't announced")
 
 
     def test_link_opens_a_view(self):

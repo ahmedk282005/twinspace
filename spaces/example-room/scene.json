@@ -23,7 +23,7 @@
       "wall": "south",
       "from": 2.5,
       "to": 3.4,
-      "bottom": 0.0,
+      "bottom": 0,
       "top": 2.05,
       "hinge": "left"
     }
@@ -206,10 +206,90 @@
       "elevation": 2.52
     }
   ],
+  "devices": [
+    {
+      "id": "ceiling-light",
+      "kind": "light",
+      "label": "Ceiling light",
+      "object": "ceiling-light",
+      "state": {
+        "on": true,
+        "brightness": 80,
+        "color": "#ffd9a0"
+      }
+    },
+    {
+      "id": "monitor-plug",
+      "kind": "plug",
+      "label": "Desk plug",
+      "object": "monitor",
+      "state": {
+        "on": true
+      }
+    },
+    {
+      "id": "blinds",
+      "kind": "blinds",
+      "label": "Window blinds",
+      "opening": "window-1",
+      "state": {
+        "open": 100
+      }
+    },
+    {
+      "id": "door-sensor",
+      "kind": "sensor",
+      "measures": "contact",
+      "label": "Door sensor",
+      "opening": "door-1",
+      "state": {
+        "open": false
+      }
+    },
+    {
+      "id": "radiator-valve",
+      "kind": "thermostat",
+      "label": "Radiator thermostat",
+      "object": "radiator",
+      "state": {
+        "target": 21,
+        "current": 20.5
+      }
+    },
+    {
+      "id": "climate",
+      "kind": "sensor",
+      "measures": "temperature",
+      "label": "Temperature sensor",
+      "at": [
+        3.6,
+        2.6
+      ],
+      "elevation": 1.5,
+      "state": {
+        "value": 20.5
+      }
+    },
+    {
+      "id": "motion",
+      "kind": "sensor",
+      "measures": "motion",
+      "label": "Motion sensor",
+      "at": [
+        3.55,
+        4.15
+      ],
+      "elevation": 2.2,
+      "state": {
+        "detected": false
+      }
+    }
+  ],
   "confidence": {
     "room_size": "estimated",
     "notes": [
-      "Sample layout for trying the viewer. It was written by hand, not built from photos."
+      "Sample layout for trying the viewer. It was written by hand, not built from photos.",
+      "The smart devices are examples, and they're pretend: switching them changes only the twin."
     ]
   }
 }

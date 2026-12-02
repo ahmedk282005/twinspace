@@ -246,3 +246,22 @@ Plan in PROMPTS.md Phase 7; contract in SPEC §3 `devices`, §4, §5 step 7b, §
   openings (one warning per dropped device), unknown objects, positions, default heights, states clamped and
   filled, at most 50, unique ids. Old scenes are untouched (`devices` is written only when there are some).
   The OK line counts devices. 7 new tests (93).
+- **Step 3, viewer** (SPEC §7 Devices):
+  - **Devices panel:** a switch or slider per device, state in words, and a line saying it's pretend. Badges in
+    3D (lit when on, red when something happens) select the device.
+  - **What the controls do:** lamps glow and light the room. **Evening** darkens the sky so lamps matter.
+    Plugs switch TV and monitor screens on and off. Blinds come down inside the window and dim the sun.
+    A door contact sensor swings the door open on its hinge.
+  - **Pretend world:** the thermostat heats (its radiator glows warm), temperature follows it, humidity and
+    air drift, motion comes and goes.
+  - **Activity and memory:** an Activity list. States are remembered in the browser; **Reset devices** goes
+    back to the scene.
+  - **The seam for real devices:** every change is announced as a `twin:device` event.
+  - The panel works without the 3D view (3D hooks in). Doors now hang on a pivot. The selection highlight
+    keeps the lamps' glow right.
+- **Step 4, sample room:** 7 example devices (ceiling light, desk plug, blinds, door sensor, radiator
+  thermostat, temperature and motion sensors), with a note that they're examples and pretend.
+- **Checked:** screenshots of the sample in daylight, Evening with blinds at 40%, the light switched off while
+  selected, the door opened (From above: it swings along its drawn arc), and a room with every device kind.
+  The smoke test now presses every switch and slider, picks every device by name and badge, toggles Evening
+  and Reset devices, and checks that changes are announced; a room with all kinds was added (12 rooms pass).
