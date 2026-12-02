@@ -491,6 +491,16 @@ class OverlapAndErrors(unittest.TestCase):
             '"Screen" is 1 m above the floor with nothing under it',
         ])
 
+    def test_facing_wall_warning(self):
+        _, w = clean(base_scene(objects=[
+            # Bookcase against the east wall (x 4) but turned to face east, into the wall.
+            obj(id="shelf", type="shelf", label="Bookcase", at=[3.85, 1], size=[0.8, 0.3, 1.9], rot=90),
+            obj(id="ok", type="wardrobe", label="Wardrobe", at=[0.3, 3], size=[1, 0.6, 2], rot=90),
+            obj(id="plant", type="plant", label="Plant", at=[0.2, 0.2], size=[0.4, 0.4, 1], rot=180),
+        ]))
+        self.assertEqual([x for x in w if "faces straight" in x],
+                         ['"Bookcase" faces straight into the east wall; if it stands against that wall, its "rot" should be 270'])
+
     def test_empty_scene_is_an_error(self):
         with self.assertRaises(twin.Fail):
             clean(base_scene())

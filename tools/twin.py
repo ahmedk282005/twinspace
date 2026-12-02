@@ -693,38 +693,71 @@ FREE_STANDING = {"rug", "chair", "ceiling-light", "plant", "floor-lamp", "table"
 BACK = {0: ("z", -1), 90: ("x", -1), 180: ("z", 1), 270: ("x", 1)}  # axis and direction the back points to
 
 
+def nearest_wall(o, walls, axis, sign):
+    """The nearest wall on one side of an object: the side pointing along `axis` in direction `sign`.
+    Returns (gap, wall number, wall, half the object's size that way), or None."""
+    fw, fd = footprint(o)
+    x, z = o["at"]
+    if axis == "x":
+        edge, lo, hi, half, wall_axis = x + sign * fw / 2, z - fd / 2, z + fd / 2, fw / 2, "z"
+    else:
+        edge, lo, hi, half, wall_axis = z + sign * fd / 2, x - fw / 2, x + fw / 2, fd / 2, "x"
+    best = None
+    for i, wl in enumerate(walls):
+        if wl["axis"] != wall_axis or min(hi, wl["end"]) - max(lo, wl["start"]) < 0.01:
+            continue
+        gap = (wl["fixed"] - edge) * sign
+        if gap >= -1e-9 and (best is None or gap < best[0]):
+            best = (gap, i, wl, half)
+    return best
+
+
+def room_walls(room):
+    outline = room.get("outline")
+    return outline_walls(outline, room["width"], room["length"]) if outline else list(rect_walls(room["width"], room["length"]).values())
+
+
+def wall_name(room, i, wl):
+    return f'the {wl["side"]} wall' if not room.get("outline") or wl["main"] else f"wall {i}"
+
+
 def wall_gap_warnings(objects, room, warn):
     """A standing object whose back is 2–15 cm from the nearest wall behind it almost always belongs against it."""
-    W, L = room["width"], room["length"]
-    outline = room.get("outline")
-    walls = outline_walls(outline, W, L) if outline else list(rect_walls(W, L).values())
+    walls = room_walls(room)
     for o in objects:
         if o["elevation"] > 0.001 or o["type"] in FREE_STANDING:
             continue
-        fw, fd = footprint(o)
-        x, z = o["at"]
         axis, sign = BACK[o["rot"]]
-        # Back line, and the object's extent along the back.
-        if axis == "x":
-            back, lo, hi, half, wall_axis = x + sign * fw / 2, z - fd / 2, z + fd / 2, fw / 2, "z"
-        else:
-            back, lo, hi, half, wall_axis = z + sign * fd / 2, x - fw / 2, x + fw / 2, fd / 2, "x"
-        best = None
-        for i, wl in enumerate(walls):
-            if wl["axis"] != wall_axis or min(hi, wl["end"]) - max(lo, wl["start"]) < 0.01:
-                continue
-            gap = (back - wl["fixed"]) * -sign
-            if gap >= -1e-9 and (best is None or gap < best[0]):
-                best = (gap, i, wl)
+        best = nearest_wall(o, walls, axis, sign)
         if best is None:
             continue
-        gap, i, wl = best
+        gap, i, wl, half = best
         if 0.02 <= gap + 1e-9 <= 0.15:
+            x, z = o["at"]
             target = wl["fixed"] - sign * half
             at = [target, z] if axis == "x" else [x, target]
-            name = f'the {wl["side"]} wall' if not outline or wl["main"] else f"wall {i}"
-            warn(f'"{o["label"]}" has its back {round(gap * 100)} cm from {name}; '
+            warn(f'"{o["label"]}" has its back {round(gap * 100)} cm from {wall_name(room, i, wl)}; '
                  f'if it stands against it, set "at" to [{fmt(r3(at[0]))}, {fmt(r3(at[1]))}]')
+
+
+NO_FRONT = {"rug", "plant", "ceiling-light", "box", "floor-lamp", "table", "coffee-table", "other", "fitness"}
+FACING_AWAY = {"north": 0, "west": 90, "south": 180, "east": 270}  # rot that faces away from that wall
+
+
+def facing_wall_warnings(objects, room, warn):
+    """A thing whose front touches a wall is almost always turned the wrong way round."""
+    walls = room_walls(room)
+    for o in objects:
+        if o["type"] in NO_FRONT:
+            continue
+        axis, sign = BACK[o["rot"]]
+        best = nearest_wall(o, walls, axis, -sign)  # the front points the other way from the back
+        if best is None:
+            continue
+        gap, i, wl, _ = best
+        if gap < 0.05:
+            warn(f'"{o["label"]}" faces straight into {wall_name(room, i, wl)}; if it stands against that wall, '
+                 f'its "rot" should be {FACING_AWAY[wl["side"]]}')
 
 
 NORMALS = {"north": (0, -1), "south": (0, 1), "west": (-1, 0), "east": (1, 0)}
@@ -810,6 +843,7 @@ def clean_scene(scene):
         raise Fail("The scene has no furniture and no doors or windows, so there's nothing to show.")
     overlap_warnings(objects, warn)
     wall_gap_warnings(objects, room, warn)
+    facing_wall_warnings(objects, room, warn)
     resting_warnings(objects, warn)
     door_swing_warnings(openings, objects, room, warn)
 

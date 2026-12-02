@@ -168,3 +168,7 @@ Ahmed asked me to keep improving TwinSpace on my own. The list of ideas and thei
   isn't a dark band). Views are one setting now (3D, from above, inside), so only one button is pressed.
   The header wraps on phones. Checked: the sample room, Ahmed's room (it looks very much like his photos
   from the door) and the L-shaped room, at desktop and phone width.
+- **Facing-the-wall warning** (SPEC §4): `check` warns when something with a front (a bookcase, wardrobe,
+  bed, sofa, TV, …) faces straight into the wall it's touching, and names the `rot` that faces away from
+  it. This catches exactly the bookcase mistake from Phase 4. The nearest-wall search is now shared by the
+  wall-gap and facing warnings. 1 new test (71); the sample, Ahmed's room and the test rooms pass.
