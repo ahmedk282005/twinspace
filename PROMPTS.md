@@ -231,12 +231,6 @@ Design, in short:
     - `twin.py accept <name> <id…|all>`: copies those changes into `scene.json`. An accepted device brings along the new furniture it sits on. Removing furniture also removes its devices.
     - `twin.py edits <name> <file>`: applies the edits pasted from the twin to `playground.json`.
     - `twin.py playground <name> --reset`: starts the Playground over from My room.
-- **Day and Night** (Ahmed, 2026-12-02): the **Evening** button becomes a **Day · Evening · Night** choice in the top bar, always shown:
-  - **Day:** today's daylight; the blinds dim it.
-  - **Evening:** warm, low light outside and dark-blue windows.
-  - **Night:** no sun, a black window and only a faint moonlight.
-  - At night the room is lit only by its own lamps, so a lamp that is off makes a real difference. Shadows come from lamps that are on.
-  - The choice is remembered in the browser. Routines follow it: "Good night" also switches to Night, "Morning" to Day.
 - **Viewer:**
   - A **My room / Playground** switch in the top bar. My room looks and works like today: you can't edit it, but you can use its devices.
   - In the Playground, a selected object or device can be:
@@ -259,9 +253,8 @@ Steps, each working end to end before the next:
 2. **Recognising devices:** `check` (new types and kind, the backup, tests), viewer drawing for lamp, fan and speaker, and the skill rule. A headless run on Ahmed's photos with "no smart devices" must still give an interactive twin.
 3. **Playground files:** `changes`, `accept`, `edits`, `playground --reset`, and bundling both scenes, with tests for every rule (dependencies, removals, stale edits).
 4. **Viewer Playground:** the switch, select and drag, turn, resize, delete, Add, the Changes panel with checkboxes, Copy changes, and replaying browser edits. The smoke test drives all of it.
-5. **Day and Night:** Day · Evening · Night replaces Evening (with lamp shadows at night) and routines follow it. Screenshots of each, with lamps on and off. The smoke test presses all three.
-6. **Skill fix loop and README:** the Playground-first flow, pasted changes, and confirmation before `accept`.
-7. **End to end:** headless runs for "add a sofa by the window" (Playground only, nothing accepted) and for pasted changes with some ticked; then `look`.
+5. **Skill fix loop and README:** the Playground-first flow, pasted changes, and confirmation before `accept`.
+6. **End to end:** headless runs for "add a sofa by the window" (Playground only, nothing accepted) and for pasted changes with some ticked; then `look`.
 
 ---
 
