@@ -133,6 +133,12 @@
   ul.activity { list-style: none; margin: 0; padding: 0; font-size: 12px; color: var(--muted); }
   ul.activity li { padding: 2px 0; }
   ul.activity time { color: var(--text); font-variant-numeric: tabular-nums; margin-right: 6px; }
+  .routines { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 8px; }
+  .routines button { font-size: 12px; padding: 4px 10px; }
+  .tones { display: flex; gap: 6px; margin-top: 8px; }
+  .tone { font-size: 12px; padding: 3px 8px; display: inline-flex; align-items: center; gap: 5px; }
+  .tone span { width: 10px; height: 10px; border-radius: 50%; border: 1px solid rgba(0, 0, 0, 0.25); }
+  .tone[aria-pressed="true"] { border-color: var(--accent); background: var(--active); }
   #reset-devices { margin-top: 8px; font-size: 12px; padding: 4px 10px; }
   ul.notes li { margin-bottom: 4px; }
   @media (max-width: 760px) {
@@ -175,6 +181,7 @@
     <section id="devices-panel" hidden>
       <h2>Devices</h2>
       <p class="small pretend">Pretend for now: switching things here doesn't change your real devices.</p>
+      <div id="routines" class="routines" hidden></div>
       <ul id="device-list" class="devices"></ul>
       <button id="reset-devices" type="button">Reset devices</button>
       <h2>Activity</h2>
@@ -639,13 +646,29 @@ function describeDevice(j, s, words) {
   }
   return '<p class="sel-label">' + esc(d.label) + '</p><p class="small">' + esc(DEVICE_WORDS[d.key]) + ' · pretend</p>' +
     '<p>' + esc(where) + '</p><p><span data-dev-state="' + j + '">' + esc(deviceText(d, devState[j])) + '</span></p>' +
-    (c.sw ? '<p>' + c.sw + '</p>' : '') + c.range;
+    (c.sw ? '<p>' + c.sw + '</p>' : '') + c.range +
+    (d.key === 'light' ? '<div class="tones" role="group" aria-label="Light colour">' + LIGHT_TONES.map(([name, col]) =>
+      '<button type="button" class="tone" data-tone="' + j + '" data-color="' + col + '" aria-pressed="' + (devState[j].color === col) +
+      '"><span style="background:' + col + '"></span>' + name + '</button>').join('') + '</div>' : '');
+}
+const LIGHT_TONES = [['Warm', '#ffd9a0'], ['Neutral', '#fff1dc'], ['Cool', '#dce8ff']];
+// Routines (SPEC §7): each is a list of [device key, state patch]; shown only when it changes something here.
+const ROUTINES = [
+  ['All lights off', [['light', { on: false }]]],
+  ['Good night', [['light', { on: false }], ['blinds', { open: 0 }], ['thermostat', { target: 18 }], ['plug', { on: false }]]],
+  ['Morning', [['blinds', { open: 100 }], ['thermostat', { target: 21 }]]],
+];
+function runRoutine(r) {
+  const [name, steps] = ROUTINES[r];
+  devs.forEach((d, j) => steps.forEach(([key, patch]) => { if (d.key === key) setDevice(j, patch, 'routine'); }));
+  logActivity(name);
 }
 // Update every place that shows device j, without rebuilding controls (so a slider keeps being dragged).
 function renderDevice(j) {
   const d = devs[j], st = devState[j];
   document.querySelectorAll('[data-dev-state="' + j + '"]').forEach((el) => { el.textContent = deviceText(d, st); });
   document.querySelectorAll('[data-dev-icon="' + j + '"]').forEach((el) => { el.className = 'dev-icon ' + deviceLook(d, st); });
+  document.querySelectorAll('[data-tone="' + j + '"]').forEach((el) => el.setAttribute('aria-pressed', String(st.color === el.dataset.color)));
   document.querySelectorAll('[data-dev="' + j + '"]').forEach((el) => {
     const v = st[el.dataset.key];
     if (el.getAttribute('role') === 'switch') el.setAttribute('aria-checked', String(v));
@@ -669,7 +692,8 @@ function renderActivity() {
     ? activity.map((a) => '<li><time>' + a.time + '</time>' + esc(a.text) + '</li>').join('')
     : '<li>Nothing yet.</li>';
 }
-// how: 'user' (a finished change: saved, listed, announced), 'drag' (slider moving: saved only), 'sim' (pretend world)
+// how: 'user' (a finished change: saved, listed, announced), 'routine' (saved, announced; the routine is listed once),
+// 'drag' (slider moving: saved only), 'sim' (pretend world)
 function setDevice(j, patch, how) {
   const d = devs[j];
   devState[j] = cleanState(Object.assign({}, devState[j], patch), DEVICE_STATES[d.key]);
@@ -677,9 +701,10 @@ function setDevice(j, patch, how) {
   onDevice3D(j);
   if (how === 'sim') return;
   saveDevices();
-  if (how !== 'user') return;
+  if (how !== 'user' && how !== 'routine') return;
   const st = devState[j];
-  logActivity(d.label + ': ' + (d.key === 'thermostat' ? 'set to ' + fmtT(st.target) : deviceText(d, st)));
+  if (how === 'user') logActivity(d.label + ': ' + (patch.color ? 'colour ' + (LIGHT_TONES.find((t) => t[1] === st.color) || ['changed'])[0].toLowerCase()
+    : d.key === 'thermostat' ? 'set to ' + fmtT(st.target) : deviceText(d, st)));
   // The seam for real devices later (SPEC §7): nothing listens yet.
   dispatchEvent(new CustomEvent('twin:device', { detail: { id: d.id, kind: d.kind, state: Object.assign({}, st) } }));
 }
@@ -707,6 +732,9 @@ function fillDevices(s) {
   } catch (e) { /* nothing remembered */ }
   $('#devices-panel').hidden = false;
   $('#evening').hidden = !devs.some((d) => d.key === 'light');
+  const routines = ROUTINES.map((r, i) => [r, i]).filter(([[, steps]]) => steps.some(([key]) => devs.some((d) => d.key === key)));
+  $('#routines').hidden = !routines.length;
+  $('#routines').innerHTML = routines.map(([[name], i]) => '<button type="button" data-routine="' + i + '">' + esc(name) + '</button>').join('');
   $('#device-list').innerHTML = devs.map((d, j) => '<li class="dev" data-row="' + j + '">' + deviceRow(j) + '</li>').join('');
   document.addEventListener('click', (ev) => {
     const sw = ev.target.closest('[role="switch"][data-dev]');
@@ -715,6 +743,10 @@ function fillDevices(s) {
       setDevice(j, { [sw.dataset.key]: !devState[j][sw.dataset.key] }, 'user');
       return;
     }
+    const tone = ev.target.closest('[data-tone]');
+    if (tone) { setDevice(+tone.dataset.tone, { color: tone.dataset.color }, 'user'); return; }
+    const routine = ev.target.closest('[data-routine]');
+    if (routine) { runRoutine(+routine.dataset.routine); return; }
     const pick = ev.target.closest('[data-pick]');
     if (pick) selectDevice(+pick.dataset.pick === selectedDevice ? -1 : +pick.dataset.pick);
   });

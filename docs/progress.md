@@ -277,3 +277,11 @@ Plan in PROMPTS.md Phase 7; contract in SPEC §3 `devices`, §4, §5 step 7b, §
   the pictures with the photos (one round was enough) and said once that the devices are pretend. The test
   space was deleted afterwards.
 - **Phase 7 done.** Next: the follow-ups in docs/ideas.md (#23 onwards).
+
+### Phase 7 follow-ups
+
+- **Routines** (ideas #23): All lights off, Good night (lights and plugs off, blinds closed, heating 18 °C),
+  Morning (blinds open, heating 21 °C). A button only appears when the room has a device it changes. It logs
+  one Activity line and announces each device change.
+- **Light colour** (#26): Warm / Neutral / Cool on a selected light. The smoke test presses every routine
+  and colour. Screenshot checked: Good night in Evening, with the light set to Cool.

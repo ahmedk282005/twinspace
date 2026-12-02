@@ -41,7 +41,8 @@ setTimeout(() => {
     document.querySelectorAll('input[data-dev]').forEach((r) => {
       for (const v of [r.min, r.max]) { r.value = v; r.dispatchEvent(new Event('input', { bubbles: true })); r.dispatchEvent(new Event('change', { bubbles: true })); }
     });
-    document.querySelectorAll('[data-pick]').forEach((b) => b.click());
+    document.querySelectorAll('[data-routine]').forEach((b) => b.click());
+    document.querySelectorAll('[data-pick]').forEach((b) => { b.click(); document.querySelectorAll('#selected [data-tone]').forEach((t) => t.click()); b.click(); });
     document.querySelectorAll('.dev-badge').forEach((b) => b.click());
     const ev = document.getElementById('evening');
     if (!ev.hidden) { ev.click(); ev.click(); }
