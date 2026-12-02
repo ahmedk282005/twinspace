@@ -72,7 +72,7 @@ twinspace/
 
 ## Working rules
 
-- **Small steps, always runnable.** After each change run the tests, and for viewer changes run `python3 tools/twin.py bundle example-room` and open the result. Say what you checked.
+- **Small steps, always runnable.** After each change run the tests, and for viewer changes run `python3 tools/twin.py bundle example-room`, open the result, and run the viewer smoke test (`TWIN_VIEWER_TESTS=1 python3 -m unittest tests.test_viewer`, needs Chrome and internet). Say what you checked.
 - **Follow SPEC.md.** If a contract must change, edit SPEC.md first and say so clearly.
 - **Simple over clever.** No abstractions "for later". If something blocks for more than ~10 minutes, propose a simpler fallback.
 - **Privacy:** a person's photos and rooms never go into git (`.gitignore` covers `spaces/*` except the sample). Never commit `spaces/<name>/` for anything but `example-room`, and never paste someone's photos anywhere else.

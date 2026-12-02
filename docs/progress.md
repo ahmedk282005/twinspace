@@ -172,3 +172,7 @@ Ahmed asked me to keep improving TwinSpace on my own. The list of ideas and thei
   bed, sofa, TV, …) faces straight into the wall it's touching, and names the `rot` that faces away from
   it. This catches exactly the bookcase mistake from Phase 4. The nearest-wall search is now shared by the
   wall-gap and facing warnings. 1 new test (71); the sample, Ahmed's room and the test rooms pass.
+- **Viewer smoke test** (`tests/test_viewer.py`, SPEC §9): opt-in (`TWIN_VIEWER_TESTS=1`, needs Chrome and
+  internet). 11 unusual rooms, every button and every object clicked, fails on any JS error or if the view
+  never loads. All pass (about 20 s). Checked that it really fails: a page with an injected error was
+  reported. CLAUDE.md's working rules now say to run it after viewer changes.

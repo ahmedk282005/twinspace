@@ -326,6 +326,8 @@ At least:
 - `prepare`: no photos → exit 1; more than 20 → exit 1; on macOS a rotated test photo comes out upright and at most 1568 px; a plan image goes to `work/plan/` at most 2576 px; a plan PDF is listed, not copied; more than 5 plan files → exit 1; plan files don't count towards the 20;
 - `bundle` sets the `<title>` from the scene name, HTML-escaped.
 
+**Viewer smoke test** (optional, `tests/test_viewer.py`): skipped unless `TWIN_VIEWER_TESTS=1` is set and Google Chrome is installed, because it needs Chrome and internet. It bundles about ten unusual rooms (the sample, every type, no openings, only openings, 1 × 1 m, 40 × 50 m, 200 objects, an L-shape, a U-shape with a niche, labels full of `</script>`, overlapping door and window), opens each in headless Chrome, presses every button, selects every object, and fails on any JavaScript error or if the 3D view never finishes loading. Run it after viewer changes: `TWIN_VIEWER_TESTS=1 python3 -m unittest tests.test_viewer`.
+
 ---
 
 ## §10 Models

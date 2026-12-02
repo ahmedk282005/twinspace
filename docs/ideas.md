@@ -15,6 +15,6 @@ The running list from the improvement loop. **Done** items say where they're log
 | 8 | Real tape measurements and a second room for the model tests | Honest accuracy numbers in the README | **Needs Ahmed** |
 | 9 | Angled walls and sloped ceilings (attic rooms) | Remaining shape limits | Later |
 | 10 | `check`: warn when something faces straight into the wall it touches | Catches the "bookcase turned the wrong way" mistake | Done |
-| 11 | Automated viewer test over many unusual rooms (optional, needs Chrome and internet) | Catch viewer crashes the unit tests can't see | Next |
+| 11 | Automated viewer test over many unusual rooms (optional, needs Chrome and internet) | Catch viewer crashes the unit tests can't see | Done |
 | 12 | `twin.py floorplan`: an SVG floor plan with sizes, made offline | A printable plan to share or check with a tape measure | Next |
 | 13 | Ceiling height shown with Sizes | The one size that wasn't visible | Next |

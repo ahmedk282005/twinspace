@@ -60,7 +60,7 @@ That's one room so far, so take it as a first impression. In Claude Code you pic
 
 ## For developers
 
-How it works: Claude follows the [`build-twin` skill](.claude/skills/build-twin/SKILL.md), writes `scene.json` (the room as data), and [`tools/twin.py`](tools/twin.py) checks it and inserts it into the [viewer](viewer/template.html) to make `twin.html`. [SPEC.md](SPEC.md) is the contract, [CLAUDE.md](CLAUDE.md) the project context, [PROMPTS.md](PROMPTS.md) how it was built step by step, and [docs/progress.md](docs/progress.md) the build log. Tests: `python3 -m unittest`. Other agents: see [AGENTS.md](AGENTS.md).
+How it works: Claude follows the [`build-twin` skill](.claude/skills/build-twin/SKILL.md), writes `scene.json` (the room as data), and [`tools/twin.py`](tools/twin.py) checks it and inserts it into the [viewer](viewer/template.html) to make `twin.html`. [SPEC.md](SPEC.md) is the contract, [CLAUDE.md](CLAUDE.md) the project context, [PROMPTS.md](PROMPTS.md) how it was built step by step, and [docs/progress.md](docs/progress.md) the build log. Tests: `python3 -m unittest` (add `TWIN_VIEWER_TESTS=1` to also open unusual rooms in headless Chrome). Other agents: see [AGENTS.md](AGENTS.md).
 
 ## License
 
