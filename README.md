@@ -10,7 +10,6 @@
 
 - **Claude Code** (or another coding agent), running a model that can look at images. See [Which model?](#which-model) below.
 - **Python 3**. Macs usually have it: if not, type `python3` once in Terminal and your Mac offers to install it. Nothing else to install, no API key, no sign-up.
-- **An internet connection** when you open the twin (the 3D view loads its drawing library from the web).
 
 ## Make your twin
 
@@ -19,13 +18,15 @@
 3. **Say "make a twin of my room"** (or "of my office", "of the kitchen"). Claude opens a folder for your photos.
 4. **Add your photos** to that folder (see the tips below) and tell Claude they're in. If you have a floor plan, add it too.
 5. **Answer one question** about a measurement, if you know one. "I don't know" is fine.
-6. Claude looks at the photos, builds the twin and **opens it in your browser**. Drag to turn the room, pinch or scroll to zoom, click any piece of furniture to see its size and where it is. **From above** shows it like a floor plan, **Inside** shows it as if you're standing in the doorway, and **Sizes** writes each wall's length on the floor, so you can check it with a tape measure.
+6. Claude looks at the photos, builds the twin, takes pictures of it to check its own work against your photos, and **opens it in your browser**. Drag to turn the room, pinch or scroll to zoom, click any piece of furniture to see its size and where it is. **From above** shows it like a floor plan, **Inside** shows it as if you're standing in the doorway, and **Sizes** writes each wall's length on the floor, so you can check it with a tape measure.
 7. **Tell Claude what's wrong** in plain words ("the bed is against the other wall", "the sofa is longer") and it fixes the twin.
 8. **Optional:** Claude can put the twin into your Claude account as a private page. Open it in the Claude desktop app, click **Share → Install as app**, and your room opens from the Dock like any app.
 
-The twin is one file, `spaces/<your room>/twin.html`. Next to it is `floorplan.svg`, a printable floor plan with every wall's length and a numbered list of the furniture.
+The twin is one file, `spaces/<your room>/twin.html`. Double-click it any time, keep it, or send it to a friend. It works without internet. Add `#plan` or `#inside` to its address to open it straight in that view. To change it later, open Claude Code in the folder again and say "improve my twin".
 
-<img src="docs/sample-floorplan.png" alt="The sample room's floor plan" width="320"> Double-click it any time, keep it, or send it to a friend. Add `#plan` or `#inside` to its address to open it straight in that view. To change it later, open Claude Code in the folder again and say "improve my twin".
+Next to it is `floorplan.svg`, a printable floor plan with every wall's length and a numbered list of the furniture:
+
+<img src="docs/sample-floorplan.png" alt="The sample room's floor plan" width="320">
 
 ## Photo tips
 
@@ -58,7 +59,6 @@ That's one room so far, so take it as a first impression. In Claude Code you pic
 - **Straight walls only**, one room per twin. L-shaped rooms, niches and chimney breasts work, but angled walls and sloped ceilings (attic rooms) are simplified to the nearest shape with straight walls. A floor plan helps Claude get an unusual shape right.
 - **Sizes are estimates** unless you give a measurement or a floor plan.
 - **Furniture is drawn simply:** a bed looks like a bed and a wardrobe like a wardrobe, but not like *your* bed. Small things (clothes, cables, things on the desk) are left out.
-- **The 3D view needs internet** to load its drawing library.
 
 ## For developers
 

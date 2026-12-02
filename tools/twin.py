@@ -19,12 +19,18 @@ import shutil
 import struct
 import subprocess
 import sys
+import tempfile
 import unicodedata
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 SPACES = ROOT / "spaces"
 TEMPLATE = ROOT / "viewer" / "template.html"
+VENDOR = ROOT / "viewer" / "vendor"
+# The library files, in load order, and where their exports go (SPEC §4 bundle).
+LIBRARY = [("three.module.min.js", "three"), ("OrbitControls.js", "addons"),
+           ("RoundedBoxGeometry.js", "addons"), ("CSS2DRenderer.js", "addons")]
+LIBRARY_MARK = "<!-- __TWIN_LIBRARY__ -->"
 
 NAME_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,39}$")
 SCENE_TAG_RE = re.compile(
@@ -998,13 +1004,59 @@ def scene_for_html(scene):
     return text.replace("<", "\\u003c")
 
 
+LIB_IMPORT_RE = re.compile(r"""import\s*\{([^}]*)\}\s*from\s*['"]three['"]\s*;?""")
+LIB_EXPORT_RE = re.compile(r"export\s*\{([^}]*)\}\s*;?\s*$")
+
+
+def library_module(src, target):
+    """One library file as an inline module that hands its exports to window.__twinLib (SPEC §4 bundle)."""
+    def names(body, sep):
+        out = []
+        for part in body.split(","):
+            part = part.strip()
+            if not part:
+                continue
+            a, _, b = part.partition(" as ")
+            a, b = a.strip(), (b or a).strip()
+            if not (re.fullmatch(r"[\w$]+", a) and re.fullmatch(r"[\w$]+", b)):
+                raise ValueError(part)
+            out.append(sep(a, b))
+        return ", ".join(out)
+    damaged = Fail("The 3D library in viewer/vendor/ is missing or damaged. Get a fresh copy of TwinSpace.")
+    if "</script" in src.lower() or "<!--" in src or len(LIB_EXPORT_RE.findall(src)) != 1:
+        raise damaged
+    try:
+        src = LIB_IMPORT_RE.sub(lambda m: "const {" + names(m.group(1), lambda a, b: a if a == b else f"{a}: {b}")
+                                + "} = window.__twinLib.three;", src)
+        src = LIB_EXPORT_RE.sub(lambda m: f"Object.assign(window.__twinLib.{target}, {{"
+                                + names(m.group(1), lambda a, b: f"{b}: {a}") + "});\n", src)
+    except ValueError:
+        raise damaged
+    if re.search(r"^\s*(import|export)\b", src, re.M):
+        raise damaged
+    return ('<script type="module">\nwindow.__twinLib ||= { three: {}, addons: {} };\n' + src + "</script>")
+
+
+def library_html():
+    parts = []
+    for name, target in LIBRARY:
+        path = VENDOR / name
+        if not path.is_file():
+            raise Fail("The 3D library in viewer/vendor/ is missing or damaged. Get a fresh copy of TwinSpace.")
+        parts.append(library_module(path.read_text(encoding="utf-8"), target))
+    return "\n".join(parts)
+
+
 def render(template, scene):
     """Insert the scene and the title into the viewer template."""
     if len(SCENE_TAG_RE.findall(template)) != 1 or len(TITLE_RE.findall(template)) != 1:
         raise Fail("The viewer template is damaged (viewer/template.html). Get a fresh copy of TwinSpace.")
     title = html.escape(f"{scene.get('name') or 'My space'} Twin")
     data = scene_for_html(scene)
-    out = SCENE_TAG_RE.sub(lambda m: m.group(1) + data + m.group(2), template, count=1)
+    if template.count(LIBRARY_MARK) != 1:
+        raise Fail("The viewer template is damaged (viewer/template.html). Get a fresh copy of TwinSpace.")
+    out = template.replace(LIBRARY_MARK, library_html(), 1)  # first, so nothing in the scene can look like the mark
+    out = SCENE_TAG_RE.sub(lambda m: m.group(1) + data + m.group(2), out, count=1)
     return TITLE_RE.sub(lambda m: m.group(1) + title + m.group(2), out, count=1)
 
 
@@ -1220,14 +1272,70 @@ def cmd_floorplan(name):
 
 
 
-COMMANDS = {"new": cmd_new, "prepare": cmd_prepare, "check": cmd_check, "bundle": cmd_bundle, "floorplan": cmd_floorplan}
+# ---------------------------------------------------------------------------
+# look: pictures of the twin, so the agent can check its own work (SPEC §4)
+# ---------------------------------------------------------------------------
+
+BROWSERS = [
+    "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+    "/Applications/Chromium.app/Contents/MacOS/Chromium",
+    "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
+    r"C:\Program Files\Google\Chrome\Application\chrome.exe",
+    r"C:\Program Files (x86)\Google\Chrome\Application\chrome.exe",
+    r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
+    r"C:\Program Files\Microsoft\Edge\Application\msedge.exe",
+]
+BROWSER_NAMES = ["google-chrome", "google-chrome-stable", "chromium", "chromium-browser", "microsoft-edge"]
+VIEWS = [("3d.png", ""), ("above.png", "#plan"), ("inside.png", "#inside")]
+
+
+def find_browser():
+    for path in BROWSERS:
+        if Path(path).is_file():
+            return path
+    for name in BROWSER_NAMES:
+        found = shutil.which(name)
+        if found:
+            return found
+    return None
+
+
+def cmd_look(name):
+    browser = find_browser()
+    if not browser:
+        raise Fail("To take pictures I need Google Chrome (or Chromium or Edge). Without it, check the scene by reading it.")
+    cmd_bundle(name)
+    twin_file = space_dir(name) / "twin.html"
+    out = space_dir(name) / "look"
+    out.mkdir(exist_ok=True)
+    for old in out.glob("*.png"):
+        old.unlink()
+    url = twin_file.resolve().as_uri()
+    for file, view in VIEWS:
+        target = out / file
+        with tempfile.TemporaryDirectory() as profile:
+            try:
+                subprocess.run([browser, "--headless=new", "--use-angle=swiftshader", "--enable-unsafe-swiftshader",
+                                "--hide-scrollbars", "--window-size=1280,800", "--virtual-time-budget=8000",
+                                f"--user-data-dir={profile}", "--no-first-run", "--no-default-browser-check",
+                                f"--screenshot={target}", url + view],
+                               capture_output=True, timeout=90)
+            except (OSError, subprocess.TimeoutExpired):
+                pass
+        if not target.is_file() or target.stat().st_size < 5000:
+            raise Fail("The pictures came out empty. Check the scene by reading it instead.")
+        say(f"Picture: {target}")
+    return 0
+
+
+COMMANDS = {"new": cmd_new, "prepare": cmd_prepare, "check": cmd_check, "bundle": cmd_bundle, "floorplan": cmd_floorplan, "look": cmd_look}
 
 
 def main(argv=None):
     argv = sys.argv[1:] if argv is None else argv
     if len(argv) != 2 or argv[0] not in COMMANDS:
         say("Usage: python3 tools/twin.py <command> <name>")
-        say("Commands: new, prepare, check, bundle, floorplan")
+        say("Commands: new, prepare, check, bundle, floorplan, look")
         return 1
     try:
         return COMMANDS[argv[0]](argv[1])

@@ -1,6 +1,6 @@
 """Viewer smoke test: open bundled twins of unusual rooms in headless Chrome and fail on any JavaScript error.
 
-Optional, because it needs Google Chrome and an internet connection (the viewer loads Three.js from a CDN).
+Optional, because it needs Google Chrome and takes about half a minute. No internet needed: the library is in the file.
 Run it with:  TWIN_VIEWER_TESTS=1 python3 -m unittest tests.test_viewer
 """
 import json
@@ -11,6 +11,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
 import twin  # noqa: E402
@@ -89,7 +90,7 @@ def scenes():
     }
 
 
-@unittest.skipUnless(ENABLED, "set TWIN_VIEWER_TESTS=1 (needs Google Chrome and internet)")
+@unittest.skipUnless(ENABLED, "set TWIN_VIEWER_TESTS=1 (needs Google Chrome)")
 class ViewerSmoke(unittest.TestCase):
     def run_page(self, scene, hash="", probe=None):
         cleaned, _ = twin.clean_scene(scene)
@@ -123,6 +124,18 @@ class ViewerSmoke(unittest.TestCase):
         self.assertNotEqual(probe, PROBE)
         report = self.run_page(scenes()["sample"], hash="#plan", probe=probe)
         self.assertEqual(report["errors"], [])
+
+
+    def test_look_takes_three_pictures(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            spaces = Path(tmp)
+            (spaces / "room").mkdir()
+            (spaces / "room" / "scene.json").write_text(json.dumps(scenes()["sample"]), encoding="utf-8")
+            with mock.patch.object(twin, "SPACES", spaces):
+                self.assertEqual(twin.main(["look", "room"]), 0)
+            for name in ("3d.png", "above.png", "inside.png"):
+                pic = spaces / "room" / "look" / name
+                self.assertGreater(pic.stat().st_size, 20000, name)  # a blank page is far smaller
 
 
 if __name__ == "__main__":

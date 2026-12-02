@@ -218,3 +218,19 @@ Ahmed asked me to keep improving TwinSpace on my own. The list of ideas and thei
   set a door `hinge`. It fixed the one warning (pull-up tower in the door's swing) by itself, with a
   sensible reason, and mentioned the floor plan. No false alarms from the facing, scale, reach or
   resting warnings.
+
+## Offline twins and `look` (2026-12-02, Ahmed's decisions)
+
+- **Twins work without internet** (SPEC §4 bundle, §7): Three.js 0.160.0 is in `viewer/vendor/` exactly as
+  published (MIT licence included). `bundle` puts each file into `twin.html` as an inline module that hands
+  its exports to `window.__twinLib`. It uses no `data:` or `blob:` URLs, so the file is still a valid Artifact. The
+  template falls back to jsDelivr when the library isn't in the file. `twin.html` is now about 780 KB.
+  Checked with Chrome's DNS blocked: the sample opens fully. This surfaced a real bug: the viewer's start
+  had relied on the library loading slowly, so start-up now runs at the end of the script.
+- **`twin.py look <name>`** (SPEC §4): bundles, then takes `3d.png`, `above.png` and `inside.png` in a
+  headless Chrome/Chromium/Edge into `spaces/<name>/look/` (gitignored). About 7 s. With no browser it says
+  so plainly, and the skill falls back to reading the scene. Skill step 9 now looks at the pictures next to
+  the photos (at most three rounds of fixes). CLAUDE.md: "no internet calls in tools/"; a local browser is fine.
+- Tests: library inlining (import/export rewrite, damaged vendor files, missing vendor), `look` with no
+  browser (85 unit tests), and the viewer smoke test now also runs `look` on the sample (needs Chrome, no
+  internet).

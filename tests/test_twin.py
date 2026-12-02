@@ -656,6 +656,50 @@ class FloorplanTests(TempSpaces):
         self.assertTrue((self.spaces / "room" / "floorplan.svg").exists())
 
 
+class LibraryTests(TempSpaces):
+    def test_bundle_puts_the_library_in_the_file(self):
+        self.write_scene("room", json.loads(SAMPLE.read_text()))
+        code, out = run("bundle", "room")
+        self.assertEqual(code, 0, out)
+        text = (self.spaces / "room" / "twin.html").read_text(encoding="utf-8")
+        self.assertNotIn("__TWIN_LIBRARY__", text)
+        modules = re.findall(r'<script type="module">(.*?)</script>', text, re.S)
+        self.assertEqual(len(modules), len(twin.LIBRARY) + 1)  # the library files, then the viewer
+        for code_text in modules[:-1]:
+            self.assertIsNone(re.search(r"^\s*(import|export)\b", code_text, re.M))
+            self.assertIn("window.__twinLib", code_text)
+        self.assertIn("WebGLRenderer: ", modules[0])
+        self.assertIn("OrbitControls: OrbitControls", modules[1])
+        self.assertIn("const {", modules[1])
+
+    def test_import_and_export_lists(self):
+        src = "import {\n\tA,\n\tB as C\n} from 'three';\nconst x = A + C;\nexport { x as Y, A };\n"
+        out = twin.library_module(src, "addons")
+        self.assertIn("const {A, B: C} = window.__twinLib.three;", out)
+        self.assertIn("Object.assign(window.__twinLib.addons, {Y: x, A: A});", out)
+
+    def test_damaged_library(self):
+        for bad in ["const a = 1;", "export {a}; export {b};", "var s = '</script>'; export {s};", "<!-- x --> export {x};"]:
+            with self.assertRaises(twin.Fail):
+                twin.library_module(bad, "three")
+        empty = Path(self.tmp) / "vendor"
+        empty.mkdir()
+        self.write_scene("room", json.loads(SAMPLE.read_text()))
+        with mock.patch.object(twin, "VENDOR", empty):
+            code, out = run("bundle", "room")
+        self.assertEqual(code, 1)
+        self.assertIn("The 3D library in viewer/vendor/ is missing or damaged", out)
+
+    def test_look_without_a_browser(self):
+        self.write_scene("room", json.loads(SAMPLE.read_text()))
+        with mock.patch.object(twin, "find_browser", return_value=None):
+            code, out = run("look", "room")
+        self.assertEqual(code, 1)
+        self.assertIn("To take pictures I need Google Chrome", out)
+        self.assertFalse((self.spaces / "room" / "look").exists())
+        self.assertFalse((self.spaces / "room" / "twin.html").exists())
+
+
 class BundleTests(TempSpaces):
     def html_scene(self, html_text):
         m = re.search(r'<script id="twin-scene" type="application/json">(.*?)</script>', html_text, re.S)

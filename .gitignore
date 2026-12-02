@@ -5,6 +5,7 @@ spaces/*
 spaces/*/photos/
 spaces/*/plan/
 spaces/*/work/
+spaces/*/look/
 
 # Secrets (TwinSpace needs none, but just in case)
 .env

@@ -139,6 +139,8 @@
 
 <script id="twin-scene" type="application/json">__TWIN_SCENE__</script>
 
+<!-- __TWIN_LIBRARY__ -->
+
 <script type="module">
 // ---------------------------------------------------------------------------
 // Constants
@@ -194,10 +196,6 @@ if (raw === SCENE_MARK || raw.includes(SCENE_MARK)) {
     showMessage("The twin's data in this file is broken, so it can't be shown." +
       '<small>' + esc(e.message) + '</small>');
   }
-}
-if (scene) {
-  fillPanels(scene);
-  start3D(scene);
 }
 
 // A light clean-up so the viewer copes with scenes that skipped `twin.py check`.
@@ -462,10 +460,17 @@ addEventListener('keydown', (ev) => {
 async function start3D(s) {
   let THREE, OrbitControls, CSS2DRenderer, CSS2DObject, RoundedBoxGeometry;
   try {
-    THREE = await import('three');
-    ({ OrbitControls } = await import('three/addons/controls/OrbitControls.js'));
-    ({ RoundedBoxGeometry } = await import('three/addons/geometries/RoundedBoxGeometry.js'));
-    ({ CSS2DRenderer, CSS2DObject } = await import('three/addons/renderers/CSS2DRenderer.js'));
+    const lib = window.__twinLib;
+    if (lib && lib.three.WebGLRenderer && lib.addons.OrbitControls) {
+      // A bundled twin carries the library inside the file (SPEC §4 bundle): no internet needed.
+      THREE = lib.three;
+      ({ OrbitControls, RoundedBoxGeometry, CSS2DRenderer, CSS2DObject } = lib.addons);
+    } else {
+      THREE = await import('three');
+      ({ OrbitControls } = await import('three/addons/controls/OrbitControls.js'));
+      ({ RoundedBoxGeometry } = await import('three/addons/geometries/RoundedBoxGeometry.js'));
+      ({ CSS2DRenderer, CSS2DObject } = await import('three/addons/renderers/CSS2DRenderer.js'));
+    }
   } catch (e) {
     showMessage("The 3D library couldn't load. Check your internet connection.");
     return;
@@ -1315,6 +1320,14 @@ async function start3D(s) {
     labelRenderer.render(world, camera);
   });
   window.__twinReady = true;
+}
+
+// ---------------------------------------------------------------------------
+// Start, at the very end so everything above is set up (with the library in the file, start3D doesn't wait)
+// ---------------------------------------------------------------------------
+if (scene) {
+  fillPanels(scene);
+  start3D(scene);
 }
 </script>
 </body>

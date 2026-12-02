@@ -25,5 +25,5 @@ The running list from the improvement loop. **Done** items say where they're log
 | 18 | Fresh README pictures (3D view and floor plan) | The README picture predates From above, Sizes and the floor plan | Done |
 | 20 | Gaps from the selected object to the walls (with Sizes) | "How much room is beside the bed?" | Done |
 | 19 | Headless end-to-end run of the skill on Ahmed's photos with all new warnings | Make sure the new warnings help the model and don't confuse it | Done |
-| 21 | Twin works offline: Three.js stored in the repo and put into `twin.html` by `bundle` (about +1 MB) | No internet needed to open a twin | Needs Ahmed (changes a tech choice: Three.js from the CDN) |
+| 21 | Twin works offline: Three.js stored in the repo and put into `twin.html` by `bundle` (about +1 MB) | No internet needed to open a twin | Done (Ahmed: yes) |
 | 22 | Escape clears the selection | Keyboard users | Done |

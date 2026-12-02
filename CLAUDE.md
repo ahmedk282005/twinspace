@@ -39,7 +39,7 @@ photos ──► the person's Claude looks at them ──► scene.json ──�
 ```
 
 - **`scene.json` is the single source of truth.** Everything else is generated from it or draws it.
-- **`twin.html` is one file** containing the viewer and the scene. It loads Three.js from a CDN and needs no server, so it opens with a double-click and can be sent to a friend. The same file is also a valid Claude Artifact, so it can be installed as an app (SPEC §7).
+- **`twin.html` is one file** containing the viewer and the scene. It carries Three.js inside it and needs no server and no internet, so it opens with a double-click and can be sent to a friend. The same file is also a valid Claude Artifact, so it can be installed as an app (SPEC §7).
 - **`tools/twin.py` uses only the Python standard library.** People must not need pip, a virtual environment or an API key.
 
 ```
@@ -50,9 +50,10 @@ twinspace/
     settings.json                 # narrow permission allowlist for the skill (SPEC §6)
     skills/build-twin/SKILL.md    # the steps the person's Claude follows (SPEC §5)
   tools/
-    twin.py                       # new, prepare, check, bundle (SPEC §4)
+    twin.py                       # new, prepare, check, bundle, floorplan, look (SPEC §4)
   viewer/
-    template.html                 # the 3D viewer; bundle inserts the scene (SPEC §7)
+    template.html                 # the 3D viewer; bundle inserts the scene and the library (SPEC §7)
+    vendor/                       # Three.js 0.160.0, unchanged, MIT (put into twin.html by bundle)
   spaces/
     example-room/scene.json       # hand-written sample (committed)
     example-room/twin.html        # generated from it (committed, so the sample works right away)
@@ -66,13 +67,13 @@ twinspace/
 ## Tech choices (don't change without asking)
 
 - Python 3.9+ standard library only for `tools/` and `tests/`. Tests run with `python3 -m unittest`.
-- Viewer: one HTML file with inline CSS and an inline `<script type="module">`. Three.js **0.160.0** from jsDelivr through an import map (`three` and `three/addons/`). No npm, no bundler, no framework, no local JS imports (they break when the file is opened with a double-click).
-- No database, no server, no API key, no network calls in `tools/`.
+- Viewer: one HTML file with inline CSS and an inline `<script type="module">`. Three.js **0.160.0**, kept unchanged in `viewer/vendor/` and put into `twin.html` by `bundle` (so twins work offline); the template falls back to jsDelivr through an import map (`three` and `three/addons/`). No npm, no bundler, no framework, no local JS imports (they break when the file is opened with a double-click).
+- No database, no server, no API key, no internet calls in `tools/` (building a twin never needs the internet). Starting a local browser to take pictures of the twin (`twin.py look`) is fine: it only opens the local file.
 - macOS first (Ahmed's machine), but nothing may be macOS-only without a fallback: see SPEC §4 for `sips`.
 
 ## Working rules
 
-- **Small steps, always runnable.** After each change run the tests, and for viewer changes run `python3 tools/twin.py bundle example-room`, open the result, and run the viewer smoke test (`TWIN_VIEWER_TESTS=1 python3 -m unittest tests.test_viewer`, needs Chrome and internet). Say what you checked.
+- **Small steps, always runnable.** After each change run the tests, and for viewer changes run `python3 tools/twin.py bundle example-room`, open the result, and run the viewer smoke test (`TWIN_VIEWER_TESTS=1 python3 -m unittest tests.test_viewer`, needs Chrome). Say what you checked.
 - **Follow SPEC.md.** If a contract must change, edit SPEC.md first and say so clearly.
 - **Simple over clever.** No abstractions "for later". If something blocks for more than ~10 minutes, propose a simpler fallback.
 - **Privacy:** a person's photos and rooms never go into git (`.gitignore` covers `spaces/*` except the sample). Never commit `spaces/<name>/` for anything but `example-room`, and never paste someone's photos anywhere else.

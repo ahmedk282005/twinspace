@@ -158,7 +158,18 @@ Run `python3 tools/twin.py bundle <name>`.
 
 ## 9. Check it yourself
 
-Don't try to take pictures of the 3D view (hidden browsers often draw it blank); check the data instead. Read `scene.json` once more with the photos in mind and ask yourself: Is the window on the right wall? Is every piece of furniture on the wall where it is in the photos? Does each one face the right way, and which photo shows its front? Does the bed's head touch the right wall? Fix what's wrong and bundle again.
+Take pictures of the twin and compare them with the photos:
+
+```
+python3 tools/twin.py look <name>
+```
+
+It writes three pictures into `spaces/<name>/look/`: `3d.png` (the normal view), `above.png` (from above, with wall lengths) and `inside.png` (standing in the doorway). View all three next to the photos and ask yourself:
+- Is each window and the door on the right wall, in the right place along it?
+- Is every piece of furniture on the wall where it is in the photos, and does it face the right way? (In `inside.png` the room should look much like a photo taken from the door.)
+- Do the sizes look right next to each other: bed and wardrobe, desk and window, how much floor is free?
+
+Fix what's wrong in `scene.json` and run `look` again. Stop after three rounds; small differences are fine. If `look` says it can't take pictures (no Chrome on this computer), check by reading `scene.json` once more with the photos in mind instead. Don't tell the person about the pictures unless they ask; they're for you.
 
 ## 10. Show
 
@@ -196,7 +207,7 @@ If you don't have an Artifact tool (another agent, an older Claude Code, or Arti
 ## 13. End
 
 Tell them, briefly:
-- `twin.html` is one file they can keep or send to a friend. It needs an internet connection to load the 3D view.
+- `twin.html` is one file they can keep or send to a friend, and it works without internet.
 - Their photos and floor plan stay in their folder. Apart from this Claude conversation looking at them, TwinSpace sends them nowhere.
 - If they made the app: only the 3D model is in their Claude account, as a private page.
 - They can come back any time and say "improve my twin" to fix things.
