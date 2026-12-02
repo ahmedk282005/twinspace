@@ -203,3 +203,6 @@ Ahmed asked me to keep improving TwinSpace on my own. The list of ideas and thei
   reached, or when something stands right inside the door. This catches furniture placed across the room.
   No false alarms on the sample, Ahmed's room or the test rooms; 0.3 s for a 40 × 50 m hall with 200 objects.
   1 new test (80).
+- **README pictures**: new 3D picture (Sizes on, bed selected, ceiling height, free floor) and the floor
+  plan picture. The sample door now has a hinge, so both show a door swing. The floor plan's subtitle is now
+  two lines and the plan is at least 560 px wide (the subtitle ran off narrow rooms).

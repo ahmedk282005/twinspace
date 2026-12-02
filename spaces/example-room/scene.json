@@ -24,7 +24,8 @@
       "from": 2.5,
       "to": 3.4,
       "bottom": 0.0,
-      "top": 2.05
+      "top": 2.05,
+      "hinge": "left"
     }
   ],
   "objects": [

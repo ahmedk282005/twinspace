@@ -1075,9 +1075,9 @@ def floorplan_svg(scene):
     reach = [max([T] + [o.get("depth", 0) for o in scene["openings"] if o["kind"] == "window" and wall_of(o) == i])
              for i in range(len(walls))]
     extra = max(reach) - T
-    ox, oy = round(100 + extra * S), round(165 + extra * S)   # where x = 0, z = 0 lands
+    ox, oy = round(100 + extra * S), round(185 + extra * S)   # where x = 0, z = 0 lands
     list_h = 36 + 18 * len(objects)
-    width, height = int(W * S + 2 * ox), int(L * S + oy + 130 + extra * S + list_h)
+    width, height = max(int(W * S + 2 * ox), 560), int(L * S + oy + 130 + extra * S + list_h)
     X = lambda x: round(ox + x * S, 1)
     Y = lambda z: round(oy + z * S, 1)
     esc = lambda t: html.escape(str(t), quote=True)
@@ -1092,7 +1092,8 @@ def floorplan_svg(scene):
     parts.append(f'<text x="{ox}" y="44" font-size="22" font-weight="700" fill="{ink}">{esc(scene["name"])}</text>')
     area, free = floor_area(room, scene["objects"])
     parts.append(f'<text x="{ox}" y="70" font-size="14" fill="{muted}">{esc(size)} · ceiling {fmt(room["height"])} m · '
-                 f'floor {fmt(area)} m², about {fmt(free)} m² free · sizes {esc(scene["confidence"]["room_size"])}</text>')
+                 f'sizes {esc(scene["confidence"]["room_size"])}</text>')
+    parts.append(f'<text x="{ox}" y="90" font-size="14" fill="{muted}">Floor {fmt(area)} m², about {fmt(free)} m² free</text>')
 
     # Walls: the grown outline in wall colour, the room on top.
     parts.append(f'<polygon points="{pts(grow_outline(outline, walls, T))}" fill="{wall_c}"/>')

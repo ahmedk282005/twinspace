@@ -4,7 +4,7 @@
 
 ![The sample room in TwinSpace](docs/sample-room.png)
 
-*The sample room that comes with TwinSpace. Your twin looks like this, but it's your room.*
+*The sample room that comes with TwinSpace, with **Sizes** on and the bed selected. Your twin looks like this, but it's your room.*
 
 ## What you need
 
@@ -23,7 +23,9 @@
 7. **Tell Claude what's wrong** in plain words ("the bed is against the other wall", "the sofa is longer") and it fixes the twin.
 8. **Optional:** Claude can put the twin into your Claude account as a private page. Open it in the Claude desktop app, click **Share → Install as app**, and your room opens from the Dock like any app.
 
-The twin is one file, `spaces/<your room>/twin.html`. Next to it is `floorplan.svg`, a printable floor plan with every wall's length and a numbered list of the furniture. Double-click it any time, keep it, or send it to a friend. Add `#plan` or `#inside` to its address to open it straight in that view. To change it later, open Claude Code in the folder again and say "improve my twin".
+The twin is one file, `spaces/<your room>/twin.html`. Next to it is `floorplan.svg`, a printable floor plan with every wall's length and a numbered list of the furniture.
+
+<img src="docs/sample-floorplan.png" alt="The sample room's floor plan" width="320"> Double-click it any time, keep it, or send it to a friend. Add `#plan` or `#inside` to its address to open it straight in that view. To change it later, open Claude Code in the folder again and say "improve my twin".
 
 ## Photo tips
 
