@@ -27,7 +27,9 @@ One sentence for the README: *"Drop photos of your room into a folder, ask Claud
 
 6. **Smart devices in the twin** (Phase 7): the room's lights, plugs, blinds, thermostat and sensors are in the twin and can be used there. For now they're pretend: changes stay in the twin, and the twin says so.
 
-Later, not now: a hosted upload website, editing furniture in 3D, smart-home suggestions, connecting the twin to real devices.
+7. **Every device interactive, and a Playground** (Phase 8): every light, screen, radiator, fan and speaker in the room is usable right away. A Playground (`playground.json`) lets the person try changes in 3D or through Claude, and nothing reaches My room (`scene.json`) until they confirm it.
+
+Later, not now: a hosted upload website, smart-home suggestions, connecting the twin to real devices.
 
 Don't start on a numbered item before the one above it works end to end.
 
@@ -59,7 +61,7 @@ twinspace/
   spaces/
     example-room/scene.json       # hand-written sample (committed)
     example-room/twin.html        # generated from it (committed, so the sample works right away)
-    <name>/photos/ plan/ notes.txt scene.json twin.html app.txt    # a person's own room (never committed)
+    <name>/photos/ plan/ notes.txt scene.json playground.json twin.html app.txt    # a person's own room (never committed)
   tests/
     test_twin.py                  # unittest, standard library only
   docs/
@@ -93,3 +95,4 @@ twinspace/
 - [x] Phase 6 – rooms that aren't rectangles (`room.outline`, see docs/progress.md)
 - [x] Offline twins and `twin.py look` (see docs/progress.md)
 - [x] Phase 7 – smart devices you can use in the twin (pretend for now; see docs/progress.md)
+- [ ] Phase 8 – every device interactive, and a Playground (PROMPTS.md Phase 8)

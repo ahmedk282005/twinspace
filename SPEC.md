@@ -14,8 +14,9 @@ spaces/<name>/
   plan/          optional floor plan of the room or home: images as above, or .pdf (at most 5 files)
   notes.txt      optional measurements and hints, plain text; lines starting with # are help text and are ignored
   work/          prepared copies of the photos (and plan images, in work/plan/) that Claude looks at (generated, never edited by hand)
-  scene.json     the twin as data (§3)
-  twin.html      the 3D view: viewer + scene in one file (§7)
+  scene.json     the twin as data (§3): "My room", the room as it really is
+  playground.json  optional: the Playground, a copy of the scene to try changes in (same format, §3; made by `twin.py playground`)
+  twin.html      the 3D view: viewer + scene + Playground in one file (§7)
   floorplan.svg  optional floor plan picture made from the scene (§4 `floorplan`)
 ```
 
@@ -145,11 +146,15 @@ Wall 0 is the north wall, wall 1 the upper part of the east side, wall 2 the ste
 | shelf | 0.8, 0.3, 1.9 | | appliance | 0.6, 0.6, 0.85 |
 | cabinet | 0.8, 0.45, 0.9 | | sink | 0.6, 0.45, 0.85 |
 | nightstand | 0.45, 0.4, 0.5 | | kitchen-counter | 1.8, 0.6, 0.9 |
-| fitness | 0.8, 1.0, 2.0 | | other | 0.5, 0.5, 0.5 |
+| fitness | 0.8, 1.0, 2.0 | | lamp | 0.3, 0.3, 0.5 |
+| fan | 0.4, 0.35, 1.1 | | speaker | 0.2, 0.2, 0.3 |
+| | | | other | 0.5, 0.5, 0.5 |
 
-### `devices[]`: smart devices (optional)
+`lamp` is a table or desk lamp (usually standing on furniture, with `elevation`). A `fan` standing on the floor or on furniture is drawn as a standing fan; a fan whose top is within 5 cm of the ceiling as a ceiling fan.
 
-The room's smart devices, so the twin can be used, not only looked at. **For now they are pretend:** changing a device in the twin changes only the twin (§7). Leave `devices` out when the room has none.
+### `devices[]`: devices you can use in the twin
+
+Everything in the room that could be a smart device, so the twin can be used, not only looked at: every light, screen, radiator, fan and speaker, blinds the photos show, and anything the person names. It doesn't matter whether the real thing is smart today; there is no "smart" mark. **For now they are pretend:** changing a device in the twin changes only the twin (§7). A scene without a `devices` key gets devices from its furniture (§4); `"devices": []` means none.
 
 ```json
 "devices": [
@@ -166,7 +171,7 @@ The room's smart devices, so the twin can be used, not only looked at. **For now
 | Field | Meaning |
 |---|---|
 | `id` | unique among devices, lowercase with hyphens (a device may share its id with an object: the lamp object `light` and its device `light`) |
-| `kind` | `light`, `plug`, `blinds`, `thermostat`, `fan`, `lock` or `sensor` |
+| `kind` | `light`, `plug`, `blinds`, `thermostat`, `fan`, `lock`, `speaker` or `sensor` |
 | `measures` | sensors only: `temperature`, `humidity`, `motion`, `contact` or `air` |
 | `label` | short name shown in the viewer ("Desk lamp") |
 | `object` | optional: the id of the piece of furniture the device is, or sits on (a lamp, the TV a plug powers, the radiator a thermostat valve sits on) |
@@ -175,7 +180,7 @@ The room's smart devices, so the twin can be used, not only looked at. **For now
 | `state` | its state when the twin opens (below) |
 | `notes` | optional, one short sentence |
 
-**Where it is:** with `opening` → in the middle of that opening; else with `object` → on top of that object (under it for a ceiling light); else `at` and `elevation` (default heights: light and fan 0.3 m below the ceiling, thermostat 1.5, sensor 1.5 (motion 2.2), plug 0.3).
+**Where it is:** with `opening` → in the middle of that opening; else with `object` → on top of that object (under it for a ceiling light); else `at` and `elevation` (default heights: light and fan 0.3 m below the ceiling, thermostat 1.5, sensor 1.5 (motion 2.2), plug 0.3, speaker 1.0).
 
 **States** (each value has a default, used when it is missing):
 
@@ -190,6 +195,7 @@ The room's smart devices, so the twin can be used, not only looked at. **For now
 | `sensor` contact | `open` (true/false) | false |
 | `fan` | `on`, `speed` 1–3 | false, 2 |
 | `lock` | `locked` (true/false) | true |
+| `speaker` | `playing` (true/false), `volume` 0–100 | false, 30 |
 
 ### `confidence`
 
@@ -242,9 +248,10 @@ Reads `scene.json`, cleans it, and reports. Missing file or invalid JSON → exi
 - **Resting warning:** an object above the floor (elevation > 0, not a `ceiling-light`) whose footprint centre lies over another object is resting on the highest one whose top (elevation + h) is at most 15 cm above the object's bottom. If its bottom is 1–15 cm above or below that top → warning with the gap and the `elevation` that makes it sit on top ("floats 4 cm above the Desk", "sinks 3 cm into the Desk"). A `monitor`, `box` or `plant` above the floor with nothing under it → warning "nothing under it". The scene is not changed.
 - **Door swing warning:** for a door with a `hinge`, a quarter circle on the floor inside the room, centred on the hinge side with the door's width as radius, is the space it needs to open. An object (not a `rug` or `ceiling-light`, bottom below the door's top) whose footprint covers part of it → warning ("Wardrobe is in the way of door-1 opening"). The scene is not changed.
 - **Overlap warning:** two floor-standing objects (elevation 0, not `rug`, `chair` or `ceiling-light`) whose footprints overlap by more than 0.05 m² → warning naming both. The scene is not changed; Claude decides what's wrong.
-- `devices` (optional; left out of the written scene when empty): not a list → dropped (warning). Each device must be an object with a known `kind` (else dropped, warning); a sensor needs a known `measures` (else dropped, warning). At most 50 devices (the rest dropped, one warning). `id` cleaned like object ids (lowercase, hyphens, made unique among devices, default `<kind>-<n>`); `label` like object labels (default the kind in words: "Light", "Temperature sensor"). `object` that isn't an object's id → removed (warning). `opening` that isn't an opening's id → removed (warning); `blinds` need a window, a `lock` a door and a `contact` sensor a door or window (wrong kind → removed, warning); `opening` on other kinds → removed silently. A `blinds`, `lock` or `contact` device with no `opening` left → dropped (warning). A device with no `object` and no `opening` needs `at`: missing or malformed → the middle of the room (warning); `at` moved inside the room's rectangle; `elevation` clamped to 0–room height (default as in §3). `at`/`elevation` are removed when `object` or `opening` is set. `state`: unknown keys dropped silently, values clamped into the §3 ranges (temperatures and humidity rounded to one decimal, brightness, open and ppm to whole numbers), wrong types → default; missing values filled with the defaults, so every written device has its full state. `measures` only on sensors. Key order: id, kind, measures, label, object, opening, at, elevation, state, notes.
+- `devices`: **no `devices` key → devices from the furniture** (below). Not a list → dropped (warning), and the scene has none. Each device must be an object with a known `kind` (else dropped, warning); a sensor needs a known `measures` (else dropped, warning). At most 50 devices (the rest dropped, one warning). `id` cleaned like object ids (lowercase, hyphens, made unique among devices, default `<kind>-<n>`); `label` like object labels (default the kind in words: "Light", "Temperature sensor"). `object` that isn't an object's id → removed (warning). `opening` that isn't an opening's id → removed (warning); `blinds` need a window, a `lock` a door and a `contact` sensor a door or window (wrong kind → removed, warning); `opening` on other kinds → removed silently. A `blinds`, `lock` or `contact` device with no `opening` left → dropped (warning). A device with no `object` and no `opening` needs `at`: missing or malformed → the middle of the room (warning); `at` moved inside the room's rectangle; `elevation` clamped to 0–room height (default as in §3). `at`/`elevation` are removed when `object` or `opening` is set. `state`: unknown keys dropped silently, values clamped into the §3 ranges (temperatures and humidity rounded to one decimal, brightness, open and ppm to whole numbers), wrong types → default; missing values filled with the defaults, so every written device has its full state. `measures` only on sensors. Key order: id, kind, measures, label, object, opening, at, elevation, state, notes.
+- **Devices from the furniture** (only when the scene has no `devices` key at all, so older scenes come alive; no warning): one device per object, in object order, with the object's id as its id and the object's label as its label, attached with `object` and default state: `ceiling-light`, `floor-lamp`, `lamp` → `light`; `tv`, `monitor` → `plug`; `radiator` → `thermostat`; `fan` → `fan`; `speaker` → `speaker`. Then cleaned like any devices. The written scene then has a `devices` key, so this happens once.
 - `confidence.room_size` not measured/estimated → estimated. `notes`: at most 12, each at most 300 characters.
-- `version` = 1, `units` = "m", `name` default "My space", max 80 characters. `source` kept as it is. Top-level key order: version, name, units, room, openings, objects, devices (only when there are any), confidence, source.
+- `version` = 1, `units` = "m", `name` default "My space", max 80 characters. `source` kept as it is. Top-level key order: version, name, units, room, openings, objects, devices (always written, `[]` when none), confidence, source.
 - **Errors (exit 1):** no objects and no openings; `version` present but not 1.
 
 Output example:
@@ -257,11 +264,14 @@ warning: "Bed" and "Wardrobe" overlap by 0.31 m²
 
 With devices, the OK line adds ` · 4 devices` after the doors/windows.
 
+**`check` also cleans `playground.json`** when it exists, by the same rules, writing it back the same way. Its warnings are printed after the scene's, each starting with `playground: `, and its errors stop the command like the scene's (`playground.json: …`).
+
 ### `bundle <name>`
 
 Runs `check` (stops on errors), then writes `spaces/<name>/twin.html`: `viewer/template.html` with the marker replaced by the scene JSON, and `spaces/<name>/floorplan.svg` (see `floorplan`), so the two always match. Prints both paths.
 
 - Marker in the template: the text `__TWIN_SCENE__` inside `<script id="twin-scene" type="application/json">…</script>`.
+- **The Playground:** a second tag, `<script id="twin-playground" type="application/json">__TWIN_PLAYGROUND__</script>`, gets the cleaned `playground.json`, or `null` when there is none (the viewer then starts the Playground as a copy of the scene). Same rules: found by its tag exactly once, `<` written as `\u003c`, the viewer builds the marker in pieces.
 - `bundle` replaces **only that one occurrence**: the marker inside the `twin-scene` tag, found by the tag, not a global text replace. If the tag or marker isn't found exactly once, exit 1 ("The viewer template is damaged").
 - The viewer's own code must never contain the full marker text; it builds it in pieces (`'__TWIN_' + 'SCENE__'`) to detect the empty template.
 - The `<title>` contains the placeholder `__TWIN_TITLE__`; `bundle` replaces it with the scene's `name` + " Twin", HTML-escaped (§7).
@@ -278,6 +288,46 @@ Takes pictures of the twin so the agent can check its own work against the photo
 - `look/` is regenerated each time (old PNGs in it are deleted first; nothing else there is touched).
 
 **Floor area** (viewer room panel and `floorplan` title, computed the same way): the area of the outline (or rectangle), rounded to 0.1 m². The free part is estimated on a grid with step `max(0.05, ceil(√(width × length / 40 000) × 100) / 100)` m (5 cm, coarser for rooms over 100 m², so at most about 40 000 points), points at the middle of each cell: a grid point inside the room is taken when it lies inside the footprint of an object standing on the floor (elevation ≤ 1 cm), except a `rug` or `ceiling-light`. Free area = free points × step², rounded to 0.1 m².
+
+### The Playground: `playground`, `changes`, `accept`, `edits`
+
+**My room** is `scene.json`, the room as it really is. **The Playground** is `playground.json`: a copy to try changes in, by the person in the twin (§7) or by Claude when asked. Nothing moves from the Playground into My room until the person confirms it. Each of these commands checks both files first (stops on errors), and `accept`, `edits` and `playground` finish by bundling (`twin.html` and `floorplan.svg`), so the twin always matches the files.
+
+**Changes** are the differences between the two, one per thing, compared by id after cleaning:
+- `room`: the room's size, height, floor colour or outline differ → "Changed: the room (size)".
+- `opening:<id>`: a door or window added, removed, or changed (position, height, hinge, depth).
+- `<id>`: a piece of furniture added, removed, or changed. What changed is named: moved (`at`), turned (`rot`), resized (`size`), raised or lowered (`elevation`), renamed (`label`), recoloured (`color`), type.
+- `device:<id>`: a device added, removed, or changed (kind, label, where it is). **A device's state is never a change**: using a device isn't editing the room.
+- `name`, `confidence`, `source` and `notes` are not changes; they come along with any accepted change (from the Playground).
+
+#### `playground <name> [--reset]`
+
+Makes `playground.json` as a copy of the cleaned `scene.json` when it doesn't exist ("Playground made from My room."), otherwise says it exists and changes nothing. With `--reset`, overwrites it with a fresh copy ("Playground reset to My room."). Then bundles.
+
+#### `changes <name>`
+
+Lists the changes, one per line, in the order room, openings, objects, devices: `<change id>  <Added|Removed|Changed>: <label> (<what>)`, for example `sofa  Added: Sofa by the window` or `desk  Changed: Desk on the west wall (moved, turned)`. No Playground or no differences → "The Playground is the same as My room." Exit 0.
+
+#### `accept <name> <change id…|all>`
+
+Copies the named changes from the Playground into `scene.json` (added or changed things take the Playground's version, removed things are removed), then cleans and writes the scene and bundles. Prints one line per accepted change and how many changes are left.
+- **Things that belong together come along**, with a line saying so: a device whose `object` or `opening` exists only in the Playground brings that object or opening; removing furniture or an opening also removes the devices on it from My room.
+- An unknown change id → that id is listed as "not a change" and nothing is written (exit 1). `all` makes My room equal to the Playground.
+- `name`, `confidence` and `source` are taken from the Playground.
+
+#### `edits <name> <file>`
+
+Applies edits the person made in the twin's Playground (§7 **Copy changes**), so they reach the files. `<file>` holds the pasted text; the edits are the JSON between `<twinspace-edits>` and `</twinspace-edits>`:
+
+```json
+{ "twinspace": "edits", "version": 1, "scene": "Bedroom",
+  "edits": [ { "op": "set", "item": "object", "added": true, "value": { "id": "sofa", "type": "sofa", "...": "..." } },
+             { "op": "remove", "item": "device", "id": "desk" } ],
+  "keep": ["sofa", "device:desk"] }
+```
+- Makes the Playground first when there is none. Applies the edits in order: `set` replaces the object or device with that id (or adds it when `added` is true); `remove` removes it. A `set` without `added` for an id the Playground no longer has → skipped, with a line saying so (Claude changed the Playground meanwhile). `item` is `object` or `device`.
+- Then cleans `playground.json` and **accepts the `keep` ids** (as `accept`): the person ticked them in the twin, so they are confirmed. Ids in `keep` that are no longer changes are skipped with a line.
+- No `<twinspace-edits>` block or broken JSON → exit 1 ("I couldn't find the changes in that text. In the twin's Playground, press Copy changes and paste everything.").
 
 ### `floorplan <name>`
 
@@ -309,7 +359,7 @@ File: `.claude/skills/build-twin/SKILL.md`. Its description must make Claude use
 
    **Ask for a plan any time it would help**, not only here: when sizes are uncertain, when the room isn't a simple rectangle, or when the person says sizes look wrong in the fix loop. Ask at most once per reason, and never insist.
 4. **Prepare.** `python3 tools/twin.py prepare <name>`. If it asks for JPG exports or fewer photos, pass that on in plain words and wait.
-5. **One measurement (optional).** Skip this step if a floor plan gives the room's size. Otherwise, if `notes.txt` has no real lines, ask once: "Do you know one measurement? For example the room's width, or how long your bed or desk is. 'Skip' is fine." Write the answer into `notes.txt`.
+5. **One measurement (optional).** Skip this step if a floor plan gives the room's size. Otherwise, if `notes.txt` has no real lines, ask once: "Do you know one measurement? For example the room's width, or how long your bed or desk is. 'Skip' is fine." Write the answer into `notes.txt`. (There's no question about devices: step 7b.)
 6. **Look.** View every file that `prepare` listed. Before writing the scene, write a short inventory for yourself (not shown to the person unless useful):
    - which wall is north and why; which photo shows which wall;
    - the room's shape: a rectangle, or does it need an `outline` (an L-shape, a recess at least 20 cm deep such as a window niche, a chimney breast or pillar against a wall)? Smaller bumps aren't drawn; say so in `confidence.notes`. A floor plan shows the shape best;
@@ -319,16 +369,20 @@ File: `.claude/skills/build-twin/SKILL.md`. Its description must make Claude use
    - what you couldn't see and had to guess.
    - **If there is a floor plan:** find this room on it (a plan of a whole home shows many rooms; ask if it's unclear which one). Take the room's width and length, and the positions of doors and windows, from the plan; they beat any estimate from photos. Scale furniture from those walls. Furniture still comes from the photos (plans often show none, or old furniture). If the plan disagrees with the photos (a wall moved, a door missing), trust the photos for what exists and say so in `confidence.notes`. A north arrow on the plan doesn't change §2: north is still the window wall.
 7. **Write** `spaces/<name>/scene.json` as in §3. Only include what is visible in the photos. Furniture that stands against a wall goes against that wall. Fill `confidence` honestly and fill `source`. Sizes taken from a readable floor plan count as `measured`; `source.measurements` then says so (for example `"floor plan: 3.62 × 4.18 m"`) and `source.plan` lists the plan files used.
-7b. **Smart devices (optional).** Ask in the **same message** as the measurement question (step 5), so the person is asked only once (alone if step 5 is skipped): "And do you have any smart devices in this room, like smart lights, plugs, blinds, a thermostat, a fan, a lock or sensors? Tell me which and roughly where, and I'll add them so you can try them in the twin. 'None' is fine." Write the answer into `notes.txt` too. When writing the scene, add each device the person named (a smart device seen in the photos only if they confirmed it). Attach lights to their lamp, plugs to what they power, blinds and contact sensors to their window or door. Never invent devices. In the summary, say once that switching things in the twin doesn't change the real devices yet. The person can add or remove devices in the fix loop ("I also have a smart plug on the TV"). (The skill describes devices inside its steps 5 and 7.)
+7b. **Devices.** Make every device that could be smart usable, whether or not it is smart today, and without asking: a `light` for every ceiling light, floor lamp and desk lamp (add the lamp as an object; a table or desk lamp is type `lamp`), a `plug` for every TV and monitor, a `thermostat` on every radiator, a `fan` for every fan, a `speaker` for every speaker, `blinds` on every window where the photos show blinds or curtains, and any other device the photos clearly show (a thermostat or sensor on the wall). Attach each to its object or opening. Never invent things the photos don't show. In the summary, list them in one line, say once that switching them is pretend for now, and ask "Did I miss any devices?" (they go into the Playground like any change).
 8. **Bundle.** `python3 tools/twin.py bundle <name>`. Fix every error. Read the warnings: fix real mistakes (overlaps, things pushed back into the room), and leave the ones that are fine. Then **look**: `python3 tools/twin.py look <name>` and view the three pictures next to the photos: windows, door and each piece of furniture where the photos show them, facing the right way, sizes in proportion. Fix and look again (at most three rounds). If `look` can't take pictures (no browser), re-read `scene.json` against the photos once instead. The skill numbers this self-check as its own step, so its step numbers after 8 are one higher than here.
 9. **Show.** Open `twin.html` (`open` on macOS, `xdg-open` on Linux, `start ""` on Windows). If opening fails, give the full path to double-click.
-10. **Summary.** Three to five lines: room size (measured or estimated), what's in the twin, what was uncertain. Then: "Does anything look wrong? Tell me like 'the bed is against the other wall' and I'll fix it."
-11. **Fix loop.** Change `scene.json` according to what the person says, bundle again, and tell them to reload the page. Repeat until they're happy. If they correct sizes and there's no floor plan yet, ask once whether they have one (step 3).
+10. **Summary.** Three to five lines: room size (measured or estimated), what's in the twin, the devices you made usable, what was uncertain. Then: "Does anything look wrong? Tell me like 'the bed is against the other wall' and I'll fix it." Also say, once, that the twin has a **Playground** where they can try changes themselves (move, add or remove furniture and devices) without changing their room.
+11. **Fix loop, through the Playground.** The first `scene.json` is My room. **From then on every change goes into the Playground first**, corrections included:
+    - `python3 tools/twin.py playground <name>` (makes it if missing), change `playground.json` as the person says, check it (`python3 tools/twin.py check <name>`), then `python3 tools/twin.py changes <name>`. Tell them: "It's in the Playground: reload the twin and switch to Playground to see it. Shall I put it into your room?" Then **wait**.
+    - Only on a clear yes: `python3 tools/twin.py accept <name> <ids>` (only the changes they agreed to), and tell them to reload.
+    - **Pasted changes:** when the person pastes text from the twin's **Copy changes** (it contains `<twinspace-edits>`), save it to `spaces/<name>/work/edits.txt` and run `python3 tools/twin.py edits <name> spaces/<name>/work/edits.txt`. The ticked changes go into their room right away (ticking was their confirmation); tell them which, and which stay in the Playground.
+    - If they correct sizes and there's no floor plan yet, ask once whether they have one (step 3).
 12. **Make it an app.** When the person is happy, offer to turn the twin into an app they can open like any other app on their computer (for example "Bedroom Twin" in the Dock), using Claude's Artifacts:
     - **Ask first**, in plain words: "I can put your twin into your Claude account as a private page, and you can then install it as an app from the Claude desktop app. Only the 3D model goes there (room size and furniture), never your photos or floor plan. It stays private unless you share it. Shall I?" Publish only on a clear yes.
     - On yes: publish `spaces/<name>/twin.html` with Claude's Artifact tool as a new, private artifact (title: the room name plus "Twin", 2–4 words; icon: `home`). Save the returned link in `spaces/<name>/app.txt` so later fixes update the same app instead of making a new one.
     - Give them the link and tell them to open it in the Claude desktop app, click **Share**, then **Install as app**. Then it opens from the Dock or Launchpad without Terminal or Claude Code.
-    - If they ask for changes later: fix `scene.json`, bundle, and republish to the link in `app.txt`; the installed app shows the new version.
+    - After changes later (accepted into My room, or tried in the Playground): republish `twin.html` to the link in `app.txt`; the installed app shows the new version.
     - If the Artifact tool isn't available in this session (another agent, an older Claude Code, or Artifacts turned off for the account), say that the app step isn't possible here, and that `twin.html` works just as well with a double-click. Never upload the twin anywhere else instead.
 13. **End.** Tell them: `twin.html` is one file they can keep or send to a friend, and it works without internet. Their photos and floor plan stay in their folder: apart from this Claude conversation looking at them, TwinSpace sends them nowhere. If they made the app: only the 3D model is in their Claude account, as a private page.
 
@@ -358,7 +412,7 @@ One file: HTML, inline CSS, one inline `<script type="module">`. Three.js 0.160.
 - works at phone width: 16 px side margins, no sideways scrolling, panels below the 3D view;
 - no `localStorage` needed for anything that matters; if used at all (for example to remember the camera), wrapped in try/catch.
 
-**Reads the scene** from `<script id="twin-scene" type="application/json">`. If it still contains `__TWIN_SCENE__` → show "This is the empty template. Run `python3 tools/twin.py bundle <name>`." If the JSON is broken → show that, in words. If Three.js can't load (only possible for a file without the library inside) → "The 3D library couldn't load. Check your internet connection."
+**Reads the scene** from `<script id="twin-scene" type="application/json">` and the Playground from `<script id="twin-playground" type="application/json">` (`null` or missing or broken → a copy of the scene, cleaned the same way). If it still contains `__TWIN_SCENE__` → show "This is the empty template. Run `python3 tools/twin.py bundle <name>`." If the JSON is broken → show that, in words. If Three.js can't load (only possible for a file without the library inside) → "The 3D library couldn't load. Check your internet connection."
 
 **3D**
 - The room is drawn from its outline (a rectangle's four corners when there is none), so one code path draws every room. Floor (`room.floor` or a light oak `#c4a27c`) in the outline's shape on a dark plinth that follows the outline; walls 12 cm thick, one per outline wall, **built outward** from the room edges (§2) and lengthened at outside corners so corners close, light warm white, split into segments around openings (overlapping openings on one wall are merged into one hole for drawing); windows with a white frame, a sill and transparent glass (a window with `depth` sits that far back, with the opening's sides and head drawn as thick wall and a deep sill); doors as wooden panels; a door with a `hinge` also gets its swing drawn on the floor as a thin quarter circle, as on a floor plan.
@@ -394,6 +448,17 @@ One file: HTML, inline CSS, one inline `<script type="module">`. Three.js 0.160.
 - **The seam for real devices later:** every change made in the twin (not drift) is announced as `window.dispatchEvent(new CustomEvent('twin:device', { detail: { id, kind, state } }))`. Nothing listens yet; a future connection to real devices hooks in here.
 - **Selected device:** label, kind (and what it measures), where it is in words (on which object or opening, or its nearest walls), its state and the same control as in the list.
 
+**My room and Playground** (§4 The Playground). The top bar starts with a two-part switch, **My room** | **Playground** (buttons with `aria-pressed`); the link `#playground` opens the Playground. Switching rebuilds the 3D room from the other scene and keeps the camera and view (From above, Inside). Devices work in both, each with its own remembered states (`twinspace:<scene name>:devices` and `…:playground-devices`).
+- **My room** is today's twin: nothing can be edited. When the Playground differs, the room panel says "The Playground has N changes you haven't kept." with a link that switches to it.
+- **Playground**: a line at the top of the panel says "Playground: try changes here. Your room stays as it is until you keep them." and everything can be edited:
+  - **Move:** drag a selected piece of furniture across the floor (turning is paused while dragging), snapped to 5 cm, kept inside the room.
+  - **The Selected card** gets: **Turn left** / **Turn right** (90°), number fields for width, depth, height and height above the floor (metres, 0.05 steps) and the position (x, z), a label field, and **Remove**. A device's card has a label field, **Remove**, and for a device placed by `at` the position and height fields.
+  - **Add** (panel): a list of furniture types and device kinds and an **Add** button. New furniture gets its default size (§3) and stands on the free spot nearest the room's middle (floor-area grid, not overlapping anything on the floor; the middle if there's none), facing south. A new device is attached to the selected object when one is selected and the kind fits (light → a lamp or ceiling light, plug → anything, thermostat → a radiator, fan → a fan, speaker → a speaker; otherwise at the object's place), blinds to the first window without blinds, a lock or contact sensor to the first door without one; otherwise it stands in the room's middle at its default height. Kinds that need a window or door are disabled when there is none left. New things get unique ids and the type or kind in words as label, and are selected.
+  - **Changes** (panel, Playground only): every change between My room and the Playground (§4 rules, state never counts), one line each ("Added: Sofa", "Changed: Desk (moved, turned)", "Removed: Box"), each with a checkbox (unticked at first) and a click on the name selecting it. Buttons:
+    - **Copy changes** (disabled with no changes) copies a text for Claude: a first line "Here are changes from my twin's Playground.", one line listing the ticked ones under "Please put these into my room:" (or "Nothing ticked: keep them in the Playground for now."), the others under "Keep these in the Playground:", then the edits block of §4 `edits` between `<twinspace-edits>` and `</twinspace-edits>` (the person's own edits, and `keep` = the ticked change ids). Afterwards: "Copied. Paste it into your chat with Claude." If the clipboard isn't allowed, the text is shown selected in a box to copy by hand.
+    - **Reset playground** (asks in the page first: "Undo your Playground changes in this browser? Changes Claude made stay.") clears the browser edits.
+  - **The person's edits** are saved in the browser (`twinspace:<scene name>:playground-edits`) as the `edits` list of §4 and replayed on the Playground each time the twin opens. Edits that no longer change anything (Claude has put them in) are removed; a `set` for an id that no longer exists (and isn't `added`) is dropped, and the panel says "N of your edits were for things that are no longer in the Playground, so they were dropped." Without browser storage, edits last until the page closes.
+
 **Panels** (right side; below the 3D view on narrow screens)
 - Room: name, `width × length m, ceiling h m` (a room with an `outline` says "4.0 × 5.0 m at its widest, not a rectangle"), a badge `measured`/`estimated`, the floor area and how much of it is free ("Floor 15.1 m², about 8.4 m² free", see **Floor area** below), number of objects and doors/windows, and either "Made from N photos by <model>" or "Sample room, written by hand".
 - Selected: click an object (in 3D or in the list) → highlight it and show label, type, size, position in words that name the wall plainly ("1.20 m from the west wall (left of the window), 0.80 m from the window wall"), and which way it faces ("faces the door wall").
@@ -425,6 +490,9 @@ At least:
 - `floorplan` writes valid SVG (parses as XML) with one rectangle per object (except ceiling lights), escapes labels, works for an outline room, and exits 1 on a broken scene; one device marker per device and a Devices list, none without devices.
 - devices: every rule in §4 (`devices` not a list; unknown kind; sensor without or with unknown `measures`; more than 50; ids made unique; missing labels; unknown `object`/`opening` removed; blinds on a door dropped; a lock on a window or without a door dropped; fan and lock defaults; contact without an opening dropped; `at` defaulted and moved inside; `at` removed when attached; states clamped, wrong types defaulted, missing filled, unknown keys dropped); a scene without devices is written without the key; the sample's devices are clean.
 - scale warning (door too wide, bed too long; none for a measured room); reach warning (furniture across the room, door blocked, chairs ignored, no doors → none); floor area and free area (rug and wall shelf leave the floor free, L-shaped area).
+
+- devices from furniture: a scene without `devices` gets one per lamp, ceiling light, TV, monitor, radiator, fan and speaker, with the object's id and label; `"devices": []` stays empty; the new types' default sizes.
+- Playground: `playground` makes a copy and `--reset` replaces it; `changes` finds added, removed and changed objects, devices, openings and the room, names what changed, and ignores device state; `accept` copies one change, brings along a new object for an accepted device, removes devices with their furniture, rejects unknown ids without writing, and `all` makes the two equal; `edits` applies set/remove, adds `added` items, skips stale ones, accepts `keep`, and fails plainly without a block; `bundle` puts the Playground (or `null`) into `twin.html`; `check` cleans `playground.json` and prefixes its warnings.
 
 **Viewer smoke test** (optional, `tests/test_viewer.py`): skipped unless `TWIN_VIEWER_TESTS=1` is set and Google Chrome is installed (slow, about 30 s; no internet needed). It also runs `look` on the sample and checks the three pictures exist and aren't blank. It bundles about ten unusual rooms (the sample, every type, no openings, only openings, 1 × 1 m, 40 × 50 m, 200 objects, an L-shape, a U-shape with a niche, labels full of `</script>`, overlapping door and window, every kind of device), opens each in headless Chrome, presses every button, selects every object, presses every device switch, slider, routine, colour, badge and the automation switch, toggles Evening and Reset devices, checks that device changes are announced, and fails on any JavaScript error, if the 3D view never finishes loading, or if the room panel's floor area differs from `twin.py`'s. It also opens the sample with `#plan` and checks that From above is on. Run it after viewer changes: `TWIN_VIEWER_TESTS=1 python3 -m unittest tests.test_viewer`.
 

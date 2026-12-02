@@ -307,3 +307,21 @@ Plan in PROMPTS.md Phase 7; contract in SPEC §3 `devices`, §4, §5 step 7b, §
   Assistant, and where the connection runs; it needs the network, which `tools/` doesn't use) and #30 Claude
   suggesting devices (it would put devices the person doesn't own into their twin, so it needs a design
   decision first).
+
+## Phase 8 – every device interactive, and a Playground
+
+Ahmed's decisions (2026-12-02): no "smart" mark (everything that could be smart is a device); using devices isn't
+a change; Copy changes for browser edits; accept one at a time with checkboxes; Claude's edits go into the
+Playground first and wait for a yes.
+
+- **Step 1, SPEC:**
+  - §1 `playground.json`.
+  - §3: new types `lamp`, `fan`, `speaker`, and the `speaker` device kind. Devices are "everything that could be
+    smart", and `devices` is always written.
+  - §4: devices from the furniture when a scene has none. `check` also cleans the Playground. The second bundle
+    tag. The Playground commands (`playground`, `changes`, `accept`, `edits`), with the change rules and the
+    pasted edits format.
+  - §5: devices recognised without asking, and the fix loop through the Playground.
+  - §7: the My room / Playground switch, editing, Add, the Changes panel, Copy changes, and replaying browser
+    edits.
+  - §9: tests.
