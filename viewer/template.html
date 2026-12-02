@@ -226,7 +226,8 @@ function normalise(s) {
       b = Math.min(Math.max(a + 0.3, b), wl.end);
       let bottom = kind === 'door' ? 0 : Math.min(Math.max(0, num(o.bottom, 0.9)), room.height - 0.35);
       let top = Math.min(Math.max(bottom + 0.3, num(o.top, kind === 'door' ? 2.05 : 2.2)), room.height - 0.05);
-      return { id: o.id || kind + '-' + (i + 1), kind, wall, side: wl.side, from: a, to: b, bottom, top };
+      const depth = kind === 'window' && typeof o.depth === 'number' ? Math.min(Math.max(o.depth, 0.06), 0.8) : 0;
+      return { id: o.id || kind + '-' + (i + 1), kind, wall, side: wl.side, from: a, to: b, bottom, top, depth };
     });
   const objects = (Array.isArray(s.objects) ? s.objects : []).map((o, i) => {
     o = o || {};
@@ -889,7 +890,7 @@ async function start3D(s) {
     // Openings on this wall in local u, sorted; overlapping ones merged into one hole.
     const ops = s.openings.filter((o) => o.wall === w.i).map((o) => {
       const [a, b] = toU(o.from, o.to);
-      return { a, b, bottom: o.bottom, top: o.top, kind: o.kind };
+      return { a, b, bottom: o.bottom, top: o.top, kind: o.kind, depth: o.depth };
     }).sort((p, q) => p.a - q.a);
     const holes = [];
     for (const o of ops) {
@@ -897,6 +898,7 @@ async function start3D(s) {
       if (last && o.a < last.b) {
         last.b = Math.max(last.b, o.b); last.bottom = Math.min(last.bottom, o.bottom); last.top = Math.max(last.top, o.top);
         if (o.kind === 'door') last.kind = 'door';
+        last.depth = Math.max(last.depth, o.depth);
       } else holes.push({ ...o });
     }
     let u = u0;
@@ -915,17 +917,28 @@ async function start3D(s) {
       centre: new THREE.Vector3(cx, 0, cz).add(room.position), mid: [cx, cz] });
   }
 
-  function buildWindow(g, { a, b, bottom, top }) {
-    const f = 0.05, fd = 0.07, z = -WALL_T / 2 - fd / 2, hw = b - a, hh = top - bottom;
+  function buildWindow(g, { a, b, bottom, top, depth }) {
+    // A deep window: the glass sits `depth` back from the room side; the opening's sides, head and the
+    // part under it are drawn as thick wall reaching out to the glass, with a deep sill on top.
+    const deep = depth > WALL_T;
+    const back = deep ? depth : WALL_T / 2;
+    if (deep) {
+      const len = depth - WALL_T + 0.04, zc = -WALL_T - len / 2 + 0.04;
+      box(g, WALL_T, top - bottom + 0.12, len, a - WALL_T / 2, bottom - 0.12, zc, wallMat);
+      box(g, WALL_T, top - bottom + 0.12, len, b + WALL_T / 2, bottom - 0.12, zc, wallMat);
+      box(g, b - a + 2 * WALL_T, 0.12, len, (a + b) / 2, top, zc, wallMat);
+      box(g, b - a + 2 * WALL_T, 0.12, len, (a + b) / 2, bottom - 0.12, zc, wallMat);
+    }
+    const f = 0.05, fd = 0.07, z = -back - fd / 2, hw = b - a, hh = top - bottom;
     box(g, f, hh, fd, a + f / 2, bottom, z + fd / 2, trimMat);
     box(g, f, hh, fd, b - f / 2, bottom, z + fd / 2, trimMat);
     box(g, hw, f, fd, (a + b) / 2, top - f, z + fd / 2, trimMat);
     box(g, hw, f, fd, (a + b) / 2, bottom, z + fd / 2, trimMat);
     if (hw > 1.2) box(g, f * 0.8, hh, fd, (a + b) / 2, bottom, z + fd / 2, trimMat);
-    const glass = box(g, hw - 2 * f, hh - 2 * f, 0.01, (a + b) / 2, bottom + f, -WALL_T / 2, glassMat);
+    const glass = box(g, hw - 2 * f, hh - 2 * f, 0.01, (a + b) / 2, bottom + f, -back, glassMat);
     glass.userData.noShadow = true;
-    const sillD = WALL_T / 2 + 0.07;
-    box(g, hw + 0.12, 0.035, sillD, (a + b) / 2, bottom - 0.035, -WALL_T / 2 + sillD / 2, trimMat);
+    const sillD = back + 0.07;
+    box(g, (deep ? hw : hw + 0.12), 0.035, sillD, (a + b) / 2, bottom - 0.035, -back + sillD / 2, trimMat);
   }
   function buildDoor(g, { a, b, top }) {
     const hw = b - a;

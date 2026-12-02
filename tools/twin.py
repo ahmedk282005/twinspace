@@ -551,8 +551,19 @@ def clean_openings(raw, room, warn, rect_names=None):
                 n += 1
             oid = f"{kind}-{n}"
         oid = unique(oid, used)
-        out.append({"id": oid, "kind": kind, "wall": wall, "from": na, "to": nb,
-                    "bottom": bottom, "top": ntop})
+        item = {"id": oid, "kind": kind, "wall": wall, "from": na, "to": nb, "bottom": bottom, "top": ntop}
+        depth = o.get("depth")
+        if depth is not None:
+            if kind == "door":
+                warn(f'"{oid}": only windows have a depth, removed')
+            elif not isnum(depth):
+                warn(f'"{oid}": depth {depth!r} isn\'t a number, removed')
+            else:
+                nd = r3(clamp(depth, 0.06, 0.8))
+                if abs(nd - depth) > 0.0005:
+                    warn(f'"{oid}": window depth changed to {fmt(nd)} m')
+                item["depth"] = nd
+        out.append(item)
     # Overlapping openings on the same wall: warn only.
     for i, p in enumerate(out):
         for q in out[i + 1:]:

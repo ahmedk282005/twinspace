@@ -149,3 +149,8 @@ Ahmed asked me to keep improving TwinSpace on my own. The list of ideas and thei
   into the furniture under it, giving the right `elevation`, and when a monitor, box or plant hangs in the
   air with nothing under it. Wall-mounted things (TV, shelf) aren't flagged. 1 new test (66). The sample
   and Ahmed's room pass without warnings.
+- **Deep windows** (SPEC §3/§4/§7): optional `depth` on windows (0.06–0.8 m; removed from doors with a
+  warning). The viewer sets the glass back by that much and draws the opening's sides, head and the part
+  under it as thick wall, with a deep sill. Skill step 7 explains when to use it (a thick wall with a deep
+  sill, as in Ahmed's room) and that it isn't a niche. 1 new test (67). Checked with a screenshot of a test
+  room shaped like Ahmed's.

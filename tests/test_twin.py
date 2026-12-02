@@ -406,6 +406,19 @@ class OutlineRules(unittest.TestCase):
                          ['"Wardrobe" has its back 10 cm from wall 3; if it stands against it, set "at" to [2.2, 4]'])
 
 
+class WindowDepth(unittest.TestCase):
+    def test_depth(self):
+        s, w = clean(base_scene(objects=[obj()], openings=[
+            {"kind": "window", "wall": "north", "from": 1, "to": 2, "depth": 0.35},
+            {"kind": "window", "wall": "north", "from": 2.5, "to": 3.5, "depth": 2},
+            {"kind": "window", "wall": "west", "from": 1, "to": 2, "depth": "deep"},
+            {"kind": "door", "wall": "south", "from": 1, "to": 1.9, "depth": 0.3},
+        ]))
+        self.assertEqual([o.get("depth") for o in s["openings"]], [0.35, 0.8, None, None])
+        self.assertEqual(list(s["openings"][0]), ["id", "kind", "wall", "from", "to", "bottom", "top", "depth"])
+        self.assertEqual(len(w), 3)
+
+
 class OverlapAndErrors(unittest.TestCase):
     def test_overlap_warning(self):
         s, w = clean(base_scene(objects=[

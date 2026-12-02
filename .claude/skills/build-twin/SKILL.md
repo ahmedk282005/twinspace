@@ -122,6 +122,7 @@ A window niche 0.3 m deep in the west wall, between z = 0.3 and z = 0.9: the mai
 - `x` runs along the north wall from west (0) to east (`width`). Standing in the room facing the window, west is on your **left**.
 - `z` runs from the north wall (0) to the south wall (`length`).
 - Doors and windows: `from`/`to` are positions along their wall. On north and south walls that's `x`; on west and east walls it's `z`.
+- A window in a thick wall, with a deep sill you could put things on (common in older buildings), gets `"depth"`: how far the glass sits back from the room side of the wall, usually 0.25–0.5 m. That's not a niche: the wall stays straight, only the window opening is deep.
 
 **Each object:**
 - `at` = `[x, z]` of the **centre** of its footprint on the floor.
