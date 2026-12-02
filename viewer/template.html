@@ -1046,6 +1046,41 @@ async function start3D(s) {
     room.add(lab);
     return lab;
   });
+  // Ceiling height: a thin line from floor to ceiling with its size, in the room corner farthest from the
+  // camera (always a corner you can see into; updated with the cutaway).
+  const heightMark = new THREE.Group();
+  heightMark.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, 0.01, 0), new THREE.Vector3(0, H - 0.01, 0)]),
+    new THREE.LineBasicMaterial({ color: '#3a342d' })));
+  for (const y of [0.01, H - 0.01]) {
+    heightMark.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(-0.08, y, 0), new THREE.Vector3(0.08, y, 0)]),
+      new THREE.LineBasicMaterial({ color: '#3a342d' })));
+  }
+  const heightDiv = document.createElement('div');
+  heightDiv.className = 'size-label';
+  heightDiv.textContent = m2(H) + ' high';
+  const heightLabel = new CSS2DObject(heightDiv);
+  heightLabel.position.set(0, H / 2, 0);
+  heightMark.add(heightLabel);
+  heightMark.visible = heightLabel.visible = false;
+  room.add(heightMark);
+  const corners = s.room.outline.map(([x, z], i) => {
+    const a = walls.find((w) => w.i === (i - 1 + s.room.outline.length) % s.room.outline.length), b = walls.find((w) => w.i === i);
+    const inward = a && b ? a.normal.clone().add(b.normal).multiplyScalar(-0.14) : new THREE.Vector3();
+    return new THREE.Vector3(x + inward.x, 0, z + inward.z);
+  });
+  const camRoom = new THREE.Vector3();
+  function placeHeight() {
+    heightMark.visible = heightLabel.visible = sizesOn && viewMode !== 'plan'; // a CSS label ignores its parent's visibility
+    if (!heightMark.visible) return;
+    camRoom.copy(camera.position).sub(room.position);
+    let best = corners[0], far = -1;
+    for (const c of corners) {
+      const d = (c.x - camRoom.x) ** 2 + (c.z - camRoom.z) ** 2;
+      if (d > far) { far = d; best = c; }
+    }
+    heightMark.position.copy(best);
+    heightMark.rotation.y = Math.atan2(camRoom.x - best.x, camRoom.z - best.z);
+  }
   let sizesOn = false;
   function showSizes(on) {
     sizesOn = on;
@@ -1206,6 +1241,7 @@ async function start3D(s) {
   renderer.setAnimationLoop(() => {
     controls.update();
     updateCutaway();
+    placeHeight();
     renderer.render(world, camera);
     labelRenderer.render(world, camera);
   });

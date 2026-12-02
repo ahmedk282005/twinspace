@@ -17,4 +17,4 @@ The running list from the improvement loop. **Done** items say where they're log
 | 10 | `check`: warn when something faces straight into the wall it touches | Catches the "bookcase turned the wrong way" mistake | Done |
 | 11 | Automated viewer test over many unusual rooms (optional, needs Chrome and internet) | Catch viewer crashes the unit tests can't see | Done |
 | 12 | `twin.py floorplan`: an SVG floor plan with sizes, made offline | A printable plan to share or check with a tape measure | Done |
-| 13 | Ceiling height shown with Sizes | The one size that wasn't visible | Next |
+| 13 | Ceiling height shown with Sizes | The one size that wasn't visible | Done |

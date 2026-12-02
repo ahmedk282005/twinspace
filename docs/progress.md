@@ -182,3 +182,6 @@ Ahmed asked me to keep improving TwinSpace on my own. The list of ideas and thei
   walls, a 1 m scale bar and a numbered list. `bundle` writes it too, so it always matches the twin.
   Numbers that would sit on each other (boxes on a wardrobe) move apart; side walls under 0.5 m get no length.
   5 new tests (77). Checked by rendering the sample, Ahmed's room, the L, the niche and the deep-window rooms.
+- **Ceiling height with Sizes** (SPEC §7): a floor-to-ceiling line with "2.60 m high" in the room corner
+  farthest from the camera, moving as you turn the room, hidden From above. Checked in 3D, From above and
+  Inside on the sample and the L room; the viewer smoke test passes.
