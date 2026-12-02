@@ -302,6 +302,101 @@ class ObjectRules(unittest.TestCase):
         self.assertEqual(len(o["notes"]), 200)
 
 
+L_ROOM = [[0, 0], [4, 0], [4, 3], [2.5, 3], [2.5, 5], [0, 5]]
+
+
+def l_scene(**room_changes):
+    room = {"width": 4, "length": 5, "height": 2.5, "outline": [list(c) for c in L_ROOM]}
+    room.update(room_changes)
+    return base_scene(room=room, objects=[obj()])
+
+
+class OutlineRules(unittest.TestCase):
+    def test_kept_and_sets_bounding_box(self):
+        s, w = clean(l_scene(width=3, length=4))
+        self.assertEqual(s["room"]["outline"], L_ROOM)
+        self.assertEqual((s["room"]["width"], s["room"]["length"]), (4, 5))
+        self.assertEqual(w, ["room width and length set from the outline (4 × 5 m)"])
+        self.assertEqual(list(s["room"]), ["width", "length", "height", "outline"])
+
+    def test_clean_outline_no_warnings(self):
+        _, w = clean(l_scene())
+        self.assertEqual(w, [])
+
+    def test_closing_corner_removed_and_crooked_wall_straightened(self):
+        s, w = clean(l_scene(outline=L_ROOM + [[0, 0]]))
+        self.assertEqual(s["room"]["outline"], L_ROOM)
+        crooked = [[0, 0], [4, 0.01], [4, 3], [2.5, 3], [2.51, 5], [0, 5]]
+        s, w = clean(l_scene(outline=crooked))
+        self.assertEqual(s["room"]["outline"], L_ROOM)
+        self.assertTrue(any("straightened" in x for x in w))
+
+    def test_rectangle_outline_removed_and_wall_numbers_become_names(self):
+        scene = base_scene(room={"width": 4, "length": 5, "height": 2.6, "outline": [[0, 0], [4, 0], [4, 5], [0, 5]]},
+                           openings=[{"kind": "door", "wall": 2, "from": 1, "to": 1.9}], objects=[obj()])
+        s, w = clean(scene)
+        self.assertNotIn("outline", s["room"])
+        self.assertEqual(s["openings"][0]["wall"], "south")
+        self.assertEqual(w, [])
+
+    def test_dropped_for_each_reason(self):
+        cases = {
+            "fewer than 4 corners": [[0, 0], [4, 0], [4, 5]],
+            "isn't a list": [[0, 0], [4, 0], "x", [0, 5]],
+            "at an angle": [[0, 0], [4, 0], [3, 5], [0, 5]],
+            "shorter than 5 cm": [[0, 0], [4, 0], [4, 3], [3.97, 3], [3.97, 5], [0, 5]],
+            "cross each other": [[0, 0], [4, 0], [4, 5], [2, 5], [2, -1], [0, -1]],
+            "start at x = 0": [[1, 0], [4, 0], [4, 5], [1, 5]],
+        }
+        for reason, outline in cases.items():
+            with self.subTest(reason):
+                s, w = clean(l_scene(outline=outline))
+                self.assertNotIn("outline", s["room"])
+                self.assertTrue(any("drawn as a rectangle" in x for x in w), w)
+        s, w = clean(l_scene(outline=[[0, 0], [4, 0], [4, 5], [2, 5], [2, 2], [3, 2], [3, 5], [0, 5]]))
+        self.assertNotIn("outline", s["room"])  # a wall folds back on itself
+
+    def test_openings_by_number_and_by_name(self):
+        scene = l_scene()
+        scene["openings"] = [
+            {"kind": "window", "wall": 0, "from": 1, "to": 2.5},
+            {"kind": "window", "wall": "north", "from": 0.5, "to": 0.9},
+            {"kind": "door", "wall": "east", "from": 0.5, "to": 1.4},   # only wall 1 lies on the east side
+            {"kind": "door", "wall": 3, "from": 1, "to": 2},            # wall 3 runs z 3..5 at x 2.5: clamped
+            {"kind": "door", "wall": 9, "from": 1, "to": 2},
+        ]
+        s, w = clean(scene)
+        self.assertEqual([(o["wall"], o["from"], o["to"]) for o in s["openings"]],
+                         [(0, 1, 2.5), (0, 0.5, 0.9), (1, 0.5, 1.4), (3, 3, 3.3)])
+        self.assertTrue(any("wall 3" in x and "moved" in x for x in w))
+        self.assertTrue(any("from 0 to 5" in x for x in w))
+
+    def test_name_with_several_walls_is_dropped(self):
+        u = [[0, 0], [1, 0], [1, 2], [3, 2], [3, 0], [4, 0], [4, 4], [0, 4]]  # two walls at z = 0
+        scene = base_scene(room={"width": 4, "length": 4, "outline": u},
+                           openings=[{"kind": "window", "wall": "north", "from": 0.2, "to": 0.8}], objects=[obj(at=[2, 3])])
+        s, w = clean(scene)
+        self.assertEqual(s["openings"], [])
+        self.assertTrue(any("2 walls on the north side" in x for x in w))
+
+    def test_sticks_out_warning(self):
+        scene = l_scene()
+        scene["objects"] = [obj(id="bed", type="bed", label="Bed", at=[3.3, 4], size=[1, 2, 0.5]),
+                            obj(id="desk", type="desk", label="Desk", at=[1, 1], size=[1.2, 0.6, 0.75])]
+        s, w = clean(scene)
+        self.assertEqual([x for x in w if "sticks out" in x],
+                         ['"Bed": sticks out of the room (outside the outline); move it or check the outline'])
+        self.assertEqual(s["objects"][0]["at"], [3.3, 4])
+
+    def test_wall_gap_against_a_step_wall(self):
+        scene = l_scene()
+        # Wardrobe in the lower part, back towards wall 3 (x = 2.5), 10 cm off it.
+        scene["objects"] = [obj(id="wardrobe", type="wardrobe", label="Wardrobe", at=[2.1, 4], size=[1, 0.6, 2], rot=270)]
+        _, w = clean(scene)
+        self.assertEqual([x for x in w if "from wall" in x],
+                         ['"Wardrobe" has its back 10 cm from wall 3; if it stands against it, set "at" to [2.2, 4]'])
+
+
 class OverlapAndErrors(unittest.TestCase):
     def test_overlap_warning(self):
         s, w = clean(base_scene(objects=[

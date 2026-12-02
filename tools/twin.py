@@ -349,11 +349,129 @@ def clean_room(raw, warn):
         out["floor"] = floor.lower()
     elif floor is not None:
         warn(f"floor colour {floor!r} isn't #rrggbb, left out")
+    rect_names = {}
+    if "outline" in room:
+        outline = clean_outline(room["outline"], warn)
+        if outline:
+            xs, zs = [c[0] for c in outline], [c[1] for c in outline]
+            W, L = max(xs), max(zs)
+            if not (1 <= W <= 50 and 1 <= L <= 50):
+                warn(f"the room outline is {fmt(W)} × {fmt(L)} m, outside 1–50 m, left out")
+                outline = None
+        if outline:
+            if abs(W - out["width"]) > 0.01 or abs(L - out["length"]) > 0.01:
+                warn(f"room width and length set from the outline ({fmt(W)} × {fmt(L)} m)")
+            out["width"], out["length"] = W, L
+            if len(outline) == 4:
+                # Just the bounding rectangle: no outline needed. Remember its wall numbers for openings.
+                rect_names = {i: wall["side"] for i, wall in enumerate(outline_walls(outline, W, L))}
+            else:
+                out["outline"] = outline
+    return out, rect_names
+
+
+def outline_walls(outline, W, L):
+    """The walls of an outline: wall i runs from corner i to corner i + 1."""
+    walls = []
+    n = len(outline)
+    for i in range(n):
+        (x1, z1), (x2, z2) = outline[i], outline[(i + 1) % n]
+        if z1 == z2:  # runs east-west: positions along it are x
+            side = "north" if z1 == 0 else "south" if z1 == L else None
+            walls.append({"axis": "x", "fixed": z1, "start": min(x1, x2), "end": max(x1, x2), "side": side})
+        else:         # runs north-south: positions along it are z
+            side = "west" if x1 == 0 else "east" if x1 == W else None
+            walls.append({"axis": "z", "fixed": x1, "start": min(z1, z2), "end": max(z1, z2), "side": side})
+    return walls
+
+
+def rect_walls(W, L):
+    return {"north": {"axis": "x", "fixed": 0, "start": 0, "end": W, "side": "north"},
+            "south": {"axis": "x", "fixed": L, "start": 0, "end": W, "side": "south"},
+            "west": {"axis": "z", "fixed": 0, "start": 0, "end": L, "side": "west"},
+            "east": {"axis": "z", "fixed": W, "start": 0, "end": L, "side": "east"}}
+
+
+def snap_values(values):
+    """Values within 2 cm of an earlier one become that one."""
+    kept, out = [], []
+    for v in values:
+        for k in kept:
+            if abs(v - k) < 0.02:
+                v = k
+                break
+        else:
+            kept.append(v)
+        out.append(v)
     return out
 
 
-def clean_openings(raw, room, warn):
-    H = room["height"]
+def segments_cross(a, b):
+    """Two straight (axis-aligned) walls touch or cross."""
+    (ax1, az1), (ax2, az2) = a
+    (bx1, bz1), (bx2, bz2) = b
+    return (max(min(ax1, ax2), min(bx1, bx2)) <= min(max(ax1, ax2), max(bx1, bx2)) + 1e-9 and
+            max(min(az1, az2), min(bz1, bz2)) <= min(max(az1, az2), max(bz1, bz2)) + 1e-9)
+
+
+def clean_outline(raw, warn):
+    """SPEC §4: a list of corners with straight walls, or None (with a warning) when it can't be used."""
+    def bad(reason):
+        warn(f"the room outline {reason}, so the room is drawn as a rectangle")
+        return None
+    if not isinstance(raw, list) or not all(isinstance(c, list) and len(c) == 2 and all(isnum(v) for v in c) for c in raw):
+        return bad("isn't a list of [x, z] corners")
+    pts = [[r3(c[0]), r3(c[1])] for c in raw]
+    if len(pts) > 1 and pts[-1] == pts[0]:
+        pts.pop()
+    if len(pts) < 4:
+        return bad("has fewer than 4 corners")
+    xs, zs = snap_values([p[0] for p in pts]), snap_values([p[1] for p in pts])
+    snapped = [[x, z] for x, z in zip(xs, zs)]
+    n = len(snapped)
+    for i in range(n):
+        (x1, z1), (x2, z2) = snapped[i], snapped[(i + 1) % n]
+        if x1 != x2 and z1 != z2:
+            return bad(f"has a wall at an angle (corner {i} to corner {(i + 1) % n})")
+        if abs(x2 - x1) + abs(z2 - z1) < 0.05:
+            return bad(f"has a wall shorter than 5 cm (corner {i} to corner {(i + 1) % n})")
+    if min(xs) != 0 or min(zs) != 0:
+        return bad("doesn't start at x = 0 and z = 0")
+    segs = [(snapped[i], snapped[(i + 1) % n]) for i in range(n)]
+    for i in range(n):
+        for j in range(i + 1, n):
+            if j == i + 1 or (i == 0 and j == n - 1):
+                # Neighbours share a corner; they must not fold back along the same line.
+                a, b = (segs[i], segs[j]) if j == i + 1 else (segs[j], segs[i])
+                (p0, p1), (_, p2) = a, b
+                if (p0[0] == p1[0] == p2[0] or p0[1] == p1[1] == p2[1]) and \
+                        (p2[0] - p1[0]) * (p1[0] - p0[0]) + (p2[1] - p1[1]) * (p1[1] - p0[1]) < 0:
+                    return bad("has walls that cross each other")
+                continue
+            if segments_cross(segs[i], segs[j]):
+                return bad("has walls that cross each other")
+    if snapped != pts:
+        warn("some walls of the room outline were slightly crooked and were straightened")
+    return snapped
+
+
+def inside_outline(x, z, outline):
+    """Point inside the outline or on its edge."""
+    n, inside = len(outline), False
+    for i in range(n):
+        (x1, z1), (x2, z2) = outline[i], outline[(i + 1) % n]
+        if min(x1, x2) - 1e-9 <= x <= max(x1, x2) + 1e-9 and min(z1, z2) - 1e-9 <= z <= max(z1, z2) + 1e-9:
+            return True  # on this wall
+        if (z1 > z) != (z2 > z) and x < x1 + (z - z1) * (x2 - x1) / (z2 - z1):
+            inside = not inside
+    return inside
+
+
+def clean_openings(raw, room, warn, rect_names=None):
+    H, W, L = room["height"], room["width"], room["length"]
+    outline = room.get("outline")
+    walls = outline_walls(outline, W, L) if outline else None
+    named = rect_walls(W, L)
     items = raw if isinstance(raw, list) else []
     out, used, counters = [], set(), {"door": 0, "window": 0}
     for i, o in enumerate(items):
@@ -362,8 +480,27 @@ def clean_openings(raw, room, warn):
             continue
         who = o.get("id") or f"door/window #{i + 1}"
         wall = o.get("wall")
-        if wall not in WALLS:
+        if isinstance(wall, int) and not isinstance(wall, bool) and not walls and rect_names and wall in rect_names:
+            wall = rect_names[wall]  # an outline that was just a rectangle: numbers become names
+        if walls:
+            if isinstance(wall, str) and wall in WALLS:
+                matches = [i for i, w in enumerate(walls) if w["side"] == wall]
+                if len(matches) != 1:
+                    warn(f'"{who}": the room has {len(matches) or "no"} {"walls" if matches else "wall"} on the {wall} side, '
+                         f'give the wall number instead; left out')
+                    continue
+                wall = matches[0]
+            if not (isinstance(wall, int) and not isinstance(wall, bool) and 0 <= wall < len(walls)):
+                warn(f'"{who}": wall {wall!r} isn\'t a wall number from 0 to {len(walls) - 1}, left out')
+                continue
+            geo = walls[wall]
+        elif wall in WALLS:
+            geo = named[wall]
+        else:
             warn(f'"{who}": wall {wall!r} isn\'t north, south, west or east, left out')
+            continue
+        if geo["end"] - geo["start"] < 0.3:
+            warn(f'"{who}": wall {wall} is too short for a door or window, left out')
             continue
         kind = o.get("kind")
         if kind not in ("door", "window"):
@@ -376,11 +513,11 @@ def clean_openings(raw, room, warn):
         if a > b:
             warn(f'"{who}": from and to were the wrong way round, swapped')
             a, b = b, a
-        length = room["width"] if wall in ("north", "south") else room["length"]
-        na = r3(clamp(a, 0, length - 0.3))
-        nb = r3(clamp(b, na + 0.3, length))
+        na = r3(clamp(a, geo["start"], geo["end"] - 0.3))
+        nb = r3(clamp(b, na + 0.3, geo["end"]))
         if abs(na - a) > 0.005 or abs(nb - b) > 0.005:
-            warn(f'"{who}": moved to fit the {wall} wall ({fmt(na)}–{fmt(nb)} m)')
+            where = f"the {wall} wall" if isinstance(wall, str) else f"wall {wall}"
+            warn(f'"{who}": moved to fit {where} ({fmt(na)}–{fmt(nb)} m)')
         if kind == "door":
             bottom = 0
             if isnum(o.get("bottom")) and abs(o["bottom"]) > 0.005:
@@ -410,7 +547,8 @@ def clean_openings(raw, room, warn):
     for i, p in enumerate(out):
         for q in out[i + 1:]:
             if p["wall"] == q["wall"] and p["from"] < q["to"] - 0.001 and q["from"] < p["to"] - 0.001:
-                warn(f'"{p["id"]}" and "{q["id"]}" overlap on the {p["wall"]} wall')
+                where = f'the {p["wall"]} wall' if isinstance(p["wall"], str) else f'wall {p["wall"]}'
+                warn(f'"{p["id"]}" and "{q["id"]}" overlap on {where}')
     return out
 
 
@@ -489,6 +627,13 @@ def clean_objects(raw, room, warn):
             warn(f'"{who}": was partly outside the room, moved {moved:.2f} m back in')
         if moved > 0.0005:
             obj["at"] = [nx, nz]
+        outline = room.get("outline")
+        if outline and typ != "ceiling-light":
+            hw, hd = max(fw / 2 - 0.05, 0), max(fd / 2 - 0.05, 0)
+            x0, z0 = obj["at"]
+            grid = [(x0 + hw * (i / 3 - 1), z0 + hd * (j / 3 - 1)) for i in range(7) for j in range(7)]
+            if not all(inside_outline(x, z, outline) for x, z in grid):
+                warn(f'"{who}": sticks out of the room (outside the outline); move it or check the outline')
 
         base = slug(o.get("id") or "") or slug(label) or typ
         obj["id"] = unique(base, used)
@@ -516,21 +661,40 @@ def overlap_warnings(objects, warn):
 
 
 FREE_STANDING = {"rug", "chair", "ceiling-light", "plant", "floor-lamp", "table", "coffee-table", "armchair", "box"}
-BACK_WALL = {0: "north", 90: "west", 180: "south", 270: "east"}
+BACK = {0: ("z", -1), 90: ("x", -1), 180: ("z", 1), 270: ("x", 1)}  # axis and direction the back points to
 
 
 def wall_gap_warnings(objects, room, warn):
-    """A standing object whose back is 2–15 cm from a wall almost always belongs against it."""
+    """A standing object whose back is 2–15 cm from the nearest wall behind it almost always belongs against it."""
+    W, L = room["width"], room["length"]
+    outline = room.get("outline")
+    walls = outline_walls(outline, W, L) if outline else list(rect_walls(W, L).values())
     for o in objects:
         if o["elevation"] > 0.001 or o["type"] in FREE_STANDING:
             continue
         fw, fd = footprint(o)
         x, z = o["at"]
-        wall = BACK_WALL[o["rot"]]
-        gap, at = {"west": (x - fw / 2, [fw / 2, z]), "east": (room["width"] - x - fw / 2, [room["width"] - fw / 2, z]),
-                   "north": (z - fd / 2, [x, fd / 2]), "south": (room["length"] - z - fd / 2, [x, room["length"] - fd / 2])}[wall]
+        axis, sign = BACK[o["rot"]]
+        # Back line, and the object's extent along the back.
+        if axis == "x":
+            back, lo, hi, half, wall_axis = x + sign * fw / 2, z - fd / 2, z + fd / 2, fw / 2, "z"
+        else:
+            back, lo, hi, half, wall_axis = z + sign * fd / 2, x - fw / 2, x + fw / 2, fd / 2, "x"
+        best = None
+        for i, wl in enumerate(walls):
+            if wl["axis"] != wall_axis or min(hi, wl["end"]) - max(lo, wl["start"]) < 0.01:
+                continue
+            gap = (back - wl["fixed"]) * -sign
+            if gap >= -1e-9 and (best is None or gap < best[0]):
+                best = (gap, i, wl)
+        if best is None:
+            continue
+        gap, i, wl = best
         if 0.02 <= gap + 1e-9 <= 0.15:
-            warn(f'"{o["label"]}" has its back {round(gap * 100)} cm from the {wall} wall; '
+            target = wl["fixed"] - sign * half
+            at = [target, z] if axis == "x" else [x, target]
+            name = (f"wall {i}" + (f' ({wl["side"]} side)' if wl["side"] else "")) if outline else f'the {wl["side"]} wall'
+            warn(f'"{o["label"]}" has its back {round(gap * 100)} cm from {name}; '
                  f'if it stands against it, set "at" to [{fmt(r3(at[0]))}, {fmt(r3(at[1]))}]')
 
 
@@ -542,8 +706,8 @@ def clean_scene(scene):
         raise Fail(f"This scene is version {scene['version']!r}; this TwinSpace understands version 1 only.")
     warnings = []
     warn = warnings.append
-    room = clean_room(scene.get("room"), warn)
-    openings = clean_openings(scene.get("openings"), room, warn)
+    room, rect_names = clean_room(scene.get("room"), warn)
+    openings = clean_openings(scene.get("openings"), room, warn, rect_names)
     objects = clean_objects(scene.get("objects"), room, warn)
     if not objects and not openings:
         raise Fail("The scene has no furniture and no doors or windows, so there's nothing to show.")
@@ -594,7 +758,8 @@ def run_check(name):
         path.write_text(scene_text(scene), encoding="utf-8")
     room = scene["room"]
     n, k = len(scene["objects"]), len(scene["openings"])
-    say(f"OK  {scene['name']} · {fmt(room['width'])} × {fmt(room['length'])} m · "
+    say(f"OK  {scene['name']} · {fmt(room['width'])} × {fmt(room['length'])} m"
+        f"{' (not a rectangle)' if room.get('outline') else ''} · "
         f"{n} object{'s' if n != 1 else ''} · {k} {'door/window' if k == 1 else 'doors/windows'} · "
         f"room size {scene['confidence']['room_size']}")
     for w in warnings:
