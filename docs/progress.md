@@ -291,3 +291,7 @@ Plan in PROMPTS.md Phase 7; contract in SPEC §3 `devices`, §4, §5 step 7b, §
 - **Sensor history** (#25): a selected thermostat or temperature/humidity/air sensor shows a small line chart of
   its readings since the twin opened (every 3 s, the last 60), with low and high. Checked: the thermostat set to
   24 °C shows its climb from 20.5 °C.
+- **Automation** (#27): "Lights on when there's motion in the evening" (a switch, off at first, only when
+  there's a motion sensor and a light; remembered; Reset devices turns it off). Checked with Chrome's sped-up
+  clock: Evening on, automation on, All lights off → the next motion turned the light back on and Activity
+  shows "Motion: lights on". The smoke test presses the switch.

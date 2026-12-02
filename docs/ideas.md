@@ -36,7 +36,7 @@ The running list from the improvement loop. **Done** items say where they're log
 | 24 | Devices on the floor plan picture (`floorplan.svg`) | The printed plan shows where the devices are | Done |
 | 25 | Sensor history: a small chart of the last minutes in the selected sensor | Sensors are about trends, not one number | Done |
 | 26 | Light colour: warm/neutral/cool choice for lights (the `color` state already exists) | Common smart-bulb control | Done |
-| 27 | Automations (pretend): "When there's motion in the evening, turn the light on" | Shows what a smart room can do | Later |
+| 27 | Automations (pretend): "When there's motion in the evening, turn the light on" | Shows what a smart room can do | Done (one: lights on with motion in the evening) |
 | 28 | More kinds: fan, lock, speaker, window opener | More real setups fit | Later |
 | 29 | Connect real devices (for example Home Assistant through the `twin:device` event) | The goal behind Phase 7 | Needs Ahmed (how and where the connection runs; it needs the network) |
 | 30 | Claude suggests devices for the room (placed in 3D, with reasons) | From PROMPTS.md "Later" | Later |
