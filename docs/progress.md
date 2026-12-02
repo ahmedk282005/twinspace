@@ -185,3 +185,8 @@ Ahmed asked me to keep improving TwinSpace on my own. The list of ideas and thei
 - **Ceiling height with Sizes** (SPEC §7): a floor-to-ceiling line with "2.60 m high" in the room corner
   farthest from the camera, moving as you turn the room, hidden From above. Checked in 3D, From above and
   Inside on the sample and the L room; the viewer smoke test passes.
+- **Scale warning** (SPEC §4): for estimated rooms, `check` compares doors (width, height) and beds (length)
+  with their standard sizes. An unusual one means the whole room is probably drawn too big or too small, and
+  the warning says by about how much. Skill step 8 says to scale the room and everything in it together.
+  This targets the 2.5 vs 2.8 m width drift seen in Phase 4. 1 new test (78); no false alarms on the sample,
+  Ahmed's room or the test rooms.

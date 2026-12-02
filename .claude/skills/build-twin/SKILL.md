@@ -153,6 +153,7 @@ A window niche 0.3 m deep in the west wall, between z = 0.3 and z = 0.9: the mai
 Run `python3 tools/twin.py bundle <name>`.
 - An **error** means nothing was made: fix `scene.json` and run it again.
 - **Warnings** tell you what the tool changed or noticed. Fix real mistakes: two pieces of furniture overlapping, something pushed back into the room (it was placed wrong), a size cut to fit (it was too big). Leave the ones that are fine (a rug under a bed doesn't warn; a desk chair tucked under a desk is fine).
+- A warning that a door or bed has an unusual size ("everything may be drawn about 20% too big") means your guess of the room's size is probably off, because doors and beds come in standard sizes. Look at the photos again: if it's an ordinary door or bed, scale the room **and** everything in it by the same amount (sizes and positions), not just that one thing. If it really is a double door or an unusual bed, leave it.
 - Then run `bundle` once more if you changed anything.
 
 ## 9. Check it yourself

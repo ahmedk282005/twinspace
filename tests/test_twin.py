@@ -491,6 +491,21 @@ class OverlapAndErrors(unittest.TestCase):
             '"Screen" is 1 m above the floor with nothing under it',
         ])
 
+    def test_scale_warnings(self):
+        scene = base_scene(
+            openings=[{"id": "door", "kind": "door", "wall": "south", "from": 1, "to": 2.3, "top": 2.0}],
+            objects=[obj(id="bed", type="bed", label="Bed", at=[2, 2], size=[1.4, 2.6, 0.5])])
+        _, w = clean(scene)
+        scale = [x for x in w if "most " in x]
+        self.assertEqual(len(scale), 2, w)
+        self.assertIn('"door" is 1.3 m wide; most doors are 0.6–1.05 m', scale[0])
+        self.assertIn("about 53% too big", scale[0])
+        self.assertIn('"Bed" is 2.6 m long; most beds are 1.85–2.3 m', scale[1])
+        # A measured room is trusted.
+        scene["confidence"] = {"room_size": "measured"}
+        _, w = clean(scene)
+        self.assertFalse([x for x in w if "most " in x])
+
     def test_facing_wall_warning(self):
         _, w = clean(base_scene(objects=[
             # Bookcase against the east wall (x 4) but turned to face east, into the wall.

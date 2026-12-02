@@ -803,6 +803,30 @@ def door_swing_warnings(openings, objects, room, warn):
 
 NEEDS_SUPPORT = {"monitor", "box", "plant"}
 
+# Things with a standard size, to catch a whole room drawn too big or too small (SPEC §4).
+# kind, what is measured, usual range in metres, the middle of that range
+SCALE_HINTS = [("door", "wide", (0.6, 1.05), 0.85), ("door", "high", (1.9, 2.25), 2.05), ("bed", "long", (1.85, 2.3), 2.0)]
+
+
+def scale_warnings(openings, objects, warn):
+    """An estimated room whose door or bed has an unusual size is probably drawn too big or too small."""
+    found = []
+    for o in openings:
+        if o["kind"] == "door":
+            found.append((f'"{o["id"]}"', "door", "wide", o["to"] - o["from"]))
+            found.append((f'"{o["id"]}"', "door", "high", o["top"] - o["bottom"]))
+    for o in objects:
+        if o["type"] == "bed":
+            found.append((f'"{o["label"]}"', "bed", "long", max(o["size"][0], o["size"][1])))
+    for who, kind, what, value in found:
+        _, _, (lo, hi), typical = next(h for h in SCALE_HINTS if h[0] == kind and h[1] == what)
+        if lo <= value <= hi:
+            continue
+        pct = round(abs(value / typical - 1) * 100)
+        bigger = "too big" if value > hi else "too small"
+        warn(f'{who} is {fmt(r3(value))} m {what}; most {kind}s are {fmt(lo)}–{fmt(hi)} m. If it is an ordinary '
+             f'{kind}, everything may be drawn about {pct}% {bigger}; check against the photos')
+
 
 def resting_warnings(objects, warn):
     """Things placed on furniture should sit on its top, not float above it or sink into it."""
@@ -851,6 +875,8 @@ def clean_scene(scene):
     room_size = conf.get("room_size")
     if room_size not in ("measured", "estimated"):
         room_size = "estimated"
+    if room_size == "estimated":
+        scale_warnings(openings, objects, warn)
     notes = [n.strip()[:300] for n in conf.get("notes", []) if isinstance(n, str) and n.strip()] \
         if isinstance(conf.get("notes"), list) else []
     if len(notes) > 12:
