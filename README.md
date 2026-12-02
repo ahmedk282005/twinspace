@@ -17,10 +17,11 @@
 2. **Open it in Claude Code:** open Terminal, go into the folder (`cd twinspace`) and run `claude`.
 3. **Say "make a twin of my room"** (or "of my office", "of the kitchen"). Claude opens a folder for your photos.
 4. **Add your photos** to that folder (see the tips below) and tell Claude they're in. If you have a floor plan, add it too.
-5. **Answer one question** about a measurement, if you know one. "I don't know" is fine.
+5. **Answer two quick questions:** a measurement, if you know one, and which smart devices the room has (lights, plugs, blinds, a thermostat, sensors). "I don't know" and "none" are fine.
 6. Claude looks at the photos, builds the twin, takes pictures of it to check its own work against your photos, and **opens it in your browser**. Drag to turn the room, pinch or scroll to zoom, click any piece of furniture to see its size and where it is. **From above** shows it like a floor plan, **Inside** shows it as if you're standing in the doorway, and **Sizes** writes each wall's length on the floor, so you can check it with a tape measure.
-7. **Tell Claude what's wrong** in plain words ("the bed is against the other wall", "the sofa is longer") and it fixes the twin.
-8. **Optional:** Claude can put the twin into your Claude account as a private page. Open it in the Claude desktop app, click **Share → Install as app**, and your room opens from the Dock like any app.
+7. **Use your smart devices in the twin:** switch the lights, close the blinds, open the door, turn up the heating, in the **Devices** panel or by clicking a device's badge in 3D. **Evening** turns the sky dark so the lamps light the room. *For now this is pretend: it changes the twin, not your real devices.*
+8. **Tell Claude what's wrong** in plain words ("the bed is against the other wall", "the sofa is longer") and it fixes the twin.
+9. **Optional:** Claude can put the twin into your Claude account as a private page. Open it in the Claude desktop app, click **Share → Install as app**, and your room opens from the Dock like any app.
 
 The twin is one file, `spaces/<your room>/twin.html`. Double-click it any time, keep it, or send it to a friend. It works without internet. Add `#plan` or `#inside` to its address to open it straight in that view. To change it later, open Claude Code in the folder again and say "improve my twin".
 
@@ -58,6 +59,7 @@ That's one room so far, so take it as a first impression. In Claude Code you pic
 
 - **Straight walls only**, one room per twin. L-shaped rooms, niches and chimney breasts work, but angled walls and sloped ceilings (attic rooms) are simplified to the nearest shape with straight walls. A floor plan helps Claude get an unusual shape right.
 - **Sizes are estimates** unless you give a measurement or a floor plan.
+- **Smart devices are pretend for now:** switching them in the twin doesn't reach the real ones yet, and the sensor readings are made up. Connecting real devices comes later.
 - **Furniture is drawn simply:** a bed looks like a bed and a wardrobe like a wardrobe, but not like *your* bed. Small things (clothes, cables, things on the desk) are left out.
 
 ## For developers

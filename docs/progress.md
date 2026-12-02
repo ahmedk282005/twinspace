@@ -265,3 +265,8 @@ Plan in PROMPTS.md Phase 7; contract in SPEC §3 `devices`, §4, §5 step 7b, §
   selected, the door opened (From above: it swings along its drawn arc), and a room with every device kind.
   The smoke test now presses every switch and slider, picks every device by name and badge, toggles Evening
   and Reset devices, and checks that changes are announced; a room with all kinds was added (12 rooms pass).
+- **Step 5, skill and README:** the device question goes into the same message as the measurement question
+  (one wait for the person), and answers go into `notes.txt`. Step 7 explains `devices` with an example and
+  where each kind attaches; never invent devices, and ask before adding one seen in a photo. The summary says
+  once that it's pretend, and devices can be changed in the fix loop. README steps and limits updated
+  (SPEC §5 step 7b updated to match).

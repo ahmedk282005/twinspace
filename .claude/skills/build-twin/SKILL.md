@@ -58,11 +58,17 @@ When they say the photos are in, run `python3 tools/twin.py prepare <name>` agai
 
 Skip this if a floor plan was listed and shows the room's size.
 
-Otherwise read `spaces/<name>/notes.txt`. Lines starting with `#` don't count. If there are no other lines, ask once:
+Otherwise read `spaces/<name>/notes.txt`. Lines starting with `#` don't count. If there are no other lines, ask once, together with the smart-device question, in one message:
 
-> Do you know one measurement? For example the room's width, or how long your bed or desk is. "Skip" is fine.
+> Two quick questions, both optional:
+> 1. Do you know one measurement? For example the room's width, or how long your bed or desk is.
+> 2. Do you have any smart devices in this room, like smart lights, plugs, blinds, a thermostat or sensors? Tell me which and roughly where, and I'll add them so you can try them in the twin.
+>
+> "Skip" or "none" is fine for either.
 
-Write their answer into `notes.txt` as a normal line (for example `The desk is 1.4 m long.`). One real measurement makes every size better, so it's worth asking, but accept "skip" happily.
+(If you skip the measurement because of a floor plan, still ask the device question on its own. If `notes.txt` already answers both, don't ask.)
+
+Write their answers into `notes.txt` as normal lines (for example `The desk is 1.4 m long.` and `Smart devices: Hue bulb in the ceiling light, smart plug for the desk lamp.`). One real measurement makes every size better, so it's worth asking, but accept "skip" happily.
 
 ## 6. Look
 
@@ -139,6 +145,23 @@ A window niche 0.3 m deep in the west wall, between z = 0.3 and z = 0.9: the mai
 - `type` is one of: bed, sofa, armchair, chair, desk, table, coffee-table, wardrobe, shelf, cabinet, nightstand, fitness, tv, monitor, floor-lamp, ceiling-light, radiator, plant, rug, box, appliance, sink, kitchen-counter, other. Pick the closest one and put the real name in `label` ("Dresser" → `cabinet`, "Washing machine" → `appliance`).
 - `label`: short and specific, so the person recognises it ("Wardrobe by the door", not "Wardrobe 1"). `color` is the main colour you see (`#rrggbb`). Give a one-sentence `notes` when something is uncertain ("Partly hidden behind the door in all photos").
 
+**Smart devices** (only the ones the person told you about; leave `devices` out if they have none). Each one goes in the `devices` list:
+
+```json
+"devices": [
+  { "id": "ceiling-light", "kind": "light", "label": "Ceiling light", "object": "ceiling-light", "state": { "on": true, "brightness": 80 } },
+  { "id": "tv-plug", "kind": "plug", "label": "TV plug", "object": "tv", "state": { "on": false } },
+  { "id": "blinds", "kind": "blinds", "label": "Window blinds", "opening": "window-1", "state": { "open": 100 } },
+  { "id": "door-sensor", "kind": "sensor", "measures": "contact", "label": "Door sensor", "opening": "door-1", "state": { "open": false } },
+  { "id": "radiator-valve", "kind": "thermostat", "label": "Radiator thermostat", "object": "radiator", "state": { "target": 21, "current": 20 } },
+  { "id": "climate", "kind": "sensor", "measures": "temperature", "label": "Temperature sensor", "at": [3.5, 1.2], "elevation": 1.5 }
+]
+```
+- `kind`: `light`, `plug`, `blinds`, `thermostat` or `sensor`. A sensor also has `measures`: `temperature`, `humidity`, `motion`, `contact` or `air`.
+- Where it is: a smart bulb or lamp → `object` = the id of its lamp (`ceiling-light`, `floor-lamp`; add the lamp as an object if it's in the photos and missing). A smart plug → `object` = what it powers (a TV or monitor shows its screen on and off). Blinds → `opening` = the window's id. A door or window sensor → `measures: "contact"` and `opening` = that door or window. Anything else (a sensor on a wall) → `at` and `elevation` (its height).
+- `state` is optional; give what the person told you ("the light is usually on"), otherwise leave it out and sensible defaults are used.
+- Never add devices they didn't mention. If you see something that looks smart in a photo (a thermostat on the wall, a smart speaker), ask before adding it.
+
 **Rules:**
 - Only include what is visible in the photos. Don't invent furniture.
 - Furniture that stands against a wall goes **against** that wall, not 20 cm away from it. Something **in a corner** touches both walls: check both coordinates (e.g. a wardrobe in the south-west corner facing north: `x = w / 2`, `z = length − d / 2`). If a corner piece and the furniture beside it don't fit along a wall, the room size is wrong, not the corner: fix the room size.
@@ -179,7 +202,7 @@ Tell them how to use it in one line: "Drag to turn the room, scroll or pinch to 
 
 ## 11. Summary and fix loop
 
-Give a summary in three to five short lines: the room size (and whether it's measured or estimated), what's in the twin, and what you were unsure about. Then ask:
+Give a summary in three to five short lines: the room size (and whether it's measured or estimated), what's in the twin, and what you were unsure about. If you added smart devices, add one line: "Your devices are in the twin too: switch them in the Devices panel or click their little badges. For now that's pretend: it doesn't change your real devices." Then ask:
 
 > Does anything look wrong? Tell me like "the bed is against the other wall" and I'll fix it.
 
@@ -188,6 +211,8 @@ When they tell you something, change `scene.json`, run `bundle` again, and say: 
 The twin uses "north wall", "west wall" and so on, and the page labels each wall (N, S, W, E). If they say "the left wall" or "the wall with the TV", work out which wall they mean from the photos. If you're unsure, ask in their words, not in compass words.
 
 If they correct sizes and haven't given a floor plan, ask once whether they have one.
+
+They can also add, move or remove smart devices the same way ("I also have a smart plug on the TV"): change `devices` in `scene.json` and bundle again.
 
 ## 12. Make it an app (optional)
 
