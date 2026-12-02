@@ -163,7 +163,7 @@ Don't try to take pictures of the 3D view (hidden browsers often draw it blank);
 
 Open the twin: `open spaces/<name>/twin.html` on macOS, `xdg-open spaces/<name>/twin.html` on Linux, `start "" spaces\<name>\twin.html` on Windows. If that fails, give the full path to `twin.html` and tell them to double-click it.
 
-Tell them how to use it in one line: "Drag to turn the room, scroll or pinch to zoom, and click any piece of furniture to see its size and position. **From above** shows it like a floor plan, **Inside** as if you're standing in the doorway, and **Sizes** shows each wall's length."
+Tell them how to use it in one line: "Drag to turn the room, scroll or pinch to zoom, and click any piece of furniture to see its size and position. **From above** shows it like a floor plan, **Inside** as if you're standing in the doorway, and **Sizes** shows each wall's length." Also mention, in one line, that there is a printable floor plan next to it: `spaces/<name>/floorplan.svg` (opens in any browser).
 
 ## 11. Summary and fix loop
 

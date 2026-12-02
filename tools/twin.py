@@ -934,18 +934,196 @@ def cmd_bundle(name):
     out = render(TEMPLATE.read_text(encoding="utf-8"), scene)
     target = space_dir(name) / "twin.html"
     target.write_text(out, encoding="utf-8")
+    plan = space_dir(name) / "floorplan.svg"
+    plan.write_text(floorplan_svg(scene), encoding="utf-8")
     say(f"Twin written: {target}")
+    say(f"Floor plan written: {plan}")
     return 0
 
 
-COMMANDS = {"new": cmd_new, "prepare": cmd_prepare, "check": cmd_check, "bundle": cmd_bundle}
+# ---------------------------------------------------------------------------
+# floorplan: an SVG floor plan from the scene (SPEC §4)
+# ---------------------------------------------------------------------------
+
+def grow_outline(outline, walls, pad):
+    """The outline moved outward by `pad` metres, wall by wall (corner i sits between wall i-1 and wall i)."""
+    n = len(walls)
+    out = []
+    for i, w in enumerate(walls):
+        prev = walls[i - 1]
+        moved = lambda wl: wl["fixed"] + pad * NORMALS[wl["side"]][1 if wl["axis"] == "x" else 0]
+        cx, cz = outline[i]
+        if prev["axis"] == w["axis"]:
+            out.append([cx, moved(w)] if w["axis"] == "x" else [moved(w), cz])
+        else:
+            out.append([moved(prev), moved(w)] if w["axis"] == "x" else [moved(w), moved(prev)])
+    return out
+
+
+def floorplan_svg(scene):
+    S, T = 100, 0.12              # pixels per metre, wall thickness in metres
+    room = scene["room"]
+    W, L = room["width"], room["length"]
+    outline = room.get("outline") or [[0, 0], [W, 0], [W, L], [0, L]]
+    walls = outline_walls(outline, W, L)
+    named = {} if room.get("outline") else {w["side"]: i for i, w in enumerate(walls)}
+    objects = [o for o in scene["objects"] if o["type"] != "ceiling-light"]
+    wall_of = lambda o: o["wall"] if isinstance(o["wall"], int) else named[o["wall"]]
+    # How far each wall's outside reaches (deep windows stick out), so text outside the walls clears them.
+    reach = [max([T] + [o.get("depth", 0) for o in scene["openings"] if o["kind"] == "window" and wall_of(o) == i])
+             for i in range(len(walls))]
+    extra = max(reach) - T
+    ox, oy = round(100 + extra * S), round(165 + extra * S)   # where x = 0, z = 0 lands
+    list_h = 36 + 18 * len(objects)
+    width, height = int(W * S + 2 * ox), int(L * S + oy + 130 + extra * S + list_h)
+    X = lambda x: round(ox + x * S, 1)
+    Y = lambda z: round(oy + z * S, 1)
+    esc = lambda t: html.escape(str(t), quote=True)
+    ink, muted, bg, floor, wall_c = "#2b2926", "#7a7166", "#faf8f4", "#efe7da", "#2b2926"
+    parts = [f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" viewBox="0 0 {width} {height}" '
+             f'font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif">',
+             f'<rect width="{width}" height="{height}" fill="{bg}"/>']
+    pts = lambda poly: " ".join(f"{X(x)},{Y(z)}" for x, z in poly)
+
+    # Title.
+    size = f"{fmt(W)} × {fmt(L)} m" + (" at its widest" if room.get("outline") else "")
+    parts.append(f'<text x="{ox}" y="44" font-size="22" font-weight="700" fill="{ink}">{esc(scene["name"])}</text>')
+    parts.append(f'<text x="{ox}" y="70" font-size="14" fill="{muted}">{esc(size)} · ceiling {fmt(room["height"])} m · '
+                 f'sizes {esc(scene["confidence"]["room_size"])}</text>')
+
+    # Walls: the grown outline in wall colour, the room on top.
+    parts.append(f'<polygon points="{pts(grow_outline(outline, walls, T))}" fill="{wall_c}"/>')
+    parts.append(f'<polygon points="{pts(outline)}" fill="{floor}"/>')
+
+    def wall_rect(wl, a, b, d0, d1):
+        """A rectangle along wall wl from a to b, from d0 to d1 metres outward."""
+        nx, nz = NORMALS[wl["side"]]
+        if wl["axis"] == "x":
+            z0, z1 = sorted((wl["fixed"] + nz * d0, wl["fixed"] + nz * d1))
+            return a, z0, b, z1
+        x0, x1 = sorted((wl["fixed"] + nx * d0, wl["fixed"] + nx * d1))
+        return x0, a, x1, b
+
+    def rect(x0, z0, x1, z1, **attrs):
+        extra = " ".join(f'{k.replace("_", "-")}="{v}"' for k, v in attrs.items())
+        return f'<rect x="{X(x0)}" y="{Y(z0)}" width="{round((x1 - x0) * S, 1)}" height="{round((z1 - z0) * S, 1)}" {extra}/>'
+
+    # Doors and windows.
+    for o in scene["openings"]:
+        wl = walls[o["wall"]] if isinstance(o["wall"], int) else walls[named[o["wall"]]]
+        a, b = o["from"], o["to"]
+        nx, nz = NORMALS[wl["side"]]
+        if o["kind"] == "window":
+            depth = max(o.get("depth", 0), T)
+            if depth > T:
+                parts.append(rect(*wall_rect(wl, a - T, b + T, T - 0.01, depth), fill=wall_c))
+            parts.append(rect(*wall_rect(wl, a, b, -0.005, depth), fill=bg))
+            for f in (depth - 0.05, depth - 0.02):
+                x0, z0, x1, z1 = wall_rect(wl, a, b, f, f)
+                parts.append(f'<line x1="{X(x0)}" y1="{Y(z0)}" x2="{X(x1)}" y2="{Y(z1)}" stroke="#5b8fb0" stroke-width="1.5"/>')
+            for e in (a, b):
+                x0, z0, x1, z1 = wall_rect(wl, e, e, depth - 0.06, depth)
+                parts.append(f'<line x1="{X(x0)}" y1="{Y(z0)}" x2="{X(x1)}" y2="{Y(z1)}" stroke="#5b8fb0" stroke-width="1.5"/>')
+        else:
+            parts.append(rect(*wall_rect(wl, a, b, -0.005, T + 0.005), fill=floor))
+            if "hinge" in o:
+                left = nz if wl["axis"] == "x" else -nx
+                at_from = (left < 0) == (o["hinge"] == "left")
+                h, latch, r = (a, 1, b - a) if at_from else (b, -1, b - a)
+                def pt(along, inward):
+                    return (along, wl["fixed"] - nz * inward) if wl["axis"] == "x" else (wl["fixed"] - nx * inward, along)
+                arc = [pt(h + latch * r * math.cos(t * math.pi / 48), r * math.sin(t * math.pi / 48)) for t in range(25)]
+                parts.append(f'<polyline points="{pts(arc)}" fill="none" stroke="{muted}" stroke-width="1" stroke-dasharray="4 3"/>')
+                hx, hz = pt(h, 0)
+                ex, ez = arc[-1]
+                parts.append(f'<line x1="{X(hx)}" y1="{Y(hz)}" x2="{X(ex)}" y2="{Y(ez)}" stroke="{ink}" stroke-width="2"/>')
+
+    # Furniture: rugs first, then things on the floor, then things above it.
+    order = sorted(range(len(objects)), key=lambda i: (objects[i]["type"] != "rug", objects[i]["elevation"] > 0.001))
+    texts = []
+    for i in order:
+        o = objects[i]
+        fw, fd = footprint(o)
+        x, z = o["at"]
+        x0, z0, x1, z1 = x - fw / 2, z - fd / 2, x + fw / 2, z + fd / 2
+        style = {"fill": "#d8c9b1", "stroke": "#6d5e4b", "stroke_width": "1"}
+        if o["type"] == "rug":
+            style = {"fill": "#e6dccb", "stroke": "#9c8d77", "stroke_width": "1", "stroke_dasharray": "5 3"}
+        elif o["elevation"] > 0.001:
+            style.update({"fill_opacity": "0.55", "stroke_dasharray": "2 2"})
+        parts.append(rect(x0, z0, x1, z1, **style, **{"class": "obj"}))
+        if o["type"] not in NO_FRONT:
+            # A thicker line on the front edge.
+            fx = {0: (x0, z1, x1, z1), 90: (x1, z0, x1, z1), 180: (x0, z0, x1, z0), 270: (x0, z0, x0, z1)}[o["rot"]]
+            parts.append(f'<line x1="{X(fx[0])}" y1="{Y(fx[1])}" x2="{X(fx[2])}" y2="{Y(fx[3])}" stroke="#6d5e4b" stroke-width="3"/>')
+        texts.append((i, X(x), Y(z), fw, fd))
+
+    # Labels and numbers last, so nothing covers them; numbers that would sit on top of each other
+    # (a box on a wardrobe) move apart.
+    placed = []
+    for i, cx, cz, fw, fd in sorted(texts, key=lambda t: objects[t[0]]["elevation"]):
+        n, label = i + 1, objects[i]["label"]
+        while any(abs(cx - px) < 16 and abs(cz - pz) < 14 for px, pz in placed):
+            cx += 18
+        placed.append((cx, cz))
+        if fw * S > 7 * len(label) + 16 and fd * S > 34 and len(placed) and cx == X(objects[i]["at"][0]):
+            parts.append(f'<text x="{cx}" y="{cz - 3}" font-size="11" text-anchor="middle" fill="{ink}">{esc(label)}</text>')
+            parts.append(f'<text x="{cx}" y="{cz + 11}" font-size="10" text-anchor="middle" fill="{muted}">{n}</text>')
+        else:
+            parts.append(f'<text x="{cx}" y="{cz + 4}" font-size="11" font-weight="600" text-anchor="middle" fill="{ink}">{n}</text>')
+
+    # Wall lengths just outside each wall, and the main walls' names beyond them.
+    has = lambda i, kind: any(wall_of(o) == i and o["kind"] == kind for o in scene["openings"])
+    for i, wl in enumerate(walls):
+        nx, nz = NORMALS[wl["side"]]
+        mid = (wl["start"] + wl["end"]) / 2
+        def at(off):
+            return (mid, wl["fixed"] + nz * off) if wl["axis"] == "x" else (wl["fixed"] + nx * off, mid)
+        def text(off, body, size, color, weight="400"):
+            tx, tz = at(off)
+            rot = "" if wl["axis"] == "x" else f' transform="rotate(-90 {X(tx)} {Y(tz)})"'
+            parts.append(f'<text x="{X(tx)}" y="{Y(tz) + 4}" font-size="{size}" font-weight="{weight}" text-anchor="middle" '
+                         f'fill="{color}"{rot}>{body}</text>')
+        if wl["end"] - wl["start"] >= 0.5:  # short walls (a niche's sides) would only clutter the corner
+            text(reach[i] + 0.14, f"{fmt(r3(wl['end'] - wl['start']))} m", 11, ink, "600")
+        if wl["main"]:
+            words = ("window and door wall" if has(i, "window") and has(i, "door") else "window wall" if has(i, "window")
+                     else "door wall" if has(i, "door") else "")
+            text(reach[i] + 0.36, esc(wl["side"].capitalize() + (f" · {words}" if words else "")), 12, muted)
+
+    # Scale bar.
+    by = Y(L) + 90 + round(extra * S)
+    parts.append(f'<line x1="{ox}" y1="{by}" x2="{ox + S}" y2="{by}" stroke="{ink}" stroke-width="2"/>')
+    for x in (ox, ox + S):
+        parts.append(f'<line x1="{x}" y1="{by - 5}" x2="{x}" y2="{by + 5}" stroke="{ink}" stroke-width="2"/>')
+    parts.append(f'<text x="{ox + S + 10}" y="{by + 4}" font-size="12" fill="{muted}">1 m</text>')
+
+    # The list.
+    ly = by + 36
+    for i, o in enumerate(objects):
+        parts.append(f'<text x="{ox}" y="{ly + 18 * i}" font-size="12" fill="{ink}"><tspan font-weight="600">{i + 1}</tspan>'
+                     f'  {esc(o["label"])} <tspan fill="{muted}">({esc(o["type"])})</tspan></text>')
+    parts.append("</svg>")
+    return "\n".join(parts) + "\n"
+
+
+def cmd_floorplan(name):
+    scene = run_check(name)
+    target = space_dir(name) / "floorplan.svg"
+    target.write_text(floorplan_svg(scene), encoding="utf-8")
+    say(f"Floor plan written: {target}")
+    return 0
+
+
+
+COMMANDS = {"new": cmd_new, "prepare": cmd_prepare, "check": cmd_check, "bundle": cmd_bundle, "floorplan": cmd_floorplan}
 
 
 def main(argv=None):
     argv = sys.argv[1:] if argv is None else argv
     if len(argv) != 2 or argv[0] not in COMMANDS:
         say("Usage: python3 tools/twin.py <command> <name>")
-        say("Commands: new, prepare, check, bundle")
+        say("Commands: new, prepare, check, bundle, floorplan")
         return 1
     try:
         return COMMANDS[argv[0]](argv[1])

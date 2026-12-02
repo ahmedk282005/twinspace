@@ -16,10 +16,11 @@ spaces/<name>/
   work/          prepared copies of the photos (and plan images, in work/plan/) that Claude looks at (generated, never edited by hand)
   scene.json     the twin as data (§3)
   twin.html      the 3D view: viewer + scene in one file (§7)
+  floorplan.svg  optional floor plan picture made from the scene (§4 `floorplan`)
 ```
 
 - `<name>`: lowercase letters, digits and hyphens, 1–40 characters, starting with a letter or digit (`my-room`, `office-2`). Every `twin.py` command checks the name first and exits 1 with a plain explanation if it doesn't match, so nothing can be read or written outside `spaces/`.
-- Only `spaces/example-room/scene.json` and `spaces/example-room/twin.html` are committed. Everything else under `spaces/` is ignored by git.
+- Only `spaces/example-room/scene.json`, `twin.html` and `floorplan.svg` are committed. Everything else under `spaces/` is ignored by git.
 
 `notes.txt` template, written by `twin.py new`:
 
@@ -209,13 +210,23 @@ warning: "Bed" and "Wardrobe" overlap by 0.31 m²
 
 ### `bundle <name>`
 
-Runs `check` (stops on errors), then writes `spaces/<name>/twin.html`: `viewer/template.html` with the marker replaced by the scene JSON. Prints the path of `twin.html`.
+Runs `check` (stops on errors), then writes `spaces/<name>/twin.html`: `viewer/template.html` with the marker replaced by the scene JSON, and `spaces/<name>/floorplan.svg` (see `floorplan`), so the two always match. Prints both paths.
 
 - Marker in the template: the text `__TWIN_SCENE__` inside `<script id="twin-scene" type="application/json">…</script>`.
 - `bundle` replaces **only that one occurrence**: the marker inside the `twin-scene` tag, found by the tag, not a global text replace. If the tag or marker isn't found exactly once, exit 1 ("The viewer template is damaged").
 - The viewer's own code must never contain the full marker text; it builds it in pieces (`'__TWIN_' + 'SCENE__'`) to detect the empty template.
 - The `<title>` contains the placeholder `__TWIN_TITLE__`; `bundle` replaces it with the scene's `name` + " Twin", HTML-escaped (§7).
 - In the inserted JSON, every `<` is written as `\u003c` (still valid JSON), so the scene can't end the script tag early or open an HTML comment. In particular no `</` appears.
+
+### `floorplan <name>`
+
+Runs `check` (stops on errors), then writes `spaces/<name>/floorplan.svg`: a floor plan of the room seen from above, window wall at the top, that opens in any browser and needs no internet. Prints its path.
+
+- Scale 100 px per metre, with a margin of 0.8 m around the room. Plain SVG, standard library only (built as text, all labels XML-escaped), light background, dark ink.
+- Walls: the room outline (or rectangle) drawn as a 12 cm thick band outside the room edges, like the viewer. Windows: a gap in the band with two thin lines (and the window's `depth` as an outward notch). Doors: a gap; with a `hinge`, the door line and its quarter-circle swing.
+- Furniture: every object's footprint as a rectangle with a thin outline, rugs dashed, things above the floor (elevation > 0) drawn lighter, ceiling lights left out. Each label in the middle of its rectangle when it fits, otherwise left out (the list below the plan names them all).
+- Sizes: each wall's length (walls of 0.5 m or more) written just outside it, beyond any deep window, the room's name and size as a title ("Bedroom · 3.6 × 4.2 m · estimated"), the main walls' names ("North · window wall") beyond the lengths, and a 1 m scale bar.
+- A short list under the plan: each object's number and label, matching small numbers in the rectangles.
 
 ---
 
@@ -325,6 +336,7 @@ At least:
 - `new` creates `photos/` and `plan/` and doesn't overwrite existing notes;
 - `prepare`: no photos → exit 1; more than 20 → exit 1; on macOS a rotated test photo comes out upright and at most 1568 px; a plan image goes to `work/plan/` at most 2576 px; a plan PDF is listed, not copied; more than 5 plan files → exit 1; plan files don't count towards the 20;
 - `bundle` sets the `<title>` from the scene name, HTML-escaped.
+- `floorplan` writes valid SVG (parses as XML) with one rectangle per object (except ceiling lights), escapes labels, works for an outline room, and exits 1 on a broken scene.
 
 **Viewer smoke test** (optional, `tests/test_viewer.py`): skipped unless `TWIN_VIEWER_TESTS=1` is set and Google Chrome is installed, because it needs Chrome and internet. It bundles about ten unusual rooms (the sample, every type, no openings, only openings, 1 × 1 m, 40 × 50 m, 200 objects, an L-shape, a U-shape with a niche, labels full of `</script>`, overlapping door and window), opens each in headless Chrome, presses every button, selects every object, and fails on any JavaScript error or if the 3D view never finishes loading. Run it after viewer changes: `TWIN_VIEWER_TESTS=1 python3 -m unittest tests.test_viewer`.
 

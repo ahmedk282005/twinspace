@@ -176,3 +176,9 @@ Ahmed asked me to keep improving TwinSpace on my own. The list of ideas and thei
   internet). 11 unusual rooms, every button and every object clicked, fails on any JS error or if the view
   never loads. All pass (about 20 s). Checked that it really fails: a page with an injected error was
   reported. CLAUDE.md's working rules now say to run it after viewer changes.
+- **Floor plan picture** (`twin.py floorplan`, SPEC §4): an SVG floor plan made offline from the scene:
+  walls as a thick band, windows (deep ones as notches), doors with their swing, furniture footprints with
+  a thicker front edge, rugs dashed, things above the floor lighter, wall lengths and wall names outside the
+  walls, a 1 m scale bar and a numbered list. `bundle` writes it too, so it always matches the twin.
+  Numbers that would sit on each other (boxes on a wardrobe) move apart; side walls under 0.5 m get no length.
+  5 new tests (77). Checked by rendering the sample, Ahmed's room, the L, the niche and the deep-window rooms.

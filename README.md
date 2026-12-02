@@ -23,7 +23,7 @@
 7. **Tell Claude what's wrong** in plain words ("the bed is against the other wall", "the sofa is longer") and it fixes the twin.
 8. **Optional:** Claude can put the twin into your Claude account as a private page. Open it in the Claude desktop app, click **Share → Install as app**, and your room opens from the Dock like any app.
 
-The twin is one file, `spaces/<your room>/twin.html`. Double-click it any time, keep it, or send it to a friend. To change it later, open Claude Code in the folder again and say "improve my twin".
+The twin is one file, `spaces/<your room>/twin.html`. Next to it is `floorplan.svg`, a printable floor plan with every wall's length and a numbered list of the furniture. Double-click it any time, keep it, or send it to a friend. To change it later, open Claude Code in the folder again and say "improve my twin".
 
 ## Photo tips
 

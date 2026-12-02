@@ -574,6 +574,48 @@ class NameTests(TempSpaces):
         self.assertFalse((Path(self.tmp) / "x").exists())
 
 
+class FloorplanTests(TempSpaces):
+    SVG = "{http://www.w3.org/2000/svg}"
+
+    def plan(self, scene):
+        import xml.etree.ElementTree as ET
+        self.write_scene("room", scene)
+        code, out = run("floorplan", "room")
+        self.assertEqual(code, 0, out)
+        text = (self.spaces / "room" / "floorplan.svg").read_text(encoding="utf-8")
+        return text, ET.fromstring(text)
+
+    def test_sample(self):
+        sample = json.loads(SAMPLE.read_text())
+        _, root = self.plan(sample)
+        rects = [r for r in root.iter(self.SVG + "rect") if r.get("class") == "obj"]
+        self.assertEqual(len(rects), sum(o["type"] != "ceiling-light" for o in sample["objects"]))
+
+    def test_labels_are_escaped(self):
+        nasty = '</svg><script>alert(1)</script> & "x"'
+        text, root = self.plan(base_scene(name=nasty, objects=[obj(label=nasty)]))
+        self.assertNotIn("<script>", text)
+        self.assertIn("&lt;/svg&gt;", text)
+        self.assertIn(nasty, "".join(root.itertext()))
+
+    def test_outline_room(self):
+        _, root = self.plan(l_scene())
+        floor = list(root.iter(self.SVG + "polygon"))[1]
+        self.assertEqual(len(floor.get("points").split()), 6)
+
+    def test_broken_scene_fails(self):
+        self.write_scene("room", None, text="{ not json")
+        code, _ = run("floorplan", "room")
+        self.assertEqual(code, 1)
+        self.assertFalse((self.spaces / "room" / "floorplan.svg").exists())
+
+    def test_bundle_writes_it_too(self):
+        self.write_scene("room", json.loads(SAMPLE.read_text()))
+        code, out = run("bundle", "room")
+        self.assertEqual(code, 0, out)
+        self.assertTrue((self.spaces / "room" / "floorplan.svg").exists())
+
+
 class BundleTests(TempSpaces):
     def html_scene(self, html_text):
         m = re.search(r'<script id="twin-scene" type="application/json">(.*?)</script>', html_text, re.S)
