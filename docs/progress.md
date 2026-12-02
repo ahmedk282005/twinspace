@@ -47,7 +47,7 @@ Wrote `.claude/skills/build-twin/SKILL.md` (SPEC §5, plus a self-check step aft
 `AGENTS.md` (§8) and `.claude/settings.json` (§6: `python3 tools/twin.py`, `open`/`xdg-open spaces/…`, Read/Edit in `spaces/`).
 
 Viewer adjusted for the Artifact page rules: `color-scheme: dark` in the dark blocks, `height: 100%` instead of `100vh`.
-The sample room was published once as a private test artifact: https://claude.ai/artifact/Rjp3xnUFHe9g7w41pB6FzV
+The sample room was published once as a private test artifact (deleted on 2026-12-02 after Ahmed tested it).
 
 Tested with headless Claude Code (`claude -p`, Opus 5.5), where anything not pre-allowed is refused and reported:
 1. "make a twin of my room" with no photos → 6 turns, **0 permission denials**; made `spaces/my-room`, opened the
