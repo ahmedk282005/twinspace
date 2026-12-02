@@ -341,3 +341,23 @@ Playground first and wait for a yes.
   - Skill: no device question any more. Step 7 makes everything that could be smart usable, without asking.
     The summary names the devices and asks "Did I miss any devices?". README updated.
   - Ahmed's room got its ceiling light as a device automatically (devices from the furniture).
+- **Step 2 checked end to end:** a headless run on Ahmed's 9 photos, where the person says "I have no smart
+  devices" (Opus 5.5, 21 turns, $0.93). The twin still came out interactive:
+  - devices: ceiling light, screen on the desk (plug), radiator (thermostat) and a desk fan Claude spotted in
+    the photos (new type `fan`, drawn as a small standing fan on the desk);
+  - no check warnings, and one round of `look`.
+  - It explained what it left out: curtain rails without curtains, a smoke alarm (no device kind for it), and
+    an unclear box on the shelf.
+  - The test space was deleted.
+- **Step 3, Playground files:**
+  - `playground [--reset]`, `changes`, `accept <ids|all>` and `edits <file>` (SPEC §4).
+  - `check` and `bundle` clean `playground.json` too, with "playground: " warnings, and `twin.html` now carries
+    it (or `null`).
+  - Changes are compared per thing:
+    - the room, `opening:<id>`, `<object id>`, `device:<id>`;
+    - they name what changed (moved, turned, resized…);
+    - a device's state never counts.
+  - `accept` brings along new furniture a kept device sits on, and removes devices together with their
+    furniture.
+  - `edits` replays pasted edits (stale ones skipped with a line) and keeps the ticked ones.
+  - 12 tests (105).

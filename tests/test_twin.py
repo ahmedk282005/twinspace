@@ -1013,6 +1013,186 @@ class OrientationParser(unittest.TestCase):
         self.assertEqual(twin.jpeg_orientation(b"\xff\xd8\xff\xd9"), (1, None))
         self.assertEqual(twin.jpeg_orientation(b"not a jpeg"), (1, None))
 
+# ---------------------------------------------------------------------------
+# the Playground (SPEC §4)
+# ---------------------------------------------------------------------------
+
+class PlaygroundTests(TempSpaces):
+    def room(self):
+        return base_scene(
+            openings=[{"id": "door-1", "kind": "door", "wall": "south", "from": 1, "to": 1.9}],
+            objects=[obj(id="desk", type="desk", label="Desk", at=[1, 0.35], size=[1.4, 0.7, 0.75]),
+                     obj(id="box", label="Box", at=[3, 3]),
+                     obj(id="tv", type="tv", label="TV", at=[3.4, 0.05], size=[1, 0.1, 0.6], elevation=1)],
+            devices=[{"id": "tv", "kind": "plug", "label": "TV", "object": "tv"}])
+
+    def setUp(self):
+        super().setUp()
+        self.write_scene("room", self.room())
+        self.dir = self.spaces / "room"
+
+    def load(self, f):
+        return json.loads((self.dir / f).read_text(encoding="utf-8"))
+
+    def edit_play(self, change):
+        play = self.load("playground.json")
+        change(play)
+        (self.dir / "playground.json").write_text(json.dumps(play), encoding="utf-8")
+
+    def test_playground_made_and_reset(self):
+        code, out = run("playground", "room")
+        self.assertEqual(code, 0, out)
+        self.assertIn("Playground made from My room.", out)
+        self.assertEqual(self.load("playground.json"), self.load("scene.json"))
+        self.assertIn('"__TWIN_PLAYGROUND__"' if False else '<script id="twin-playground" type="application/json">{',
+                      (self.dir / "twin.html").read_text(encoding="utf-8"))
+        self.edit_play(lambda p: p["objects"].pop())
+        code, out = run("playground", "room")
+        self.assertIn("exists already", out)
+        self.assertNotEqual(self.load("playground.json"), self.load("scene.json"))
+        code, out = run("playground", "room", "--reset")
+        self.assertEqual(code, 0, out)
+        self.assertEqual(self.load("playground.json"), self.load("scene.json"))
+        self.assertEqual(run("playground", "room", "--other")[0], 1)
+
+    def test_bundle_without_playground_writes_null(self):
+        code, out = run("bundle", "room")
+        self.assertEqual(code, 0, out)
+        self.assertIn('<script id="twin-playground" type="application/json">null</script>',
+                      (self.dir / "twin.html").read_text(encoding="utf-8"))
+
+    def test_changes(self):
+        run("playground", "room")
+        code, out = run("changes", "room")
+        self.assertIn("The Playground is the same as My room.", out)
+        def change(p):
+            p["room"]["width"] = 4.5
+            p["objects"][0]["at"] = [1.5, 0.35]
+            p["objects"][0]["rot"] = 90
+            p["objects"] = [o for o in p["objects"] if o["id"] != "box"]
+            p["objects"].append(obj(id="sofa", type="sofa", label="Sofa", at=[2, 4], size=[2, 0.9, 0.85]))
+            p["devices"][0]["state"] = {"on": False}  # using a device isn't a change
+            p["devices"].append({"id": "sofa-lamp", "kind": "light", "label": "Lamp", "at": [2, 3]})
+            p["openings"][0]["hinge"] = "left"
+        self.edit_play(change)
+        code, out = run("changes", "room")
+        self.assertEqual(code, 0, out)
+        lines = [l.strip() for l in out.splitlines() if l.startswith("  ")]
+        self.assertEqual(lines, ["room  Changed: the room (size)", "opening:door-1  Changed: Door door-1 (hinge)",
+                                 "desk  Changed: Desk (moved, turned)", "sofa  Added: Sofa", "box  Removed: Box",
+                                 "device:sofa-lamp  Added: Lamp (light)"])
+
+    def test_accept_one_and_all(self):
+        run("playground", "room")
+        def change(p):
+            p["objects"][0]["at"] = [1.5, 0.35]
+            p["objects"] = [o for o in p["objects"] if o["id"] != "box"]
+        self.edit_play(change)
+        code, out = run("accept", "room", "desk")
+        self.assertEqual(code, 0, out)
+        self.assertIn("Kept in your room: Desk (moved)", out)
+        self.assertIn("1 change left in the Playground.", out)
+        mine = self.load("scene.json")
+        self.assertEqual(mine["objects"][0]["at"], [1.5, 0.35])
+        self.assertTrue(any(o["id"] == "box" for o in mine["objects"]))
+        code, out = run("accept", "room", "all")
+        self.assertEqual(code, 0, out)
+        self.assertIn("same now", out)
+        self.assertEqual(self.load("scene.json"), self.load("playground.json"))
+
+    def test_accept_unknown_writes_nothing(self):
+        run("playground", "room")
+        before = (self.dir / "scene.json").read_text(encoding="utf-8")
+        code, out = run("accept", "room", "nothing-here")
+        self.assertEqual(code, 1)
+        self.assertIn("Not a change: nothing-here", out)
+        self.assertEqual((self.dir / "scene.json").read_text(encoding="utf-8"), before)
+        self.assertEqual(run("accept", "room")[0], 1)
+
+    def test_accept_device_brings_its_furniture(self):
+        run("playground", "room")
+        def change(p):
+            p["objects"].append(obj(id="lamp", type="floor-lamp", label="Reading lamp", at=[3.6, 4.5], size=[0.35, 0.35, 1.6]))
+            p["devices"].append({"id": "lamp", "kind": "light", "label": "Reading lamp", "object": "lamp"})
+        self.edit_play(change)
+        code, out = run("accept", "room", "device:lamp")
+        self.assertEqual(code, 0, out)
+        self.assertIn("also kept, because Reading lamp (light) is on it: Reading lamp", out)
+        mine = self.load("scene.json")
+        self.assertTrue(any(o["id"] == "lamp" for o in mine["objects"]))
+        self.assertEqual(mine["devices"][-1]["object"], "lamp")
+
+    def test_removing_furniture_removes_its_devices(self):
+        run("playground", "room")
+        self.edit_play(lambda p: p.update(objects=[o for o in p["objects"] if o["id"] != "tv"]))
+        code, out = run("accept", "room", "tv")
+        self.assertEqual(code, 0, out)
+        self.assertIn("also removed from your room: TV (smart plug)", out)
+        self.assertEqual(self.load("scene.json")["devices"], [])
+
+    def edits_file(self, edits, keep=(), raw=None):
+        f = self.dir / "edits.txt"
+        block = raw if raw is not None else json.dumps({"twinspace": "edits", "version": 1, "scene": "Test room",
+                                                        "edits": edits, "keep": list(keep)})
+        f.write_text("Here are changes from my twin's Playground.\n<twinspace-edits>" + block + "</twinspace-edits>\n",
+                     encoding="utf-8")
+        return str(f)
+
+    def test_edits_apply_and_keep(self):
+        desk = obj(id="desk", type="desk", label="Desk", at=[2, 0.35], size=[1.4, 0.7, 0.75])
+        sofa = obj(id="sofa", type="sofa", label="Sofa", at=[2, 4], size=[2, 0.9, 0.85])
+        ghost = obj(id="ghost", label="Ghost", at=[1, 1])
+        f = self.edits_file([{"op": "set", "item": "object", "value": desk},
+                             {"op": "set", "item": "object", "added": True, "value": sofa},
+                             {"op": "set", "item": "object", "value": ghost},
+                             {"op": "remove", "item": "object", "id": "box"},
+                             {"op": "jump", "item": "object"}], keep=["sofa", "gone"])
+        code, out = run("edits", "room", f)
+        self.assertEqual(code, 0, out)
+        self.assertIn("Playground made from My room.", out)
+        self.assertIn('Skipped an edit for "Ghost": it isn\'t in the Playground any more.', out)
+        self.assertIn("Skipped an edit I don't understand.", out)
+        self.assertIn("3 edits put into the Playground.", out)
+        self.assertIn("Skipped keeping gone", out)
+        self.assertIn("Kept in your room: Sofa (added)", out)
+        mine, play = self.load("scene.json"), self.load("playground.json")
+        self.assertTrue(any(o["id"] == "sofa" for o in mine["objects"]))
+        self.assertEqual(next(o for o in mine["objects"] if o["id"] == "desk")["at"], [1, 0.35])
+        self.assertEqual(next(o for o in play["objects"] if o["id"] == "desk")["at"], [2, 0.35])
+        self.assertFalse(any(o["id"] == "box" for o in play["objects"]))
+        self.assertTrue(any(o["id"] == "box" for o in mine["objects"]))
+
+    def test_edits_nothing_ticked(self):
+        f = self.edits_file([{"op": "remove", "item": "object", "id": "box"}])
+        code, out = run("edits", "room", f)
+        self.assertEqual(code, 0, out)
+        self.assertIn("Nothing was ticked, so My room stays as it is.", out)
+
+    def test_edits_without_block_fail(self):
+        f = self.dir / "edits.txt"
+        f.write_text("hello", encoding="utf-8")
+        code, out = run("edits", "room", str(f))
+        self.assertEqual(code, 1)
+        self.assertIn("Copy changes", out)
+        code, out = run("edits", "room", self.edits_file([], raw="{broken"))
+        self.assertEqual(code, 1)
+        self.assertEqual(run("edits", "room")[0], 1)
+
+    def test_check_cleans_playground(self):
+        run("playground", "room")
+        self.edit_play(lambda p: p["objects"].append({"type": "lava-lamp", "label": "Lava"}))
+        code, out = run("check", "room")
+        self.assertEqual(code, 0, out)
+        self.assertIn("playground: warning:", out)
+        self.assertEqual(self.load("playground.json")["objects"][-1]["type"], "other")
+        self.edit_play(lambda p: p.update(objects=[], openings=[]))
+        code, out = run("check", "room")
+        self.assertEqual(code, 1)
+        self.assertIn("playground.json:", out)
+
+    def test_extra_arguments_refused(self):
+        self.assertEqual(run("check", "room", "x")[0], 1)
+
 
 if __name__ == "__main__":
     unittest.main()

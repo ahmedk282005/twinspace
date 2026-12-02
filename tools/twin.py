@@ -37,6 +37,9 @@ SCENE_TAG_RE = re.compile(
     r'(<script id="twin-scene" type="application/json">)\s*__TWIN_SCENE__\s*(</script>)'
 )
 TITLE_RE = re.compile(r"(<title>)__TWIN_TITLE__(</title>)")
+PLAY_TAG_RE = re.compile(
+    r'(<script id="twin-playground" type="application/json">)\s*__TWIN_PLAYGROUND__\s*(</script>)'
+)
 
 PHOTO_EXT = {".jpg", ".jpeg", ".png", ".webp", ".heic", ".heif"}
 PLAN_EXT = PHOTO_EXT | {".pdf"}
@@ -1107,6 +1110,10 @@ def read_scene(name):
     path = space_dir(name) / "scene.json"
     if not path.is_file():
         raise Fail(f"There is no scene yet: {rel(path)} doesn't exist.")
+    return read_json(path)
+
+
+def read_json(path):
     try:
         return json.loads(path.read_text(encoding="utf-8"))
     except json.JSONDecodeError as e:
@@ -1136,8 +1143,27 @@ def run_check(name):
     return scene
 
 
+def run_playground(name):
+    """Clean playground.json (if there is one) like the scene, save it if it changed, print its warnings
+    with "playground: " in front. Returns the cleaned Playground or None (SPEC §4)."""
+    path = space_dir(name) / PLAYGROUND
+    if not path.is_file():
+        return None
+    original = read_json(path)
+    try:
+        play, warnings = clean_scene(original)
+    except Fail as e:
+        raise Fail(f"{PLAYGROUND}: {e}")
+    if play != original:
+        path.write_text(scene_text(play), encoding="utf-8")
+    for w in warnings:
+        say(f"playground: warning: {w}")
+    return play
+
+
 def cmd_check(name):
     run_check(name)
+    run_playground(name)
     return 0
 
 
@@ -1194,9 +1220,10 @@ def library_html():
     return "\n".join(parts)
 
 
-def render(template, scene):
-    """Insert the scene and the title into the viewer template."""
-    if len(SCENE_TAG_RE.findall(template)) != 1 or len(TITLE_RE.findall(template)) != 1:
+def render(template, scene, playground=None):
+    """Insert the scene, the Playground and the title into the viewer template."""
+    if (len(SCENE_TAG_RE.findall(template)) != 1 or len(TITLE_RE.findall(template)) != 1
+            or len(PLAY_TAG_RE.findall(template)) != 1):
         raise Fail("The viewer template is damaged (viewer/template.html). Get a fresh copy of TwinSpace.")
     title = html.escape(f"{scene.get('name') or 'My space'} Twin")
     data = scene_for_html(scene)
@@ -1204,14 +1231,17 @@ def render(template, scene):
         raise Fail("The viewer template is damaged (viewer/template.html). Get a fresh copy of TwinSpace.")
     out = template.replace(LIBRARY_MARK, library_html(), 1)  # first, so nothing in the scene can look like the mark
     out = SCENE_TAG_RE.sub(lambda m: m.group(1) + data + m.group(2), out, count=1)
+    play = "null" if playground is None else scene_for_html(playground)
+    out = PLAY_TAG_RE.sub(lambda m: m.group(1) + play + m.group(2), out, count=1)
     return TITLE_RE.sub(lambda m: m.group(1) + title + m.group(2), out, count=1)
 
 
 def cmd_bundle(name):
     scene = run_check(name)
+    playground = run_playground(name)
     if not TEMPLATE.is_file():
         raise Fail(f"The viewer template is missing: {rel(TEMPLATE)}")
-    out = render(TEMPLATE.read_text(encoding="utf-8"), scene)
+    out = render(TEMPLATE.read_text(encoding="utf-8"), scene, playground)
     target = space_dir(name) / "twin.html"
     target.write_text(out, encoding="utf-8")
     plan = space_dir(name) / "floorplan.svg"
@@ -1506,17 +1536,268 @@ def cmd_look(name):
     return 0
 
 
-COMMANDS = {"new": cmd_new, "prepare": cmd_prepare, "check": cmd_check, "bundle": cmd_bundle, "floorplan": cmd_floorplan, "look": cmd_look}
+# ---------------------------------------------------------------------------
+# the Playground: playground, changes, accept, edits (SPEC §4 The Playground)
+# ---------------------------------------------------------------------------
+
+PLAYGROUND = "playground.json"
+EDITS_RE = re.compile(r"<twinspace-edits>(.*?)</twinspace-edits>", re.S)
+
+
+def _what(old, new, fields):
+    """Words for what changed between two versions of one thing."""
+    out = []
+    for word, keys in fields:
+        if any(old.get(k) != new.get(k) for k in keys) and word not in out:
+            out.append(word)
+    rest = set(old) | set(new)
+    for _, keys in fields:
+        rest -= set(keys)
+    if any(old.get(k) != new.get(k) for k in rest) and not out:
+        out.append("changed")
+    return out
+
+
+OBJECT_WHAT = [("moved", ["at"]), ("turned", ["rot"]), ("resized", ["size"]), ("height above the floor", ["elevation"]),
+               ("renamed", ["label"]), ("recoloured", ["color"]), ("type", ["type"]), ("notes", ["notes"])]
+OPENING_WHAT = [("moved", ["wall", "from", "to"]), ("height", ["bottom", "top"]), ("hinge", ["hinge"]),
+                ("depth", ["depth"]), ("kind", ["kind"])]
+DEVICE_WHAT = [("kind", ["kind", "measures"]), ("renamed", ["label"]),
+               ("moved", ["object", "opening", "at", "elevation"]), ("notes", ["notes"])]
+
+
+def _no_state(d):
+    return {k: v for k, v in d.items() if k != "state"}
+
+
+def opening_label(o):
+    return f"{'Door' if o['kind'] == 'door' else 'Window'} {o['id']}"
+
+
+def device_label(d):
+    words = DEVICE_WORDS[d.get("measures") or d["kind"]]
+    return d["label"] if d["label"] == words else f"{d['label']} ({words.lower()})"
+
+
+def scene_changes(mine, play):
+    """Differences between My room and the Playground: [(change id, verb, label, [what])] (SPEC §4)."""
+    out = []
+    room_fields = [("size", ["width", "length"]), ("height", ["height"]), ("floor colour", ["floor"]), ("shape", ["outline"])]
+    if mine["room"] != play["room"]:
+        out.append(("room", "Changed", "the room", _what(mine["room"], play["room"], room_fields)))
+    for key, prefix, label, fields, strip in (
+            ("openings", "opening:", opening_label, OPENING_WHAT, lambda x: x),
+            ("objects", "", lambda o: o["label"], OBJECT_WHAT, lambda x: x),
+            ("devices", "device:", device_label, DEVICE_WHAT, _no_state)):
+        old = {x["id"]: x for x in mine.get(key, [])}
+        new = {x["id"]: x for x in play.get(key, [])}
+        for i, x in new.items():
+            if i not in old:
+                out.append((prefix + i, "Added", label(x), []))
+            elif strip(old[i]) != strip(x):
+                out.append((prefix + i, "Changed", label(x), _what(strip(old[i]), strip(x), fields)))
+        for i, x in old.items():
+            if i not in new:
+                out.append((prefix + i, "Removed", label(x), []))
+    return out
+
+
+def change_line(c):
+    cid, verb, label, what = c
+    return f"{cid}  {verb}: {label}" + (f" ({', '.join(what)})" if what else "")
+
+
+def _put(items, new_item, old_ids_order=None):
+    for i, x in enumerate(items):
+        if x["id"] == new_item["id"]:
+            items[i] = new_item
+            return
+    items.append(new_item)
+
+
+def accept_changes(mine, play, ids):
+    """My room with the named changes taken from the Playground. Returns (new scene, lines to print).
+    Raises Fail for ids that aren't changes."""
+    import copy
+    changes = {c[0]: c for c in scene_changes(mine, play)}
+    if "all" in ids:
+        ids = list(changes)
+    unknown = [i for i in ids if i not in changes]
+    if unknown:
+        raise Fail(f"Not a change: {', '.join(unknown)}. Run changes to see the list.")
+    new = copy.deepcopy(mine)
+    lines, done, queue = [], set(), list(ids)
+    lists = {"opening:": "openings", "device:": "devices", "": "objects"}
+    while queue:
+        cid = queue.pop(0)
+        if cid in done:
+            continue
+        done.add(cid)
+        c = changes[cid]
+        lines.append(f"Kept in your room: {c[2]}" + {"Added": " (added)", "Removed": " (removed)"}.get(c[1], f" ({', '.join(c[3])})" if c[3] else ""))
+        if cid == "room":
+            new["room"] = copy.deepcopy(play["room"])
+            continue
+        prefix = "opening:" if cid.startswith("opening:") else "device:" if cid.startswith("device:") else ""
+        key, item_id = lists[prefix], cid[len(prefix):]
+        new.setdefault(key, [])
+        if c[1] == "Removed":
+            new[key] = [x for x in new[key] if x["id"] != item_id]
+            if key in ("objects", "openings"):
+                field = "object" if key == "objects" else "opening"
+                gone = [d for d in new.get("devices", []) if d.get(field) == item_id]
+                for d in gone:
+                    lines.append(f"  also removed from your room: {device_label(d)} (it was on {c[2]})")
+                new["devices"] = [d for d in new.get("devices", []) if d.get(field) != item_id]
+            continue
+        item = copy.deepcopy(next(x for x in play[key] if x["id"] == item_id))
+        _put(new[key], item)
+        if key == "devices":
+            # Things that belong together come along: a device on new furniture or a new door or window.
+            for field, pre, lst in (("object", "", "objects"), ("opening", "opening:", "openings")):
+                ref = item.get(field)
+                if ref and not any(x["id"] == ref for x in new.get(lst, [])) and (pre + ref) in changes and (pre + ref) not in done:
+                    lines.append(f"  also kept, because {device_label(item)} is on it: {changes[pre + ref][2]}")
+                    queue.insert(0, pre + ref)
+    for k in ("name", "confidence", "source"):
+        if k in play:
+            new[k] = copy.deepcopy(play[k])
+    return new, lines
+
+
+def _load_both(name, make=False):
+    mine = run_check(name)
+    play = run_playground(name)
+    if play is None and make:
+        play = mine
+        (space_dir(name) / PLAYGROUND).write_text(scene_text(mine), encoding="utf-8")
+        say("Playground made from My room.")
+    return mine, play
+
+
+def cmd_playground(name, *args):
+    if args not in ((), ("--reset",)):
+        raise Fail("Usage: python3 tools/twin.py playground <name> [--reset]")
+    path = space_dir(name) / PLAYGROUND
+    if args and path.is_file():
+        mine = run_check(name)
+        path.write_text(scene_text(mine), encoding="utf-8")
+        say("Playground reset to My room.")
+    elif path.is_file():
+        say("The Playground exists already; nothing changed.")
+    else:
+        _load_both(name, make=True)
+    return cmd_bundle(name)
+
+
+def cmd_changes(name):
+    mine, play = _load_both(name)
+    changes = scene_changes(mine, play) if play else []
+    if not changes:
+        say("The Playground is the same as My room.")
+        return 0
+    say(f"{len(changes)} change{'s' if len(changes) != 1 else ''} in the Playground, not yet in My room:")
+    for c in changes:
+        say("  " + change_line(c))
+    return 0
+
+
+def _accept(name, mine, play, ids):
+    new, lines = accept_changes(mine, play, ids)
+    cleaned, _ = clean_scene(new)
+    (space_dir(name) / "scene.json").write_text(scene_text(cleaned), encoding="utf-8")
+    for line in lines:
+        say(line)
+    left = len(scene_changes(cleaned, play))
+    say(f"{left} change{'s' if left != 1 else ''} left in the Playground." if left else "My room and the Playground are the same now.")
+
+
+def cmd_accept(name, *ids):
+    if not ids:
+        raise Fail("Say which changes to keep: python3 tools/twin.py accept <name> <change id…|all> (see changes).")
+    mine, play = _load_both(name)
+    if play is None:
+        raise Fail("There's no Playground yet, so there's nothing to keep.")
+    _accept(name, mine, play, list(ids))
+    return cmd_bundle(name)
+
+
+def cmd_edits(name, file=None):
+    if not file:
+        raise Fail("Usage: python3 tools/twin.py edits <name> <file with the pasted changes>")
+    path = Path(file)
+    no_block = Fail("I couldn't find the changes in that text. In the twin's Playground, press Copy changes and paste everything.")
+    try:
+        text = path.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError):
+        raise Fail(f"I couldn't read {file}.")
+    m = EDITS_RE.search(text)
+    if not m:
+        raise no_block
+    try:
+        data = json.loads(m.group(1))
+    except json.JSONDecodeError:
+        raise no_block
+    if not isinstance(data, dict) or data.get("twinspace") != "edits" or not isinstance(data.get("edits"), list):
+        raise no_block
+    mine, play = _load_both(name, make=True)
+    import copy
+    play = copy.deepcopy(play)
+    applied = 0
+    for e in data["edits"]:
+        if not isinstance(e, dict) or e.get("item") not in ("object", "device") or e.get("op") not in ("set", "remove"):
+            say("Skipped an edit I don't understand.")
+            continue
+        key = "objects" if e["item"] == "object" else "devices"
+        play.setdefault(key, [])
+        if e["op"] == "remove":
+            before = len(play[key])
+            play[key] = [x for x in play[key] if x.get("id") != e.get("id")]
+            applied += before != len(play[key])
+            continue
+        value = e.get("value")
+        if not isinstance(value, dict) or not isinstance(value.get("id"), str):
+            say("Skipped an edit I don't understand.")
+            continue
+        if any(x.get("id") == value["id"] for x in play[key]) or e.get("added"):
+            _put(play[key], value)
+            applied += 1
+        else:
+            say(f"Skipped an edit for \"{value.get('label') or value['id']}\": it isn't in the Playground any more.")
+    try:
+        play, warnings = clean_scene(play)
+    except Fail as err:
+        raise Fail(f"{PLAYGROUND}: {err}")
+    (space_dir(name) / PLAYGROUND).write_text(scene_text(play), encoding="utf-8")
+    say(f"{applied} edit{'s' if applied != 1 else ''} put into the Playground.")
+    for w in warnings:
+        say(f"playground: warning: {w}")
+    keep = [k for k in data.get("keep", []) if isinstance(k, str)]
+    ids = {c[0] for c in scene_changes(mine, play)}
+    for k in keep:
+        if k not in ids:
+            say(f"Skipped keeping {k}: it isn't a change any more.")
+    keep = [k for k in keep if k in ids]
+    if keep:
+        _accept(name, mine, play, keep)
+    else:
+        say("Nothing was ticked, so My room stays as it is.")
+    return cmd_bundle(name)
+
+
+COMMANDS = {"new": cmd_new, "prepare": cmd_prepare, "check": cmd_check, "bundle": cmd_bundle, "floorplan": cmd_floorplan, "look": cmd_look,
+            "playground": cmd_playground, "changes": cmd_changes, "accept": cmd_accept, "edits": cmd_edits}
+EXTRA_ARGS = {"playground", "accept", "edits"}  # commands that take more than the name
 
 
 def main(argv=None):
     argv = sys.argv[1:] if argv is None else argv
-    if len(argv) != 2 or argv[0] not in COMMANDS:
+    if len(argv) < 2 or argv[0] not in COMMANDS or (len(argv) > 2 and argv[0] not in EXTRA_ARGS):
         say("Usage: python3 tools/twin.py <command> <name>")
-        say("Commands: new, prepare, check, bundle, floorplan, look")
+        say("Commands: new, prepare, check, bundle, floorplan, look, playground, changes, accept, edits")
         return 1
     try:
-        return COMMANDS[argv[0]](argv[1])
+        return COMMANDS[argv[0]](*argv[1:])
     except Fail as e:
         say(f"error: {e}")
         return 1
