@@ -209,10 +209,5 @@ Ahmed asked me to keep improving TwinSpace on my own. The list of ideas and thei
 - **Gaps to the walls** (SPEC §7): with Sizes on, the selected object shows orange lines with distances
   to the nearest wall on every side it doesn't touch, which answers "how much room is beside the bed?". The
   nearest-wall search is now one function shared with the selection text. Checked in 3D and From above.
-  The smoke test passes.
-- AGENTS.md and SPEC §9 list the viewer smoke test and the new checks.
-- **Gaps to the walls** (SPEC §7): with Sizes on, the selected object shows orange lines with distances
-  to the nearest wall on every side it doesn't touch, which answers "how much room is beside the bed?". The
-  nearest-wall search is now one function shared with the selection text. Checked in 3D and From above.
   The smoke test caught a startup-order bug when opening with `#plan`; it's fixed and the test passes.
 - AGENTS.md and SPEC §9 list the viewer smoke test and the new checks.
