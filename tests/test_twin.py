@@ -419,6 +419,40 @@ class WindowDepth(unittest.TestCase):
         self.assertEqual(len(w), 3)
 
 
+class DoorHinge(unittest.TestCase):
+    def test_hinge_cleaning(self):
+        s, w = clean(base_scene(objects=[obj()], openings=[
+            {"kind": "door", "wall": "south", "from": 1, "to": 1.9, "hinge": "left"},
+            {"kind": "door", "wall": "east", "from": 1, "to": 1.9, "hinge": "middle"},
+            {"kind": "window", "wall": "north", "from": 1, "to": 2, "hinge": "left", "depth": 0.3},
+        ]))
+        self.assertEqual([o.get("hinge") for o in s["openings"]], ["left", None, None])
+        self.assertEqual(list(s["openings"][2]), ["id", "kind", "wall", "from", "to", "bottom", "top", "depth"])
+        self.assertEqual(len(w), 2)
+
+    def test_swing_blocked(self):
+        # South wall door x 1..1.9. Seen from inside facing south, left is east: hinge "left" is at x = 1.9,
+        # so it swings over x 1.0..1.9 and up to 0.9 m into the room (z 4.1..5).
+        def run(hinge, at):
+            _, w = clean(base_scene(objects=[obj(id="box", type="cabinet", label="Cabinet", at=at, size=[0.4, 0.4, 0.9])],
+                                    openings=[{"kind": "door", "wall": "south", "from": 1, "to": 1.9, "hinge": hinge}]))
+            return [x for x in w if "in the way" in x]
+        self.assertEqual(run("left", [1.3, 4.6]), ['"Cabinet" is in the way of "door-1" opening'])
+        self.assertEqual(run("left", [2.4, 4.6]), [])   # beside the hinge, outside the swing
+        self.assertEqual(run("right", [2.4, 4.6]), [])
+        self.assertEqual(run("right", [0.5, 4.6]), [])
+        self.assertEqual(run("left", [1.3, 3.5]), [])   # further into the room than the door is wide
+
+    def test_swing_on_west_wall(self):
+        # West wall door z 2..2.9; facing west from inside, left is south (larger z): hinge left at z = 2.9.
+        _, w = clean(base_scene(objects=[obj(id="c", type="cabinet", label="Cabinet", at=[0.3, 3.2], size=[0.4, 0.4, 0.9])],
+                                openings=[{"kind": "door", "wall": "west", "from": 2, "to": 2.9, "hinge": "right"}]))
+        self.assertEqual([x for x in w if "in the way" in x], [])  # hinge at z = 2: swings over z 2..2.9 only
+        _, w = clean(base_scene(objects=[obj(id="c", type="cabinet", label="Cabinet", at=[0.3, 2.5], size=[0.4, 0.4, 0.9])],
+                                openings=[{"kind": "door", "wall": "west", "from": 2, "to": 2.9, "hinge": "right"}]))
+        self.assertEqual([x for x in w if "in the way" in x], ['"Cabinet" is in the way of "door-1" opening'])
+
+
 class OverlapAndErrors(unittest.TestCase):
     def test_overlap_warning(self):
         s, w = clean(base_scene(objects=[

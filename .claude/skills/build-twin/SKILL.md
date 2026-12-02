@@ -122,6 +122,7 @@ A window niche 0.3 m deep in the west wall, between z = 0.3 and z = 0.9: the mai
 - `x` runs along the north wall from west (0) to east (`width`). Standing in the room facing the window, west is on your **left**.
 - `z` runs from the north wall (0) to the south wall (`length`).
 - Doors and windows: `from`/`to` are positions along their wall. On north and south walls that's `x`; on west and east walls it's `z`.
+- For a door, add `"hinge": "left"` or `"right"` when a photo shows it: the side the hinges are on, seen from inside the room looking at the door. The handle is on the other side. The twin then draws the door's swing and `check` warns when furniture is in its way. Leave `hinge` out if you can't tell.
 - A window in a thick wall, with a deep sill you could put things on (common in older buildings), gets `"depth"`: how far the glass sits back from the room side of the wall, usually 0.25–0.5 m. That's not a niche: the wall stays straight, only the window opening is deep.
 
 **Each object:**

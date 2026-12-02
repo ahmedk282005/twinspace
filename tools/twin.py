@@ -552,6 +552,14 @@ def clean_openings(raw, room, warn, rect_names=None):
             oid = f"{kind}-{n}"
         oid = unique(oid, used)
         item = {"id": oid, "kind": kind, "wall": wall, "from": na, "to": nb, "bottom": bottom, "top": ntop}
+        hinge = o.get("hinge")
+        if hinge is not None:
+            if kind != "door":
+                warn(f'"{oid}": only doors have a hinge, removed')
+            elif hinge not in ("left", "right"):
+                warn(f'"{oid}": hinge {hinge!r} isn\'t left or right, removed')
+            else:
+                item["hinge"] = hinge
         depth = o.get("depth")
         if depth is not None:
             if kind == "door":
@@ -719,6 +727,47 @@ def wall_gap_warnings(objects, room, warn):
                  f'if it stands against it, set "at" to [{fmt(r3(at[0]))}, {fmt(r3(at[1]))}]')
 
 
+NORMALS = {"north": (0, -1), "south": (0, 1), "west": (-1, 0), "east": (1, 0)}
+
+
+def door_swing(door, geo):
+    """Points covering the quarter circle a door needs to open into the room (SPEC §4)."""
+    nx, nz = NORMALS[geo["side"]]
+    left = nz if geo["axis"] == "x" else -nx  # which way "left" runs along the wall, seen from inside
+    hinge_at_from = (left < 0) == (door["hinge"] == "left")
+    h, latch = (door["from"], 1) if hinge_at_from else (door["to"], -1)
+    r = door["to"] - door["from"]
+    pts = []
+    for i in range(1, 7):
+        for j in range(0, 7):
+            rad, ang = r * i / 6, (math.pi / 2) * j / 6
+            along, inward = h + latch * rad * math.cos(ang), rad * math.sin(ang)
+            if geo["axis"] == "x":
+                pts.append((along, geo["fixed"] - nz * inward))
+            else:
+                pts.append((geo["fixed"] - nx * inward, along))
+    return pts
+
+
+def door_swing_warnings(openings, objects, room, warn):
+    W, L = room["width"], room["length"]
+    outline = room.get("outline")
+    walls = outline_walls(outline, W, L) if outline else None
+    named = rect_walls(W, L)
+    for d in openings:
+        if d["kind"] != "door" or "hinge" not in d:
+            continue
+        geo = walls[d["wall"]] if walls else named[d["wall"]]
+        pts = door_swing(d, geo)
+        for o in objects:
+            if o["type"] in ("rug", "ceiling-light") or o["elevation"] >= d["top"]:
+                continue
+            fw, fd = footprint(o)
+            x, z = o["at"]
+            if any(abs(px - x) < fw / 2 - 0.02 and abs(pz - z) < fd / 2 - 0.02 for px, pz in pts):
+                warn(f'"{o["label"]}" is in the way of "{d["id"]}" opening')
+
+
 NEEDS_SUPPORT = {"monitor", "box", "plant"}
 
 
@@ -762,6 +811,7 @@ def clean_scene(scene):
     overlap_warnings(objects, warn)
     wall_gap_warnings(objects, room, warn)
     resting_warnings(objects, warn)
+    door_swing_warnings(openings, objects, room, warn)
 
     conf = scene.get("confidence") if isinstance(scene.get("confidence"), dict) else {}
     room_size = conf.get("room_size")

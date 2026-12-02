@@ -154,3 +154,12 @@ Ahmed asked me to keep improving TwinSpace on my own. The list of ideas and thei
   under it as thick wall, with a deep sill. Skill step 7 explains when to use it (a thick wall with a deep
   sill, as in Ahmed's room) and that it isn't a niche. 1 new test (67). Checked with a screenshot of a test
   room shaped like Ahmed's.
+- **Door swing** (SPEC §3/§4/§7): optional `hinge` on doors (`left`/`right`, seen from inside). The viewer
+  draws the swing as a thin quarter circle and the open door's line on the floor; `check` samples the
+  quarter circle and warns when furniture is in the way. Skill step 7 tells Claude to set the hinge only
+  when a photo shows it (handle on the other side). 3 new tests (70), including doors on the south and west
+  walls where "left" runs in opposite directions. Checked from above and in 3D with a cabinet blocking the
+  door.
+- **From above fixes:** long rooms were cropped (the zoom-out limit stopped the camera), now lifted while
+  looking from above; wall labels move just outside the room so they don't cover the sizes. Reset view
+  returns to the 3D view with labels back in place.

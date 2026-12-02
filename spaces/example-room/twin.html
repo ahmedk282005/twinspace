@@ -227,7 +227,8 @@ function normalise(s) {
       let bottom = kind === 'door' ? 0 : Math.min(Math.max(0, num(o.bottom, 0.9)), room.height - 0.35);
       let top = Math.min(Math.max(bottom + 0.3, num(o.top, kind === 'door' ? 2.05 : 2.2)), room.height - 0.05);
       const depth = kind === 'window' && typeof o.depth === 'number' ? Math.min(Math.max(o.depth, 0.06), 0.8) : 0;
-      return { id: o.id || kind + '-' + (i + 1), kind, wall, side: wl.side, from: a, to: b, bottom, top, depth };
+      const hinge = kind === 'door' && (o.hinge === 'left' || o.hinge === 'right') ? o.hinge : null;
+      return { id: o.id || kind + '-' + (i + 1), kind, wall, side: wl.side, from: a, to: b, bottom, top, depth, hinge };
     });
   const objects = (Array.isArray(s.objects) ? s.objects : []).map((o, i) => {
     o = o || {};
@@ -949,6 +950,37 @@ async function start3D(s) {
     box(g, 0.12, 0.02, 0.03, b - 0.12, 1.0, -WALL_T / 2 + 0.035, handle);
   }
 
+  // ---- door swings: a thin quarter circle and the open door's line on the floor, as on a floor plan ----
+  const swingMat = new THREE.MeshBasicMaterial({ color: '#7d6e5d', transparent: true, opacity: 0.55, side: THREE.DoubleSide });
+  for (const d of s.openings) {
+    if (d.kind !== 'door' || !d.hinge) continue;
+    const w = s.walls[d.wall];
+    const [nx, nz] = w.normal;
+    const left = w.axis === 'x' ? nz : -nx; // which way "left" runs along the wall, seen from inside
+    const atFrom = (left < 0) === (d.hinge === 'left');
+    const h = atFrom ? d.from : d.to, latch = atFrom ? 1 : -1, r = d.to - d.from;
+    // Hinge point and the two directions (along the wall to the latch side, and into the room).
+    const hp = w.axis === 'x' ? [h, w.fixed] : [w.fixed, h];
+    const along = w.axis === 'x' ? [latch, 0] : [0, latch];
+    const inward = [-nx, -nz];
+    const pts = [];
+    for (let k = 0; k <= 24; k++) {
+      const a = (Math.PI / 2) * (k / 24);
+      pts.push([hp[0] + r * (Math.cos(a) * along[0] + Math.sin(a) * inward[0]), hp[1] + r * (Math.cos(a) * along[1] + Math.sin(a) * inward[1])]);
+    }
+    const strip = (p0, p1, width) => {
+      const len = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]);
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(len, width), swingMat);
+      m.rotation.x = -Math.PI / 2;
+      m.rotation.z = -Math.atan2(p1[1] - p0[1], p1[0] - p0[0]);
+      m.position.set((p0[0] + p1[0]) / 2, 0.004, (p0[1] + p1[1]) / 2);
+      m.userData.noShadow = true;
+      room.add(m);
+    };
+    for (let k = 0; k < 24; k++) strip(pts[k], pts[k + 1], 0.015);
+    strip(hp, pts[24], 0.03); // the door, opened
+  }
+
   // ---- furniture ----
   const pickables = [];
   const objGroups = s.objects.map((o, i) => {
@@ -1039,7 +1071,11 @@ async function start3D(s) {
     const outer = walls.map((w) => tmp.copy(camera.position).sub(w.centre).dot(w.normal) > 0);
     const n = walls.length;
     for (const w of walls) {
-      if (planMode) { if (w.hidden) { w.hidden = false; w.group.traverse((m) => m.layers.set(0)); if (w.label) w.label.position.set(...w.labelPos.top); } continue; }
+      if (planMode) {
+        // From above: every wall shown, labels just outside the room so they don't cover the sizes.
+        if (w.hidden !== 'plan') { w.hidden = 'plan'; w.group.traverse((m) => m.layers.set(0)); if (w.label) w.label.position.set(...w.labelPos.floor); }
+        continue;
+      }
       // Hidden when the camera is outside it; a short wall (under 1 m, like the side of a niche) also goes
       // when both its neighbours are hidden, so it doesn't stand alone like a pillar.
       const hide = outer[w.i] || (w.end - w.start < 1 && outer[(w.i - 1 + n) % n] && outer[(w.i + 1) % n]);
@@ -1065,12 +1101,14 @@ async function start3D(s) {
     if (on) {
       const half = Math.max(L, W / camera.aspect) / 2 + 0.6;
       const dist = half / Math.tan((camera.fov * Math.PI) / 360) + H;
+      controls.maxDistance = dist * 2;
       controls.target.set(0, 0, 0);
       camera.position.set(0, dist, 0.001);
       controls.update();
       showSizes(true);
       updateCutaway();
     } else {
+      controls.maxDistance = span * 4;
       homeView();
     }
   }

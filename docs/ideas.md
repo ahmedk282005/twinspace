@@ -9,7 +9,7 @@ The running list from the improvement loop. **Done** items say where they're log
 | 2 | **From above** view and **Sizes** | Compare the twin with a floor plan or a tape measure | Done |
 | 3 | `check`: warn when a thing on top of furniture floats or sinks (monitor on a desk) | Stacked things are often a few cm off | Done |
 | 4 | Deep window openings (`depth` on windows) | Ahmed's room: both windows sit in a thick wall with a deep sill | Done |
-| 5 | Door swing on the floor | Shows the space a door needs; helps planning furniture | Next |
+| 5 | Door swing on the floor | Shows the space a door needs; helps planning furniture | Done |
 | 6 | "Stand in the room" eye-level view | Recognising the room is easier from where you'd stand | Next |
 | 7 | Claude takes pictures of the twin and compares them with the photos | The biggest quality lever: Claude can't see its own twin today | **Needs Ahmed**: it would mean `tools/` starting a browser (the viewer loads Three.js from the internet), which CLAUDE.md rules out without asking |
 | 8 | Real tape measurements and a second room for the model tests | Honest accuracy numbers in the README | **Needs Ahmed** |
