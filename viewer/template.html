@@ -124,7 +124,7 @@
   .card .dev-range { margin-top: 6px; }
   .card .switch { margin-top: 4px; }
   .dev-badge {
-    pointer-events: auto; cursor: pointer; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center;
+    pointer-events: auto; padding: 0; font: inherit; cursor: pointer; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center;
     background: rgba(34, 33, 31, 0.82); color: #bdb6aa; border: 1.5px solid rgba(255, 255, 255, 0.35);
   }
   .dev-badge.on { background: #f3c66b; color: #3b2a10; border-color: #fff3d6; }
@@ -240,10 +240,12 @@ const DEVICE_STATES = {
   air: { value: ['num', 600, 350, 5000, 0] },
   motion: { detected: ['bool', false] },
   contact: { open: ['bool', false] },
+  fan: { on: ['bool', false], speed: ['num', 2, 1, 3, 0] },
+  lock: { locked: ['bool', true] },
 };
 const SENSORS = ['temperature', 'humidity', 'motion', 'contact', 'air'];
 const DEVICE_WORDS = {
-  light: 'Light', plug: 'Smart plug', blinds: 'Blinds', thermostat: 'Thermostat', temperature: 'Temperature sensor',
+  light: 'Light', plug: 'Smart plug', blinds: 'Blinds', thermostat: 'Thermostat', fan: 'Fan', lock: 'Smart lock', temperature: 'Temperature sensor',
   humidity: 'Humidity sensor', motion: 'Motion sensor', contact: 'Contact sensor', air: 'Air quality sensor',
 };
 const svgIcon = (body) => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + body + '</svg>';
@@ -256,6 +258,8 @@ const DEVICE_ICONS = {
   humidity: svgIcon('<path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z"/>'),
   motion: svgIcon('<circle cx="12" cy="12" r="2"/><path d="M7.8 7.8a6 6 0 0 0 0 8.4M16.2 7.8a6 6 0 0 1 0 8.4M4.9 4.9a10 10 0 0 0 0 14.2M19.1 4.9a10 10 0 0 1 0 14.2"/>'),
   contact: svgIcon('<path d="M5 21V4a1 1 0 0 1 1-1h9v18M15 3l4 2v14l-4 2M11 12h.01"/>'),
+  fan: svgIcon('<circle cx="12" cy="12" r="2"/><path d="M12 10c0-4 1-7 4-7s2 4-2 7M14 12c4 0 7 1 7 4s-4 2-7-2M12 14c0 4-1 7-4 7s-2-4 2-7M10 12c-4 0-7-1-7-4s4-2 7 2"/>'),
+  lock: svgIcon('<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>'),
   air: svgIcon('<path d="M3 8h11a3 3 0 1 0-3-3M3 12h15a3 3 0 1 1-3 3M3 16h7"/>'),
 };
 function cleanState(raw, schema) {
@@ -360,13 +364,14 @@ function normalise(s) {
     const key = d.kind === 'sensor' ? d.measures : d.kind;
     if (!DEVICE_STATES[key] || (d.kind === 'sensor') !== SENSORS.includes(key)) return null;
     const opening = openingIds.has(d.opening) ? d.opening : null;
-    if ((key === 'blinds' || key === 'contact') && !opening) return null;
+    if ((key === 'blinds' || key === 'contact' || key === 'lock') && !opening) return null;
+    if (key === 'lock' && openingIds.get(opening).kind !== 'door') return null;
     const okAt = Array.isArray(d.at) && d.at.length === 2 && d.at.every((v) => typeof v === 'number');
     return {
       id: String(d.id || key + '-' + (i + 1)), kind: d.kind, key, label: typeof d.label === 'string' && d.label ? d.label : DEVICE_WORDS[key],
       object: objIds.has(d.object) ? d.object : null, opening,
       at: okAt ? d.at.slice() : [room.width / 2, room.length / 2],
-      elevation: num(d.elevation, key === 'light' ? room.height - 0.3 : key === 'plug' ? 0.3 : key === 'motion' ? 2.2 : 1.5),
+      elevation: num(d.elevation, key === 'light' || key === 'fan' ? room.height - 0.3 : key === 'plug' ? 0.3 : key === 'motion' ? 2.2 : 1.5),
       state: cleanState(d.state, DEVICE_STATES[key]),
     };
   }).filter(Boolean).slice(0, 50);
@@ -621,12 +626,15 @@ function deviceText(d, st) {
     case 'air': return Math.round(st.value) + ' ppm CO₂';
     case 'motion': return st.detected ? 'Motion' : 'No motion';
     case 'contact': return st.open ? 'Open' : 'Closed';
+    case 'fan': return st.on ? 'On · speed ' + st.speed : 'Off';
+    case 'lock': return st.locked ? 'Locked' : 'Unlocked';
   }
   return '';
 }
 // "on" (lit badge) and "alert" (something happening) for badges and icons.
 function deviceLook(d, st) {
-  if (d.key === 'light' || d.key === 'plug') return st.on ? 'on' : '';
+  if (d.key === 'light' || d.key === 'plug' || d.key === 'fan') return st.on ? 'on' : '';
+  if (d.key === 'lock') return st.locked ? 'on' : 'alert';
   if (d.key === 'blinds') return st.open > 0 ? 'on' : '';
   if (d.key === 'thermostat') return heating(st) ? 'alert' : 'on';
   if (d.key === 'motion') return st.detected ? 'alert' : '';
@@ -642,6 +650,8 @@ function deviceControls(j) {
     '" aria-label="' + esc(label + ', ' + d.label) + '"></label>';
   if (d.key === 'light') return { sw: sw('on', st.on, 'Switch'), range: range('brightness', 1, 100, 1, st.brightness, 'Brightness') };
   if (d.key === 'plug') return { sw: sw('on', st.on, 'Switch'), range: '' };
+  if (d.key === 'fan') return { sw: sw('on', st.on, 'Switch'), range: range('speed', 1, 3, 1, st.speed, 'Speed') };
+  if (d.key === 'lock') return { sw: sw('locked', st.locked, 'Lock'), range: '' };
   if (d.key === 'contact') return { sw: sw('open', st.open, 'Open'), range: '' };
   if (d.key === 'blinds') return { sw: '', range: range('open', 0, 100, 5, st.open, 'Open %') };
   if (d.key === 'thermostat') return { sw: '', range: range('target', 5, 30, 0.5, st.target, 'Set to') };
@@ -682,7 +692,8 @@ const LIGHT_TONES = [['Warm', '#ffd9a0'], ['Neutral', '#fff1dc'], ['Cool', '#dce
 // Routines (SPEC §7): each is a list of [device key, state patch]; shown only when it changes something here.
 const ROUTINES = [
   ['All lights off', [['light', { on: false }]]],
-  ['Good night', [['light', { on: false }], ['blinds', { open: 0 }], ['thermostat', { target: 18 }], ['plug', { on: false }]]],
+  ['Good night', [['light', { on: false }], ['blinds', { open: 0 }], ['thermostat', { target: 18 }], ['plug', { on: false }],
+    ['fan', { on: false }], ['lock', { locked: true }]]],
   ['Morning', [['blinds', { open: 100 }], ['thermostat', { target: 21 }]]],
 ];
 function runRoutine(r) {
@@ -727,6 +738,14 @@ function setDevice(j, patch, how) {
   devState[j] = cleanState(Object.assign({}, devState[j], patch), DEVICE_STATES[d.key]);
   renderDevice(j);
   onDevice3D(j);
+  // A locked door is closed; opening it unlocks it (SPEC §7 Lock).
+  if (how !== 'sim' && d.opening) {
+    devs.forEach((x, k) => {
+      if (k === j || x.opening !== d.opening) return;
+      if (d.key === 'lock' && patch.locked === true && x.key === 'contact' && devState[k].open) setDevice(k, { open: false }, how === 'drag' ? 'drag' : 'routine');
+      if (d.key === 'contact' && patch.open === true && x.key === 'lock' && devState[k].locked) setDevice(k, { locked: false }, how === 'drag' ? 'drag' : 'routine');
+    });
+  }
   if (how === 'sim') return;
   saveDevices();
   if (how !== 'user' && how !== 'routine') return;
@@ -1592,7 +1611,7 @@ async function start3D(s) {
     }
     return new THREE.Vector3(d.at[0], d.elevation, d.at[1]);
   }
-  const perOpening = new Map();
+  const perOpening = new Map(), fans = [];
   const devRecs = s.devices.map((d, j) => {
     const k = d.opening ? (perOpening.get(d.opening) || 0) : 0;
     if (d.opening) perOpening.set(d.opening, k + 1);
@@ -1622,11 +1641,49 @@ async function start3D(s) {
       rec.screens = emissives(og);
       for (const m of rec.screens) m.userData.screen = { color: m.material.color.clone(), emissive: m.material.emissive.clone(), i: m.material.emissiveIntensity };
     }
+    if (d.key === 'fan') {
+      // Four blades that turn while the fan is on: under the ceiling, or standing on its object facing its front.
+      const o = d.object ? s.objects[objIndexById.get(d.object)] : null;
+      const ceiling = !o && H - d.elevation <= 0.5;
+      const r = ceiling ? 0.55 : 0.16;
+      const holder = new THREE.Group(), spin = new THREE.Group();
+      const bladeMat = mat(ceiling ? '#a9865f' : '#d9d6cf', { roughness: 0.6 });
+      for (let b = 0; b < 4; b++) {
+        const blade = new THREE.Mesh(new THREE.BoxGeometry(r, 0.012, ceiling ? 0.12 : 0.07), bladeMat);
+        blade.position.x = r / 2 + 0.04;
+        const arm = new THREE.Group();
+        arm.rotation.y = (b * Math.PI) / 2;
+        arm.add(blade);
+        spin.add(arm);
+      }
+      spin.add(new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.06, 16), mat('#5d5a55')));
+      holder.add(spin);
+      if (ceiling) {
+        holder.position.set(d.at[0], d.elevation, d.at[1]);
+        const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, H - d.elevation, 8), mat('#5d5a55'));
+        rod.position.y = (H - d.elevation) / 2;
+        holder.add(rod);
+        place.y = Math.max(d.elevation - 0.16, 0.1);
+      } else {
+        // Blades in a vertical plane, facing the object's front (or south when it has none).
+        spin.rotation.x = Math.PI / 2;
+        const base = o ? new THREE.Vector3(o.at[0], o.elevation + o.size[2] + r + 0.04, o.at[1]) : new THREE.Vector3(d.at[0], d.elevation, d.at[1]);
+        holder.position.copy(base);
+        holder.rotation.y = o ? (o.rot * Math.PI) / 180 : 0;
+        place.copy(base).add(new THREE.Vector3(0, r + 0.14, 0));
+      }
+      holder.traverse((m) => { if (m.isMesh) m.castShadow = true; });
+      room.add(holder);
+      rec.fan = spin;
+      fans.push([j, spin]);
+    }
     // Badge.
-    const div = document.createElement('div');
+    const div = document.createElement('button');
+    div.type = 'button';
     div.className = 'dev-badge';
     div.innerHTML = DEVICE_ICONS[d.key];
     div.title = d.label;
+    div.setAttribute('aria-label', d.label);
     div.addEventListener('pointerdown', (ev) => ev.stopPropagation());
     div.addEventListener('click', (ev) => { ev.stopPropagation(); selectDevice(j === selectedDevice ? -1 : j); });
     const badge = new CSS2DObject(div);
@@ -1859,7 +1916,11 @@ async function start3D(s) {
     renderer.domElement.style.cursor = pick(ev) >= 0 ? 'pointer' : 'grab';
   });
 
+  let lastFrame = performance.now();
   renderer.setAnimationLoop(() => {
+    const now = performance.now(), dt = Math.min((now - lastFrame) / 1000, 0.1);
+    lastFrame = now;
+    for (const [j, spin] of fans) if (devState[j].on) spin.rotation.y += dt * (2 + 3 * devState[j].speed);
     controls.update();
     updateCutaway();
     placeHeight();

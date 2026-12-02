@@ -298,3 +298,8 @@ Plan in PROMPTS.md Phase 7; contract in SPEC §3 `devices`, §4, §5 step 7b, §
 - **README pictures** now show the devices (the sample in Evening with the blinds half down; the floor plan with
   device markers). Checked the viewer at a true phone width (390 px frame; headless Chrome lays a 400 px window
   out at 500 px): header buttons wrap, the device rows and routines fit, nothing sticks out.
+- **More kinds** (#28): `fan` (on, speed 1–3; turning blades under the ceiling or standing on its object) and
+  `lock` (on a door; locking closes the door, opening the door with its contact sensor unlocks it; red badge
+  while unlocked). Good night also turns fans off and locks doors. SPEC §3/§4/§7, check rules and a test, the
+  skill and README updated. 3D badges are now buttons (keyboard and screen readers). Checked: the every-device
+  room shows both fans, and opening its door unlocked the lock.

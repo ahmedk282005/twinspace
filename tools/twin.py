@@ -916,9 +916,10 @@ def resting_warnings(objects, warn):
 # devices: smart devices you can use in the twin (SPEC §3 devices, §4)
 # ---------------------------------------------------------------------------
 
-DEVICE_KINDS = ["light", "plug", "blinds", "thermostat", "sensor"]
+DEVICE_KINDS = ["light", "plug", "blinds", "thermostat", "fan", "lock", "sensor"]
 SENSOR_MEASURES = ["temperature", "humidity", "motion", "contact", "air"]
-DEVICE_WORDS = {"light": "Light", "plug": "Smart plug", "blinds": "Blinds", "thermostat": "Thermostat",
+DEVICE_WORDS = {"light": "Light", "plug": "Smart plug", "blinds": "Blinds", "thermostat": "Thermostat", "fan": "Fan",
+                "lock": "Smart lock",
                 "temperature": "Temperature sensor", "humidity": "Humidity sensor", "motion": "Motion sensor",
                 "contact": "Contact sensor", "air": "Air quality sensor"}
 MAX_DEVICES = 50
@@ -933,11 +934,13 @@ DEVICE_STATES = {
     "air": {"value": ("num", 600, 350, 5000, 0)},
     "motion": {"detected": ("bool", False)},
     "contact": {"open": ("bool", False)},
+    "fan": {"on": ("bool", False), "speed": ("num", 2, 1, 3, 0)},
+    "lock": {"locked": ("bool", True)},
 }
 
 
 def device_elevation(kind, measures, H):
-    if kind == "light":
+    if kind in ("light", "fan"):
         return r3(max(H - 0.3, 0))
     if kind == "plug":
         return 0.3
@@ -1005,11 +1008,13 @@ def clean_devices(raw, room, openings, objects, warn):
             warn(f'"{who}": object {obj!r} isn\'t in the room, removed')
             obj = None
         opening = d.get("opening")
-        needs_opening = kind == "blinds" or measures == "contact"
+        needs_opening = kind in ("blinds", "lock") or measures == "contact"
         if needs_opening:
-            why = (f'needs the window{"" if kind == "blinds" else " or door"} it belongs to ("opening")' if opening is None
+            what = {"blinds": "window", "lock": "door"}.get(kind, "window or door")
+            why = (f'needs the {what} it belongs to ("opening")' if opening is None
                    else f"door/window {opening!r} isn't in the room" if opening not in opening_kind
                    else f"blinds belong on a window, not on {opening!r}" if kind == "blinds" and opening_kind[opening] != "window"
+                   else f"a lock belongs on a door, not on {opening!r}" if kind == "lock" and opening_kind[opening] != "door"
                    else None)
             if why:
                 warn(f'"{who}": {why}, left out')

@@ -704,7 +704,7 @@ class DeviceRules(unittest.TestCase):
         ]))
         self.assertNotIn("devices", cleaned)
         self.assertEqual(len(w), 7, w)
-        self.assertIn('"Toaster": kind \'toaster\' isn\'t one of light, plug, blinds, thermostat, sensor, left out', w)
+        self.assertIn('"Toaster": kind \'toaster\' isn\'t one of light, plug, blinds, thermostat, fan, lock, sensor, left out', w)
         self.assertIn('"Blinds": blinds belong on a window, not on \'door-1\', left out', w)
 
     def test_references_positions_and_defaults(self):
@@ -754,6 +754,17 @@ class DeviceRules(unittest.TestCase):
         again, w = clean(copy.deepcopy(cleaned))
         self.assertEqual(again, cleaned)
         self.assertEqual(w, [])
+
+    def test_fan_and_lock(self):
+        out, w = clean(self.scene([{"kind": "fan", "at": [1, 1]}, {"kind": "lock", "opening": "door-1"},
+                             {"kind": "lock", "label": "Window lock", "opening": "window-1"}, {"kind": "lock"}]))
+        devs = out["devices"]
+        self.assertEqual([d["kind"] for d in devs], ["fan", "lock"])
+        self.assertEqual(devs[0]["state"], {"on": False, "speed": 2})
+        self.assertEqual(devs[0]["elevation"], 2.3)
+        self.assertEqual(devs[1]["state"], {"locked": True})
+        self.assertIn('"Window lock": a lock belongs on a door, not on \'window-1\', left out', w)
+        self.assertIn('"Smart lock": needs the door it belongs to ("opening"), left out', w)
 
 
 class LibraryTests(TempSpaces):

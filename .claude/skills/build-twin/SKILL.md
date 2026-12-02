@@ -62,7 +62,7 @@ Otherwise read `spaces/<name>/notes.txt`. Lines starting with `#` don't count. I
 
 > Two quick questions, both optional:
 > 1. Do you know one measurement? For example the room's width, or how long your bed or desk is.
-> 2. Do you have any smart devices in this room, like smart lights, plugs, blinds, a thermostat or sensors? Tell me which and roughly where, and I'll add them so you can try them in the twin.
+> 2. Do you have any smart devices in this room, like smart lights, plugs, blinds, a thermostat, a fan, a lock or sensors? Tell me which and roughly where, and I'll add them so you can try them in the twin.
 >
 > "Skip" or "none" is fine for either.
 
@@ -157,8 +157,8 @@ A window niche 0.3 m deep in the west wall, between z = 0.3 and z = 0.9: the mai
   { "id": "climate", "kind": "sensor", "measures": "temperature", "label": "Temperature sensor", "at": [3.5, 1.2], "elevation": 1.5 }
 ]
 ```
-- `kind`: `light`, `plug`, `blinds`, `thermostat` or `sensor`. A sensor also has `measures`: `temperature`, `humidity`, `motion`, `contact` or `air`.
-- Where it is: a smart bulb or lamp → `object` = the id of its lamp (`ceiling-light`, `floor-lamp`; add the lamp as an object if it's in the photos and missing). A smart plug → `object` = what it powers (a TV or monitor shows its screen on and off). Blinds → `opening` = the window's id. A door or window sensor → `measures: "contact"` and `opening` = that door or window. Anything else (a sensor on a wall) → `at` and `elevation` (its height).
+- `kind`: `light`, `plug`, `blinds`, `thermostat`, `fan`, `lock` or `sensor`. A sensor also has `measures`: `temperature`, `humidity`, `motion`, `contact` or `air`.
+- Where it is: a smart bulb or lamp → `object` = the id of its lamp (`ceiling-light`, `floor-lamp`; add the lamp as an object if it's in the photos and missing). A smart plug → `object` = what it powers (a TV or monitor shows its screen on and off). Blinds → `opening` = the window's id. A door or window sensor → `measures: "contact"` and `opening` = that door or window. A smart lock → `opening` = its door. A ceiling fan → `at` and `elevation` about 0.3 m below the ceiling; a fan standing on furniture → `object`. Anything else (a sensor on a wall) → `at` and `elevation` (its height).
 - `state` is optional; give what the person told you ("the light is usually on"), otherwise leave it out and sensible defaults are used.
 - Never add devices they didn't mention. If you see something that looks smart in a photo (a thermostat on the wall, a smart speaker), ask before adding it.
 
