@@ -491,6 +491,15 @@ class OverlapAndErrors(unittest.TestCase):
             '"Screen" is 1 m above the floor with nothing under it',
         ])
 
+    def test_floor_area(self):
+        room = {"width": 4, "length": 5, "height": 2.5}
+        objs = [{"type": "wardrobe", "at": [0.5, 0.5], "size": [1, 1, 2], "rot": 0, "elevation": 0},
+                {"type": "rug", "at": [2, 2], "size": [2, 2, 0.01], "rot": 0, "elevation": 0},
+                {"type": "shelf", "at": [3, 3], "size": [1, 1, 0.3], "rot": 0, "elevation": 1.5}]
+        self.assertEqual(twin.floor_area(room, objs), (20.0, 19.0))  # rug and wall shelf leave the floor free
+        l_room = twin.clean_scene(l_scene())[0]["room"]
+        self.assertEqual(twin.floor_area(l_room, [])[0], 17.0)
+
     def test_scale_warnings(self):
         scene = base_scene(
             openings=[{"id": "door", "kind": "door", "wall": "south", "from": 1, "to": 2.3, "top": 2.0}],

@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="560" height="931" viewBox="0 0 560 931" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif">
 <rect width="560" height="931" fill="#faf8f4"/>
 <text x="100" y="44" font-size="22" font-weight="700" fill="#2b2926">Sample room</text>
-<text x="100" y="70" font-size="14" fill="#7a7166">3.6 × 4.2 m · ceiling 2.6 m · sizes estimated</text>
+<text x="100" y="70" font-size="14" fill="#7a7166">3.6 × 4.2 m · ceiling 2.6 m · floor 15.1 m², about 9.7 m² free · sizes estimated</text>
 <polygon points="88.0,153.0 472.0,153.0 472.0,597.0 88.0,597.0" fill="#2b2926"/>
 <polygon points="100,165 460.0,165 460.0,585.0 100,585.0" fill="#efe7da"/>
 <rect x="200.0" y="153.0" width="160.0" height="12.5" fill="#faf8f4"/>

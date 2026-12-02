@@ -190,3 +190,8 @@ Ahmed asked me to keep improving TwinSpace on my own. The list of ideas and thei
   the warning says by about how much. Skill step 8 says to scale the room and everything in it together.
   This targets the 2.5 vs 2.8 m width drift seen in Phase 4. 1 new test (78); no false alarms on the sample,
   Ahmed's room or the test rooms.
+- **Floor area and free floor** (SPEC §7 room panel, §4 floorplan title): "Floor 15.1 m², about 9.7 m² free".
+  Free = grid points not under furniture standing on the floor (rugs and ceiling lights don't count). The grid
+  is 5 cm, coarser for big rooms (≤ ~40 000 points; a 40 × 50 m hall takes 0.3 s in Python). The viewer
+  and twin.py compute it the same way, and the viewer smoke test now checks that they agree for all 11
+  test rooms. 1 new test (79). Sample 15.1/9.7 m², Ahmed's room 12.9/6.5 m².

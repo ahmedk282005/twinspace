@@ -37,7 +37,8 @@ setTimeout(() => {
   const pre = document.createElement('pre');
   pre.id = 'twin-test';
   pre.textContent = JSON.stringify({ ready: !!window.__twinReady, errors: __errors,
-    selected: document.querySelector('#selected') ? document.querySelector('#selected').textContent.length : -1 });
+    selected: document.querySelector('#selected') ? document.querySelector('#selected').textContent.length : -1,
+    room: document.querySelector('#room-info').textContent });
   document.body.appendChild(pre);
 }, 4000);
 </script>"""
@@ -104,6 +105,10 @@ class ViewerSmoke(unittest.TestCase):
                 report = self.run_page(scene)
                 self.assertEqual(report["errors"], [])
                 self.assertTrue(report["ready"], "the 3D view didn't finish loading")
+                # The viewer's floor area matches twin.py's (SPEC: computed the same way).
+                cleaned, _ = twin.clean_scene(scene)
+                area, free = twin.floor_area(cleaned["room"], cleaned["objects"])
+                self.assertIn(f"Floor {twin.fmt(area)} m², about {twin.fmt(free)} m² free", report["room"])
 
 
 if __name__ == "__main__":

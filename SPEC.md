@@ -219,6 +219,8 @@ Runs `check` (stops on errors), then writes `spaces/<name>/twin.html`: `viewer/t
 - The `<title>` contains the placeholder `__TWIN_TITLE__`; `bundle` replaces it with the scene's `name` + " Twin", HTML-escaped (§7).
 - In the inserted JSON, every `<` is written as `\u003c` (still valid JSON), so the scene can't end the script tag early or open an HTML comment. In particular no `</` appears.
 
+**Floor area** (viewer room panel and `floorplan` title, computed the same way): the area of the outline (or rectangle), rounded to 0.1 m². The free part is estimated on a grid with step `max(0.05, ceil(√(width × length / 40 000) × 100) / 100)` m (5 cm, coarser for rooms over 100 m², so at most about 40 000 points), points at the middle of each cell: a grid point inside the room is taken when it lies inside the footprint of an object standing on the floor (elevation ≤ 1 cm), except a `rug` or `ceiling-light`. Free area = free points × step², rounded to 0.1 m².
+
 ### `floorplan <name>`
 
 Runs `check` (stops on errors), then writes `spaces/<name>/floorplan.svg`: a floor plan of the room seen from above, window wall at the top, that opens in any browser and needs no internet. Prints its path.
@@ -226,7 +228,7 @@ Runs `check` (stops on errors), then writes `spaces/<name>/floorplan.svg`: a flo
 - Scale 100 px per metre, with a margin of 0.8 m around the room. Plain SVG, standard library only (built as text, all labels XML-escaped), light background, dark ink.
 - Walls: the room outline (or rectangle) drawn as a 12 cm thick band outside the room edges, like the viewer. Windows: a gap in the band with two thin lines (and the window's `depth` as an outward notch). Doors: a gap; with a `hinge`, the door line and its quarter-circle swing.
 - Furniture: every object's footprint as a rectangle with a thin outline, rugs dashed, things above the floor (elevation > 0) drawn lighter, ceiling lights left out. Each label in the middle of its rectangle when it fits, otherwise left out (the list below the plan names them all).
-- Sizes: each wall's length (walls of 0.5 m or more) written just outside it, beyond any deep window, the room's name and size as a title ("Bedroom · 3.6 × 4.2 m · estimated"), the main walls' names ("North · window wall") beyond the lengths, and a 1 m scale bar.
+- Sizes: each wall's length (walls of 0.5 m or more) written just outside it, beyond any deep window, the room's name and size as a title ("Bedroom · 3.6 × 4.2 m · estimated") with the floor area and free area, the main walls' names ("North · window wall") beyond the lengths, and a 1 m scale bar.
 - A short list under the plan: each object's number and label, matching small numbers in the rectangles.
 
 ---
@@ -311,7 +313,7 @@ One file: HTML, inline CSS, one inline `<script type="module">`. Three.js 0.160.
 - **Sizes** (a toggle): each wall's length ("3.60 m") is written on the floor just inside it, so the twin can be checked against a tape measure or a floor plan. It also shows the ceiling height: a thin vertical line from floor to ceiling with "2.60 m high", standing in the room corner farthest from the camera (so it's always a corner you look into); hidden From above.
 
 **Panels** (right side; below the 3D view on narrow screens)
-- Room: name, `width × length m, ceiling h m` (a room with an `outline` says "4.0 × 5.0 m at its widest, not a rectangle"), a badge `measured`/`estimated`, number of objects and doors/windows, and either "Made from N photos by <model>" or "Sample room, written by hand".
+- Room: name, `width × length m, ceiling h m` (a room with an `outline` says "4.0 × 5.0 m at its widest, not a rectangle"), a badge `measured`/`estimated`, the floor area and how much of it is free ("Floor 15.1 m², about 8.4 m² free", see **Floor area** below), number of objects and doors/windows, and either "Made from N photos by <model>" or "Sample room, written by hand".
 - Selected: click an object (in 3D or in the list) → highlight it and show label, type, size, position in words that name the wall plainly ("1.20 m from the west wall (left of the window), 0.80 m from the window wall"), and which way it faces ("faces the door wall").
 - Objects: the list, clickable.
 - "How sure is this?": the `confidence.notes`.

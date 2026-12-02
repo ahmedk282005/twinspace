@@ -332,6 +332,27 @@ function footprint(o) {
   return o.rot === 90 || o.rot === 270 ? [o.size[1], o.size[0]] : [o.size[0], o.size[1]];
 }
 
+// Floor area and the part not covered by furniture standing on the floor (SPEC §7 Floor area; same as twin.py).
+function floorArea(s) {
+  const pts = s.room.outline, n = pts.length;
+  let area = 0;
+  for (let i = 0; i < n; i++) area += pts[i][0] * pts[(i + 1) % n][1] - pts[(i + 1) % n][0] * pts[i][1];
+  const boxes = s.objects.filter((o) => o.elevation <= 0.01 && o.type !== 'rug' && o.type !== 'ceiling-light').map((o) => {
+    const [fw, fd] = footprint(o);
+    return [o.at[0] - fw / 2, o.at[1] - fd / 2, o.at[0] + fw / 2, o.at[1] + fd / 2];
+  });
+  const step = Math.max(0.05, Math.ceil(Math.sqrt(s.room.width * s.room.length / 40000) * 100) / 100); // at most ~40 000 points
+  let free = 0;
+  for (let i = 0; i < Math.floor(s.room.width / step + 1e-9); i++) {
+    const x = (i + 0.5) * step;
+    for (let j = 0; j < Math.floor(s.room.length / step + 1e-9); j++) {
+      const z = (j + 0.5) * step;
+      if (insideOutline(x, z, pts) && !boxes.some(([a, b, c, d]) => a <= x && x <= c && b <= z && z <= d)) free++;
+    }
+  }
+  return [Math.round(Math.abs(area) / 2 * 10) / 10, Math.round(free * step * step * 10) / 10];
+}
+
 function describe(o, s, words) {
   const [fw, fd] = footprint(o);
   const [x, z] = o.at;
@@ -386,12 +407,14 @@ function fillPanels(s) {
     if (Array.isArray(s.source.plan) && s.source.plan.length) made += ' and a floor plan';
     if (s.source.made_by) made += ' by ' + s.source.made_by;
   }
+  const area = floorArea(s);
   $('#room-info').className = '';
   $('#room-info').innerHTML =
     '<div class="room-name">' + esc(s.name) + '</div>' +
     '<div>' + short(s.room.width) + ' × ' + short(s.room.length) + ' m' + (s.room.isRect ? '' : ' at its widest, not a rectangle') +
     ', ceiling ' + short(s.room.height) + ' m' +
     '<span class="badge">' + s.confidence.room_size + '</span></div>' +
+    '<div>Floor ' + area[0] + ' m², about ' + area[1] + ' m² free</div>' +
     '<div>' + n + (n === 1 ? ' object' : ' objects') + ' · ' + k + (k === 1 ? ' door or window' : ' doors and windows') + '</div>' +
     '<div class="small">' + esc(made) + '</div>';
 

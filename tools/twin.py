@@ -986,6 +986,27 @@ def grow_outline(outline, walls, pad):
     return out
 
 
+def floor_area(room, objects):
+    """Floor area and the part not covered by furniture standing on the floor, in m² (SPEC §4 Floor area)."""
+    W, L = room["width"], room["length"]
+    outline = room.get("outline") or [[0, 0], [W, 0], [W, L], [0, L]]
+    n = len(outline)
+    area = abs(sum(outline[i][0] * outline[(i + 1) % n][1] - outline[(i + 1) % n][0] * outline[i][1] for i in range(n))) / 2
+    boxes = []
+    for o in objects:
+        if o["elevation"] <= 0.01 and o["type"] not in ("rug", "ceiling-light"):
+            fw, fd = footprint(o)
+            boxes.append((o["at"][0] - fw / 2, o["at"][1] - fd / 2, o["at"][0] + fw / 2, o["at"][1] + fd / 2))
+    step, free = max(0.05, math.ceil(math.sqrt(W * L / 40000) * 100) / 100), 0  # at most about 40 000 points
+    for i in range(int(W / step + 1e-9)):
+        x = (i + 0.5) * step
+        for j in range(int(L / step + 1e-9)):
+            z = (j + 0.5) * step
+            if inside_outline(x, z, outline) and not any(a <= x <= c and b <= z <= d for a, b, c, d in boxes):
+                free += 1
+    return round(area, 1), round(free * step * step, 1)
+
+
 def floorplan_svg(scene):
     S, T = 100, 0.12              # pixels per metre, wall thickness in metres
     room = scene["room"]
@@ -1014,8 +1035,9 @@ def floorplan_svg(scene):
     # Title.
     size = f"{fmt(W)} × {fmt(L)} m" + (" at its widest" if room.get("outline") else "")
     parts.append(f'<text x="{ox}" y="44" font-size="22" font-weight="700" fill="{ink}">{esc(scene["name"])}</text>')
+    area, free = floor_area(room, scene["objects"])
     parts.append(f'<text x="{ox}" y="70" font-size="14" fill="{muted}">{esc(size)} · ceiling {fmt(room["height"])} m · '
-                 f'sizes {esc(scene["confidence"]["room_size"])}</text>')
+                 f'floor {fmt(area)} m², about {fmt(free)} m² free · sizes {esc(scene["confidence"]["room_size"])}</text>')
 
     # Walls: the grown outline in wall colour, the room on top.
     parts.append(f'<polygon points="{pts(grow_outline(outline, walls, T))}" fill="{wall_c}"/>')
