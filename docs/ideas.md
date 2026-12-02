@@ -11,7 +11,7 @@ The running list from the improvement loop. **Done** items say where they're log
 | 4 | Deep window openings (`depth` on windows) | Ahmed's room: both windows sit in a thick wall with a deep sill | Done |
 | 5 | Door swing on the floor | Shows the space a door needs; helps planning furniture | Done |
 | 6 | "Stand in the room" eye-level view | Recognising the room is easier from where you'd stand | Done |
-| 7 | Claude takes pictures of the twin and compares them with the photos | The biggest quality lever: Claude can't see its own twin today | **Needs Ahmed**: it would mean `tools/` starting a browser (the viewer loads Three.js from the internet), which CLAUDE.md rules out without asking |
+| 7 | Claude takes pictures of the twin and compares them with the photos | The biggest quality lever: Claude can't see its own twin today | Done (Ahmed: yes): `twin.py look` |
 | 8 | Real tape measurements and a second room for the model tests | Honest accuracy numbers in the README | **Needs Ahmed** |
 | 9 | Angled walls and sloped ceilings (attic rooms) | Remaining shape limits | Later |
 | 10 | `check`: warn when something faces straight into the wall it touches | Catches the "bookcase turned the wrong way" mistake | Done |
