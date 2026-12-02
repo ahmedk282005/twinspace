@@ -83,8 +83,8 @@ twinspace/
 ## Status (update this list as phases finish)
 
 - [x] Phase 1 – viewer + bundle, sample room opens with a double-click (see docs/progress.md)
-- [x] Phase 2 – check/new/prepare + tests (54 tests, see docs/progress.md)
+- [x] Phase 2 – check/new/prepare + tests (see docs/progress.md)
 - [x] Phase 3 – build-twin skill, AGENTS.md, permissions (tested headless, see docs/progress.md)
 - [x] Phase 4 – first real twin (Ahmed's room) + skill improvements (see docs/progress.md)
 - [x] Phase 5 – README, model tests, public under MIT (open for later: tape measurements and a second room for the model tests)
-- [ ] Phase 6 – rooms that aren't rectangles (`room.outline`, see PROMPTS.md)
+- [x] Phase 6 – rooms that aren't rectangles (`room.outline`, see docs/progress.md)

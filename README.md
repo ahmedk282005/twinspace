@@ -53,7 +53,7 @@ That's one room so far, so take it as a first impression. In Claude Code you pic
 
 ## Limits
 
-- **Rectangular rooms only**, one room per twin. An L-shaped room or a sloped ceiling is drawn as a plain box.
+- **Straight walls only**, one room per twin. L-shaped rooms, niches and chimney breasts work, but angled walls and sloped ceilings (attic rooms) are simplified to the nearest shape with straight walls. A floor plan helps Claude get an unusual shape right.
 - **Sizes are estimates** unless you give a measurement or a floor plan.
 - **Furniture is drawn simply:** a bed looks like a bed and a wardrobe like a wardrobe, but not like *your* bed. Small things (clothes, cables, things on the desk) are left out.
 - **The 3D view needs internet** to load its drawing library.

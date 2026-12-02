@@ -71,10 +71,11 @@ Tell them: "I'm looking at your photos now. This takes a minute or two."
 View **every** file that `prepare` listed, including the floor plan files. Then, before writing anything, make an inventory for yourself (don't show it unless it helps):
 
 1. **Which wall is north.** North is the wall with the main window. No window: the wall opposite the door. Neither helps: the wall in the first photo. This has nothing to do with the compass. Note which photo shows which wall.
-2. **Doors and windows** on each wall, with rough positions along the wall.
-3. **Furniture** along each wall and in the middle, **counted once across all photos**. The same wardrobe seen in three photos is one wardrobe. Use fixed things (window, door, radiator, corners) to match photos to each other.
-4. **Sizes.** Start from a measurement or floor plan if there is one. Otherwise use known sizes: a door is about 0.9 × 2.05 m, a single bed about 0.9 × 2.0 m, a double bed about 1.4–1.6 × 2.0 m, a desk is 0.75 m high, a ceiling about 2.5 m, a light switch about 1.05 m high, a kitchen counter 0.9 m high and 0.6 m deep. Make sizes agree across photos: if the bed fills the wall under the window, the wall can't be shorter than the bed.
-5. **What you couldn't see** and had to guess.
+2. **The room's shape.** Most rooms are rectangles. Look for corners that aren't on the four outer sides: an L-shape, a window niche or alcove at least 20 cm deep, a chimney breast or pillar against a wall, a corner cut off by a cupboard built into the wall. Those need an `outline` (step 7). Smaller bumps aren't worth drawing; mention them in the notes. If the room isn't a rectangle and they haven't given a floor plan, ask once whether they have one: the shape is much easier to get right from a plan.
+3. **Doors and windows** on each wall, with rough positions along the wall.
+4. **Furniture** along each wall and in the middle, **counted once across all photos**. The same wardrobe seen in three photos is one wardrobe. Use fixed things (window, door, radiator, corners) to match photos to each other.
+5. **Sizes.** Start from a measurement or floor plan if there is one. Otherwise use known sizes: a door is about 0.9 × 2.05 m, a single bed about 0.9 × 2.0 m, a double bed about 1.4–1.6 × 2.0 m, a desk is 0.75 m high, a ceiling about 2.5 m, a light switch about 1.05 m high, a kitchen counter 0.9 m high and 0.6 m deep. Make sizes agree across photos: if the bed fills the wall under the window, the wall can't be shorter than the bed.
+6. **What you couldn't see** and had to guess.
 
 **With a floor plan:** find this room on it. A plan of a whole home shows many rooms, so ask if it's unclear which one is theirs. Take the room's width and length and the positions of doors and windows from the plan: they beat any estimate from photos. Read the printed measurements carefully. Plans often give them in cm or as "3,62". Then scale the furniture from those walls. Furniture still comes from the photos, because plans often show none or show old furniture. If the plan and the photos disagree (a door missing, a wall moved), trust the photos for what exists and say so in the notes. A north arrow on the plan doesn't change which wall is "north" here: it's still the window wall.
 
@@ -99,6 +100,22 @@ Write `spaces/<name>/scene.json`. The full format is in `SPEC.md` §2–§3. The
   "source": { "photos": ["IMG_0412.jpg"], "measurements": "none", "made_by": "Claude …", "made_at": "2026-12-01T21:00:00+01:00" }
 }
 ```
+
+**Rooms that aren't rectangles:** add `outline` to `room`: the floor's corners `[x, z]` in order around the room, every wall running exactly north–south or east–west, without repeating the first corner. The smallest x and the smallest z must both be 0. `width` and `length` are then the outline's overall size. Walls are numbered: wall `i` runs from corner `i` to corner `i + 1` (the last one back to corner 0). A door or window on any wall other than the longest one facing a direction gives `wall` as that **number**; `from`/`to` stay room coordinates (x along walls that run east–west, z along walls that run north–south). Two examples:
+
+```json
+"room": { "width": 4.0, "length": 5.0, "height": 2.5,
+          "outline": [[0, 0], [4.0, 0], [4.0, 3.0], [2.5, 3.0], [2.5, 5.0], [0, 5.0]] }
+```
+An L-shape missing its south-east part. Wall 2 is the step at z = 3, wall 3 the short east side at x = 2.5.
+
+```json
+"room": { "width": 3.1, "length": 4.6, "height": 2.5,
+          "outline": [[0.3, 0], [3.1, 0], [3.1, 4.6], [0.3, 4.6], [0.3, 0.9], [0, 0.9], [0, 0.3], [0.3, 0.3]] }
+```
+A window niche 0.3 m deep in the west wall, between z = 0.3 and z = 0.9: the main west wall is at x = 0.3, and the niche's back wall (wall 5, at x = 0) holds the window: `{ "kind": "window", "wall": 5, "from": 0.3, "to": 0.9, … }`. Furniture against the main west wall has `x = 0.3 + d / 2`.
+
+`"wall": "north"` still works and means the longest wall facing north. `check` tells you when furniture sticks out of the outline.
 
 **The room's coordinates (in metres):**
 - `width` = length of the north (window) wall. `length` = length of the west wall.

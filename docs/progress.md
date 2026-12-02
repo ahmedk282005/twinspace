@@ -109,3 +109,28 @@ Open (Ahmed, later): tape measurements and the kitchen for the model tests.
 
 Published (2026-12-02): MIT license added, history checked (no private email, secrets or private rooms), repo made
 public on GitHub.
+
+## Phase 6 – rooms that aren't rectangles (2026-12-02)
+
+Ahmed asked why rooms had to be rectangles and agreed to this phase.
+
+1. **SPEC first:** optional `room.outline` (corners, straight north–south/east–west walls, numbered walls),
+   doors and windows on wall numbers, "north" = the longest wall facing north. Angled walls and sloped
+   ceilings stay out (listed under "Later" in PROMPTS.md).
+2. **`check`:** cleans the outline (closing corner removed, crooked walls under 2 cm straightened, dropped
+   with a reason for <4 corners, angled walls, walls under 5 cm, crossing or folding walls, not starting at
+   0); sets width/length from it; removes an outline that is just the rectangle (mapping wall numbers to
+   names); openings by number or name; "sticks out of the room" warning (7 × 7 point grid); wall-gap now
+   measures to the nearest wall behind the object. 11 new tests, 66 in total.
+3. **Viewer:** one code path for every room. Floor and plinth extruded from the outline (plinth grown
+   outward wall by wall), one wall per outline wall, corners closed (east–west walls lengthened at outside
+   corners, shortened at inside ones), labels on the main wall facing each way, positions described by the
+   nearest wall, "at its widest, not a rectangle" in the room panel. Short walls (<1 m) are hidden with both
+   neighbours so a niche side never stands alone. Checked with screenshots of an L-shaped room and a room
+   with a window niche from the south-east and north-west, with selections, and the sample room (unchanged).
+4. **Skill:** step 6 inventory now includes the room's shape (and asks for a floor plan if it isn't a
+   rectangle); step 7 explains `outline` with two examples. Headless Opus run on Ahmed's photos: 116 s,
+   0 prompts. It noticed that both windows sit in deep wall openings and, correctly, kept the walls flat
+   (those are thick walls, not floor-level niches) and said so in the notes. Room 2.5 × 4.5 m this time
+   (2.8 × 4.6 before): the width varies between runs without a measurement.
+5. README limits updated.
