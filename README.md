@@ -2,7 +2,7 @@
 
 **Drop photos of your room into a folder, ask Claude, and get a 3D twin you can turn, click and share as one file.**
 
-![The sample room in TwinSpace](docs/sample-room.png)
+![The sample room in TwinSpace, in the evening with its smart devices](docs/sample-room.png)
 
 *The sample room that comes with TwinSpace, with **Sizes** on and the bed selected. Your twin looks like this, but it's your room.*
 

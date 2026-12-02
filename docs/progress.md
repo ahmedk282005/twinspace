@@ -295,3 +295,6 @@ Plan in PROMPTS.md Phase 7; contract in SPEC §3 `devices`, §4, §5 step 7b, §
   there's a motion sensor and a light; remembered; Reset devices turns it off). Checked with Chrome's sped-up
   clock: Evening on, automation on, All lights off → the next motion turned the light back on and Activity
   shows "Motion: lights on". The smoke test presses the switch.
+- **README pictures** now show the devices (the sample in Evening with the blinds half down; the floor plan with
+  device markers). Checked the viewer at a true phone width (390 px frame; headless Chrome lays a 400 px window
+  out at 500 px): header buttons wrap, the device rows and routines fit, nothing sticks out.
