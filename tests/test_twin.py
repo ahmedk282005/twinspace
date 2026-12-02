@@ -631,6 +631,16 @@ class FloorplanTests(TempSpaces):
         rects = [r for r in root.iter(self.SVG + "rect") if r.get("class") == "obj"]
         self.assertEqual(len(rects), sum(o["type"] != "ceiling-light" for o in sample["objects"]))
 
+    def test_devices_get_markers_and_a_list(self):
+        sample = json.loads(SAMPLE.read_text())
+        text, root = self.plan(sample)
+        marks = [c for c in root.iter(self.SVG + "circle") if c.get("class") == "dev"]
+        self.assertEqual(len(marks), len(sample["devices"]))
+        self.assertIn("Devices (pretend for now)", text)
+        self.assertIn("Door sensor", "".join(root.itertext()))
+        _, root = self.plan(base_scene(objects=[obj()]))
+        self.assertFalse([c for c in root.iter(self.SVG + "circle") if c.get("class") == "dev"])
+
     def test_labels_are_escaped(self):
         nasty = '</svg><script>alert(1)</script> & "x"'
         text, root = self.plan(base_scene(name=nasty, objects=[obj(label=nasty)]))

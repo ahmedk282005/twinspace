@@ -285,3 +285,6 @@ Plan in PROMPTS.md Phase 7; contract in SPEC §3 `devices`, §4, §5 step 7b, §
   one Activity line and announces each device change.
 - **Light colour** (#26): Warm / Neutral / Cool on a selected light. The smoke test presses every routine
   and colour. Screenshot checked: Good night in Evening, with the light set to Cool.
+- **Devices on the floor plan** (#24): lettered yellow markers at each device's place (moved aside instead of
+  covering a number) and a "Devices (pretend for now)" list under the objects. Test added (95). Checked by
+  rendering the sample's plan.

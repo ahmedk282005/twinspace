@@ -1,5 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="560" height="951" viewBox="0 0 560 951" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif">
-<rect width="560" height="951" fill="#faf8f4"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="560" height="1113" viewBox="0 0 560 1113" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif">
+<rect width="560" height="1113" fill="#faf8f4"/>
 <text x="100" y="44" font-size="22" font-weight="700" fill="#2b2926">Sample room</text>
 <text x="100" y="70" font-size="14" fill="#7a7166">3.6 × 4.2 m · ceiling 2.6 m · sizes estimated</text>
 <text x="100" y="90" font-size="14" fill="#7a7166">Floor 15.1 m², about 9.7 m² free</text>
@@ -43,6 +43,20 @@
 <text x="125.0" y="214.0" font-size="11" font-weight="600" text-anchor="middle" fill="#2b2926">10</text>
 <text x="280.0" y="197.0" font-size="11" font-weight="600" text-anchor="middle" fill="#2b2926">1</text>
 <text x="115.0" y="314.0" font-size="11" font-weight="600" text-anchor="middle" fill="#2b2926">3</text>
+<circle class="dev" cx="280.0" cy="395.0" r="9" fill="#f3c66b" stroke="#2b2926" stroke-width="1.2"/>
+<text x="280.0" y="399.0" font-size="10" font-weight="700" text-anchor="middle" fill="#2b2926">A</text>
+<circle class="dev" cx="115.0" cy="330.0" r="9" fill="#f3c66b" stroke="#2b2926" stroke-width="1.2"/>
+<text x="115.0" y="334.0" font-size="10" font-weight="700" text-anchor="middle" fill="#2b2926">B</text>
+<circle class="dev" cx="280.0" cy="223.0" r="9" fill="#f3c66b" stroke="#2b2926" stroke-width="1.2"/>
+<text x="280.0" y="227.0" font-size="10" font-weight="700" text-anchor="middle" fill="#2b2926">C</text>
+<circle class="dev" cx="395.0" cy="587.0" r="9" fill="#f3c66b" stroke="#2b2926" stroke-width="1.2"/>
+<text x="395.0" y="591.0" font-size="10" font-weight="700" text-anchor="middle" fill="#2b2926">D</text>
+<circle class="dev" cx="280.0" cy="253.0" r="9" fill="#f3c66b" stroke="#2b2926" stroke-width="1.2"/>
+<text x="280.0" y="257.0" font-size="10" font-weight="700" text-anchor="middle" fill="#2b2926">E</text>
+<circle class="dev" cx="460.0" cy="445.0" r="9" fill="#f3c66b" stroke="#2b2926" stroke-width="1.2"/>
+<text x="460.0" y="449.0" font-size="10" font-weight="700" text-anchor="middle" fill="#2b2926">F</text>
+<circle class="dev" cx="455.0" cy="600.0" r="9" fill="#f3c66b" stroke="#2b2926" stroke-width="1.2"/>
+<text x="455.0" y="604.0" font-size="10" font-weight="700" text-anchor="middle" fill="#2b2926">G</text>
 <text x="280.0" y="163.0" font-size="11" font-weight="600" text-anchor="middle" fill="#2b2926">3.6 m</text>
 <text x="280.0" y="141.0" font-size="12" font-weight="400" text-anchor="middle" fill="#7a7166">North · window wall</text>
 <text x="486.0" y="399.0" font-size="11" font-weight="600" text-anchor="middle" fill="#2b2926" transform="rotate(-90 486.0 395.0)">4.2 m</text>
@@ -65,4 +79,12 @@
 <text x="100" y="857.0" font-size="12" fill="#2b2926"><tspan font-weight="600">8</tspan>  Bookshelf <tspan fill="#7a7166">(shelf)</tspan></text>
 <text x="100" y="875.0" font-size="12" fill="#2b2926"><tspan font-weight="600">9</tspan>  Rug <tspan fill="#7a7166">(rug)</tspan></text>
 <text x="100" y="893.0" font-size="12" fill="#2b2926"><tspan font-weight="600">10</tspan>  Plant in the corner <tspan fill="#7a7166">(plant)</tspan></text>
+<text x="100" y="935.0" font-size="12" font-weight="700" fill="#2b2926">Devices (pretend for now)</text>
+<text x="100" y="953.0" font-size="12" fill="#2b2926"><tspan font-weight="600">A</tspan>  Ceiling light <tspan fill="#7a7166">(light)</tspan></text>
+<text x="100" y="971.0" font-size="12" fill="#2b2926"><tspan font-weight="600">B</tspan>  Desk plug <tspan fill="#7a7166">(smart plug)</tspan></text>
+<text x="100" y="989.0" font-size="12" fill="#2b2926"><tspan font-weight="600">C</tspan>  Window blinds <tspan fill="#7a7166">(blinds)</tspan></text>
+<text x="100" y="1007.0" font-size="12" fill="#2b2926"><tspan font-weight="600">D</tspan>  Door sensor <tspan fill="#7a7166">(contact sensor)</tspan></text>
+<text x="100" y="1025.0" font-size="12" fill="#2b2926"><tspan font-weight="600">E</tspan>  Radiator thermostat <tspan fill="#7a7166">(thermostat)</tspan></text>
+<text x="100" y="1043.0" font-size="12" fill="#2b2926"><tspan font-weight="600">F</tspan>  Temperature sensor <tspan fill="#7a7166">(temperature sensor)</tspan></text>
+<text x="100" y="1061.0" font-size="12" fill="#2b2926"><tspan font-weight="600">G</tspan>  Motion sensor <tspan fill="#7a7166">(motion sensor)</tspan></text>
 </svg>

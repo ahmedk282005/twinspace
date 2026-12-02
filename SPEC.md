@@ -286,6 +286,7 @@ Runs `check` (stops on errors), then writes `spaces/<name>/floorplan.svg`: a flo
 - Furniture: every object's footprint as a rectangle with a thin outline, rugs dashed, things above the floor (elevation > 0) drawn lighter, ceiling lights left out. Each label in the middle of its rectangle when it fits, otherwise left out (the list below the plan names them all).
 - Sizes: each wall's length (walls of 0.5 m or more) written just outside it, beyond any deep window, the room's name and size as a title ("Bedroom · 3.6 × 4.2 m · estimated") with the floor area and free area, the main walls' names ("North · window wall") beyond the lengths, and a 1 m scale bar.
 - A short list under the plan: each object's number and label, matching small numbers in the rectangles.
+- Smart devices (when the scene has any): a small yellow circle with a letter (A, B, C…) at each device's place seen from above (on a door or window: just inside its middle, several on one opening side by side; on an object: its centre; otherwise `at`), moved aside when it would sit on another marker or number, and a second list "Devices" under the objects: letter, label and kind in words ("Temperature sensor").
 
 ---
 

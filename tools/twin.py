@@ -1260,7 +1260,8 @@ def floorplan_svg(scene):
              for i in range(len(walls))]
     extra = max(reach) - T
     ox, oy = round(100 + extra * S), round(185 + extra * S)   # where x = 0, z = 0 lands
-    list_h = 36 + 18 * len(objects)
+    devices = scene.get("devices", [])
+    list_h = 36 + 18 * len(objects) + (36 + 18 * len(devices) if devices else 0)
     width, height = max(int(W * S + 2 * ox), 560), int(L * S + oy + 130 + extra * S + list_h)
     X = lambda x: round(ox + x * S, 1)
     Y = lambda z: round(oy + z * S, 1)
@@ -1360,6 +1361,30 @@ def floorplan_svg(scene):
         else:
             parts.append(f'<text x="{cx}" y="{cz + 4}" font-size="11" font-weight="600" text-anchor="middle" fill="{ink}">{n}</text>')
 
+    # Smart devices: a lettered marker at each one's place.
+    letter = lambda k: chr(65 + k % 26) + ("" if k < 26 else str(k // 26 + 1))
+    by_id = {o["id"]: o for o in scene["objects"]}
+    on_opening = {}
+    for k, d in enumerate(devices):
+        if "opening" in d:
+            o = next(o for o in scene["openings"] if o["id"] == d["opening"])
+            wl = walls[wall_of(o)]
+            nx, nz = NORMALS[wl["side"]]
+            m = on_opening.get(d["opening"], 0)
+            on_opening[d["opening"]] = m + 1
+            along = (o["from"] + o["to"]) / 2 + 0.25 * m
+            x, z = (along, wl["fixed"] - nz * 0.18) if wl["axis"] == "x" else (wl["fixed"] - nx * 0.18, along)
+        elif "object" in d:
+            x, z = by_id[d["object"]]["at"]
+        else:
+            x, z = d["at"]
+        cx, cz = X(x), Y(z)
+        while any(abs(cx - px) < 18 and abs(cz - pz) < 18 for px, pz in placed):
+            cz += 20
+        placed.append((cx, cz))
+        parts.append(f'<circle class="dev" cx="{cx}" cy="{cz}" r="9" fill="#f3c66b" stroke="{ink}" stroke-width="1.2"/>')
+        parts.append(f'<text x="{cx}" y="{cz + 4}" font-size="10" font-weight="700" text-anchor="middle" fill="{ink}">{letter(k)}</text>')
+
     # Wall lengths just outside each wall, and the main walls' names beyond them.
     has = lambda i, kind: any(wall_of(o) == i and o["kind"] == kind for o in scene["openings"])
     for i, wl in enumerate(walls):
@@ -1391,6 +1416,12 @@ def floorplan_svg(scene):
     for i, o in enumerate(objects):
         parts.append(f'<text x="{ox}" y="{ly + 18 * i}" font-size="12" fill="{ink}"><tspan font-weight="600">{i + 1}</tspan>'
                      f'  {esc(o["label"])} <tspan fill="{muted}">({esc(o["type"])})</tspan></text>')
+    if devices:
+        dy = ly + 18 * len(objects) + 24
+        parts.append(f'<text x="{ox}" y="{dy}" font-size="12" font-weight="700" fill="{ink}">Devices (pretend for now)</text>')
+        for k, d in enumerate(devices):
+            parts.append(f'<text x="{ox}" y="{dy + 18 * (k + 1)}" font-size="12" fill="{ink}"><tspan font-weight="600">{letter(k)}</tspan>'
+                         f'  {esc(d["label"])} <tspan fill="{muted}">({esc(DEVICE_WORDS[d.get("measures") or d["kind"]].lower())})</tspan></text>')
     parts.append("</svg>")
     return "\n".join(parts) + "\n"
 
