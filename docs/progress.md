@@ -212,3 +212,9 @@ Ahmed asked me to keep improving TwinSpace on my own. The list of ideas and thei
   The smoke test caught a startup-order bug when opening with `#plan`; it's fixed and the test passes.
 - AGENTS.md and SPEC §9 list the viewer smoke test and the new checks.
 - **Escape clears the selection** (SPEC §7); the smoke test presses it.
+- **End-to-end check with all new warnings** (headless `claude -p`, Opus 5.5, Ahmed's 9 photos, no
+  measurement, local test space deleted afterwards): the twin came out with the same layout as Ahmed's
+  room, 2.8 × 4.3 m (his earlier runs: 2.8 × 4.6 m). The model used `depth` for both deep windows and
+  set a door `hinge`. It fixed the one warning (pull-up tower in the door's swing) by itself, with a
+  sensible reason, and mentioned the floor plan. No false alarms from the facing, scale, reach or
+  resting warnings.
