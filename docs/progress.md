@@ -195,3 +195,6 @@ Ahmed asked me to keep improving TwinSpace on my own. The list of ideas and thei
   is 5 cm, coarser for big rooms (≤ ~40 000 points; a 40 × 50 m hall takes 0.3 s in Python). The viewer
   and twin.py compute it the same way, and the viewer smoke test now checks that they agree for all 11
   test rooms. 1 new test (79). Sample 15.1/9.7 m², Ahmed's room 12.9/6.5 m².
+- **Links to a view** (SPEC §7): `twin.html#plan` / `#inside` opens in that view; the buttons keep the
+  address in step (replaceState, skipped silently where not allowed). Checked in headless Chrome
+  (open with #plan → From above pressed; Inside → #inside; Reset → no hash), plus a new smoke-test case.

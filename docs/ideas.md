@@ -20,4 +20,4 @@ The running list from the improvement loop. **Done** items say where they're log
 | 13 | Ceiling height shown with Sizes | The one size that wasn't visible | Done |
 | 14 | `check`: scale warning from doors and beds | Unmeasured rooms drift in size; standard-size things catch it | Done |
 | 15 | Free floor area in the room panel | "How much space is left?" is the first question people ask | Done |
-| 16 | A link can open a view (`twin.html#plan`, `#inside`) | Send someone straight to the floor plan | Next |
+| 16 | A link can open a view (`twin.html#plan`, `#inside`) | Send someone straight to the floor plan | Done |

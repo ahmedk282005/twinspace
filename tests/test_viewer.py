@@ -85,15 +85,15 @@ def scenes():
 
 @unittest.skipUnless(ENABLED, "set TWIN_VIEWER_TESTS=1 (needs Google Chrome and internet)")
 class ViewerSmoke(unittest.TestCase):
-    def run_page(self, scene):
+    def run_page(self, scene, hash="", probe=None):
         cleaned, _ = twin.clean_scene(scene)
-        page = twin.render(twin.TEMPLATE.read_text(encoding="utf-8"), cleaned).replace("</body>", PROBE + "</body>")
+        page = twin.render(twin.TEMPLATE.read_text(encoding="utf-8"), cleaned).replace("</body>", (probe or PROBE) + "</body>")
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "twin.html"
             path.write_text(page, encoding="utf-8")
             out = subprocess.run([CHROME, "--headless=new", "--disable-gpu-sandbox", "--use-angle=swiftshader",
                                   "--enable-unsafe-swiftshader", "--window-size=1200,800", "--virtual-time-budget=15000",
-                                  "--dump-dom", path.as_uri()], capture_output=True, text=True, timeout=120).stdout
+                                  "--dump-dom", path.as_uri() + hash], capture_output=True, text=True, timeout=120).stdout
         start = out.find('<pre id="twin-test">')
         self.assertNotEqual(start, -1, "the probe never reported (page hung?)")
         text = out[start + len('<pre id="twin-test">'):out.find("</pre>", start)]
@@ -109,6 +109,14 @@ class ViewerSmoke(unittest.TestCase):
                 cleaned, _ = twin.clean_scene(scene)
                 area, free = twin.floor_area(cleaned["room"], cleaned["objects"])
                 self.assertIn(f"Floor {twin.fmt(area)} m², about {twin.fmt(free)} m² free", report["room"])
+
+
+    def test_link_opens_a_view(self):
+        probe = PROBE.replace("for (const id of ['plan', 'sizes', 'inside', 'plan', 'reset', 'sizes', 'inside', 'reset']) document.getElementById(id).click();",
+                              "__errors.push(...[document.getElementById('plan').getAttribute('aria-pressed') === 'true' ? [] : ['#plan not opened']].flat());")
+        self.assertNotEqual(probe, PROBE)
+        report = self.run_page(scenes()["sample"], hash="#plan", probe=probe)
+        self.assertEqual(report["errors"], [])
 
 
 if __name__ == "__main__":

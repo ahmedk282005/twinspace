@@ -1200,9 +1200,18 @@ async function start3D(s) {
     }
     updateCutaway();
   }
-  const homeView = () => setView('home');
-  $('#plan').addEventListener('click', () => setView(viewMode === 'plan' ? 'home' : 'plan'));
-  $('#inside').addEventListener('click', () => setView(viewMode === 'inside' ? 'home' : 'inside'));
+  // A link can open a view: twin.html#plan or twin.html#inside. The address follows the view, so a copied
+  // link opens the same view. (Some places, like a preview, don't allow changing the address: then it doesn't.)
+  const viewFromHash = () => (location.hash === '#plan' || location.hash === '#inside' ? location.hash.slice(1) : 'home');
+  function showView(mode) {
+    setView(mode);
+    try {
+      if (viewFromHash() !== mode) history.replaceState(null, '', mode === 'home' ? location.pathname + location.search : '#' + mode);
+    } catch (e) { /* address can't be changed here */ }
+  }
+  addEventListener('hashchange', () => setView(viewFromHash()));
+  $('#plan').addEventListener('click', () => showView(viewMode === 'plan' ? 'home' : 'plan'));
+  $('#inside').addEventListener('click', () => showView(viewMode === 'inside' ? 'home' : 'inside'));
 
   function resize() {
     const w = stage.clientWidth, h = stage.clientHeight;
@@ -1213,9 +1222,9 @@ async function start3D(s) {
     camera.updateProjectionMatrix();
   }
   resize();
-  homeView();
+  setView(viewFromHash());
   new ResizeObserver(resize).observe(stage);
-  $('#reset').addEventListener('click', homeView);
+  $('#reset').addEventListener('click', () => showView('home'));
 
   // ---- selection ----
   const accent = new THREE.Color('#d08a2e');
