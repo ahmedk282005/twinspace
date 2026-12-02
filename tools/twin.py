@@ -708,6 +708,33 @@ def wall_gap_warnings(objects, room, warn):
                  f'if it stands against it, set "at" to [{fmt(r3(at[0]))}, {fmt(r3(at[1]))}]')
 
 
+NEEDS_SUPPORT = {"monitor", "box", "plant"}
+
+
+def resting_warnings(objects, warn):
+    """Things placed on furniture should sit on its top, not float above it or sink into it."""
+    def contains(o, x, z):
+        fw, fd = footprint(o)
+        return abs(x - o["at"][0]) <= fw / 2 + 1e-9 and abs(z - o["at"][1]) <= fd / 2 + 1e-9
+    for o in objects:
+        if o["elevation"] <= 0.001 or o["type"] == "ceiling-light":
+            continue
+        x, z = o["at"]
+        bottom = o["elevation"]
+        below = [q for q in objects if q is not o and q["type"] not in ("ceiling-light", "rug")
+                 and contains(q, x, z) and q["elevation"] + q["size"][2] <= bottom + 0.15 + 1e-9]
+        if not below:
+            if o["type"] in NEEDS_SUPPORT:
+                warn(f'"{o["label"]}" is {fmt(r3(bottom))} m above the floor with nothing under it')
+            continue
+        q = max(below, key=lambda q: q["elevation"] + q["size"][2])
+        top = r3(q["elevation"] + q["size"][2])
+        gap = bottom - top
+        if 0.01 <= abs(gap) + 1e-9 <= 0.15:
+            how = f"floats {round(gap * 100)} cm above" if gap > 0 else f"sinks {round(-gap * 100)} cm into"
+            warn(f'"{o["label"]}" {how} "{q["label"]}"; to sit on it, set "elevation" to {fmt(top)}')
+
+
 def clean_scene(scene):
     """Clean a scene as SPEC §4 says. Returns (cleaned scene, warnings). Raises Fail on errors."""
     if not isinstance(scene, dict):
@@ -723,6 +750,7 @@ def clean_scene(scene):
         raise Fail("The scene has no furniture and no doors or windows, so there's nothing to show.")
     overlap_warnings(objects, warn)
     wall_gap_warnings(objects, room, warn)
+    resting_warnings(objects, warn)
 
     conf = scene.get("confidence") if isinstance(scene.get("confidence"), dict) else {}
     room_size = conf.get("room_size")

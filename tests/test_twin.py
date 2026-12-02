@@ -429,6 +429,21 @@ class OverlapAndErrors(unittest.TestCase):
         self.assertEqual(gaps, ['"Wardrobe" has its back 8 cm from the west wall; if it stands against it, set "at" to [0.3, 3.7]'])
         self.assertEqual(s["objects"][0]["at"], [0.38, 3.7])  # not changed
 
+    def test_resting_warning(self):
+        _, w = clean(base_scene(objects=[
+            obj(id="desk", type="desk", label="Desk", at=[1, 1], size=[1.4, 0.7, 0.75]),
+            obj(id="monitor", type="monitor", label="Monitor", at=[1, 0.9], size=[0.6, 0.2, 0.4], elevation=0.79),
+            obj(id="lamp", type="box", label="Box", at=[1.3, 1.1], size=[0.2, 0.2, 0.2], elevation=0.72),
+            obj(id="ok", type="plant", label="Plant", at=[0.6, 1], size=[0.2, 0.2, 0.3], elevation=0.75),
+            obj(id="float", type="monitor", label="Screen", at=[3, 4], size=[0.6, 0.2, 0.4], elevation=1),
+            obj(id="tv", type="tv", label="TV", at=[3, 0.1], size=[1, 0.1, 0.6], elevation=1.2),
+        ]))
+        self.assertEqual([x for x in w if "floats" in x or "sinks" in x or "nothing under" in x], [
+            '"Monitor" floats 4 cm above "Desk"; to sit on it, set "elevation" to 0.75',
+            '"Box" sinks 3 cm into "Desk"; to sit on it, set "elevation" to 0.75',
+            '"Screen" is 1 m above the floor with nothing under it',
+        ])
+
     def test_empty_scene_is_an_error(self):
         with self.assertRaises(twin.Fail):
             clean(base_scene())

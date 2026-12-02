@@ -145,3 +145,7 @@ Ahmed asked me to keep improving TwinSpace on my own. The list of ideas and thei
   hidden, sizes on. Sizes: each wall's length on the floor just inside it. Reset view leaves the view
   from above. Checked with screenshots: sample room and L-shaped room from above, sizes in 3D, phone width
   (500 px). README and skill step 10 mention both.
+- **Resting warning** (SPEC §4): `check` warns when something above the floor floats 1–15 cm above or sinks
+  into the furniture under it, giving the right `elevation`, and when a monitor, box or plant hangs in the
+  air with nothing under it. Wall-mounted things (TV, shelf) aren't flagged. 1 new test (66). The sample
+  and Ahmed's room pass without warnings.
