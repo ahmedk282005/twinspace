@@ -64,7 +64,8 @@ TYPES = {
     "tv": [1.2, 0.1, 0.7], "monitor": [0.6, 0.2, 0.45], "floor-lamp": [0.35, 0.35, 1.6],
     "ceiling-light": [0.4, 0.4, 0.08], "radiator": [1.2, 0.1, 0.6], "plant": [0.4, 0.4, 1.0],
     "rug": [1.6, 1.0, 0.01], "box": [0.5, 0.4, 0.4], "appliance": [0.6, 0.6, 0.85],
-    "sink": [0.6, 0.45, 0.85], "kitchen-counter": [1.8, 0.6, 0.9], "other": [0.5, 0.5, 0.5],
+    "sink": [0.6, 0.45, 0.85], "kitchen-counter": [1.8, 0.6, 0.9], "lamp": [0.3, 0.3, 0.5],
+    "fan": [0.4, 0.35, 1.1], "speaker": [0.2, 0.2, 0.3], "other": [0.5, 0.5, 0.5],
 }
 NOT_IN_OVERLAP = {"rug", "chair", "ceiling-light"}
 
@@ -695,7 +696,7 @@ def overlap_warnings(objects, warn):
                 warn(f'"{p["label"]}" and "{q["label"]}" overlap by {dx * dz:.2f} m²')
 
 
-FREE_STANDING = {"rug", "chair", "ceiling-light", "plant", "floor-lamp", "table", "coffee-table", "armchair", "box"}
+FREE_STANDING = {"rug", "chair", "ceiling-light", "plant", "floor-lamp", "table", "coffee-table", "armchair", "box", "lamp", "fan"}
 BACK = {0: ("z", -1), 90: ("x", -1), 180: ("z", 1), 270: ("x", 1)}  # axis and direction the back points to
 
 
@@ -746,7 +747,7 @@ def wall_gap_warnings(objects, room, warn):
                  f'if it stands against it, set "at" to [{fmt(r3(at[0]))}, {fmt(r3(at[1]))}]')
 
 
-NO_FRONT = {"rug", "plant", "ceiling-light", "box", "floor-lamp", "table", "coffee-table", "other", "fitness"}
+NO_FRONT = {"rug", "plant", "ceiling-light", "box", "floor-lamp", "table", "coffee-table", "other", "fitness", "lamp"}
 FACING_AWAY = {"north": 0, "west": 90, "south": 180, "east": 270}  # rot that faces away from that wall
 
 
@@ -861,7 +862,7 @@ def reach_warnings(openings, objects, room, warn):
              f"check that no furniture stands across the room")
 
 
-NEEDS_SUPPORT = {"monitor", "box", "plant"}
+NEEDS_SUPPORT = {"monitor", "box", "plant", "lamp"}
 
 # Things with a standard size, to catch a whole room drawn too big or too small (SPEC §4).
 # kind, what is measured, usual range in metres, the middle of that range
@@ -916,10 +917,10 @@ def resting_warnings(objects, warn):
 # devices: smart devices you can use in the twin (SPEC §3 devices, §4)
 # ---------------------------------------------------------------------------
 
-DEVICE_KINDS = ["light", "plug", "blinds", "thermostat", "fan", "lock", "sensor"]
+DEVICE_KINDS = ["light", "plug", "blinds", "thermostat", "fan", "lock", "speaker", "sensor"]
 SENSOR_MEASURES = ["temperature", "humidity", "motion", "contact", "air"]
 DEVICE_WORDS = {"light": "Light", "plug": "Smart plug", "blinds": "Blinds", "thermostat": "Thermostat", "fan": "Fan",
-                "lock": "Smart lock",
+                "lock": "Smart lock", "speaker": "Speaker",
                 "temperature": "Temperature sensor", "humidity": "Humidity sensor", "motion": "Motion sensor",
                 "contact": "Contact sensor", "air": "Air quality sensor"}
 MAX_DEVICES = 50
@@ -936,7 +937,11 @@ DEVICE_STATES = {
     "contact": {"open": ("bool", False)},
     "fan": {"on": ("bool", False), "speed": ("num", 2, 1, 3, 0)},
     "lock": {"locked": ("bool", True)},
+    "speaker": {"playing": ("bool", False), "volume": ("num", 30, 0, 100, 0)},
 }
+# Devices from the furniture, for a scene with no "devices" key (SPEC §4).
+DEVICE_FOR_TYPE = {"ceiling-light": "light", "floor-lamp": "light", "lamp": "light", "tv": "plug", "monitor": "plug",
+                   "radiator": "thermostat", "fan": "fan", "speaker": "speaker"}
 
 
 def device_elevation(kind, measures, H):
@@ -944,6 +949,8 @@ def device_elevation(kind, measures, H):
         return r3(max(H - 0.3, 0))
     if kind == "plug":
         return 0.3
+    if kind == "speaker":
+        return min(1.0, H)
     if measures == "motion":
         return min(2.2, H)
     return min(1.5, H)
@@ -1064,7 +1071,11 @@ def clean_scene(scene):
     resting_warnings(objects, warn)
     door_swing_warnings(openings, objects, room, warn)
     reach_warnings(openings, objects, room, warn)
-    devices = clean_devices(scene.get("devices"), room, openings, objects, warn)
+    raw_devices = scene.get("devices")
+    if "devices" not in scene:
+        raw_devices = [{"id": o["id"], "kind": DEVICE_FOR_TYPE[o["type"]], "label": o["label"], "object": o["id"]}
+                       for o in objects if o["type"] in DEVICE_FOR_TYPE]
+    devices = clean_devices(raw_devices, room, openings, objects, warn)
 
     conf = scene.get("confidence") if isinstance(scene.get("confidence"), dict) else {}
     room_size = conf.get("room_size")
@@ -1080,9 +1091,8 @@ def clean_scene(scene):
 
     name = scene.get("name")
     name = name.strip()[:80] if isinstance(name, str) and name.strip() else "My space"
-    out = {"version": 1, "name": name, "units": "m", "room": room, "openings": openings, "objects": objects}
-    if devices:
-        out["devices"] = devices
+    out = {"version": 1, "name": name, "units": "m", "room": room, "openings": openings, "objects": objects,
+           "devices": devices}
     out["confidence"] = {"room_size": room_size, "notes": notes}
     if "source" in scene:
         out["source"] = scene["source"]

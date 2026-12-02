@@ -82,6 +82,12 @@ def scenes():
             for i in range(200)]
     return {
         "sample": sample,
+        "new types": {"name": "Lamps and fans", "room": {"width": 4, "length": 4, "height": 2.6},
+                      "objects": [obj(id="desk", type="desk", at=[1, 0.35], size=[1.4, 0.7, 0.75]),
+                                  obj(id="lamp", type="lamp", at=[0.5, 0.35], size=[0.25, 0.25, 0.45], elevation=0.75),
+                                  obj(id="cfan", type="fan", at=[2, 2], size=[1.1, 1.1, 0.4], elevation=2.2),
+                                  obj(id="sfan", type="fan", at=[3.5, 0.4], size=[0.4, 0.35, 1.1]),
+                                  obj(id="spk", type="speaker", at=[1.4, 0.35], size=[0.2, 0.2, 0.3], elevation=0.75)]},
         "every type": {"name": "Every type", "room": {"width": 7, "length": 6, "height": 2.6}, "objects": every_type,
                        "openings": [{"kind": "door", "wall": "south", "from": 1, "to": 1.9, "hinge": "left"}]},
         "no openings": {"name": "Closed", "room": {"width": 3, "length": 3}, "objects": [obj()]},

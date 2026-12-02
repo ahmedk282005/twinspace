@@ -556,7 +556,7 @@ class OverlapAndErrors(unittest.TestCase):
         self.assertEqual(s["confidence"]["room_size"], "estimated")
         self.assertEqual(len(s["confidence"]["notes"]), 12)
         self.assertEqual(s["source"], {"x": 1})
-        self.assertEqual(list(s), ["version", "name", "units", "room", "openings", "objects", "confidence", "source"])
+        self.assertEqual(list(s), ["version", "name", "units", "room", "openings", "objects", "devices", "confidence", "source"])
 
 
 # ---------------------------------------------------------------------------
@@ -674,11 +674,28 @@ class DeviceRules(unittest.TestCase):
             objects=[obj(id="lamp", type="floor-lamp", label="Lamp", at=[0.3, 0.3], size=[0.35, 0.35, 1.6])],
             devices=devices)
 
-    def test_no_devices_no_key(self):
+    def test_devices_from_furniture(self):
+        types = ["ceiling-light", "floor-lamp", "lamp", "tv", "monitor", "radiator", "fan", "speaker", "desk", "plant"]
+        objects = [obj(id=t, type=t, label=t.title(), at=[0.5 + 0.3 * i, 1 + 0.3 * i]) for i, t in enumerate(types)]
+        cleaned, w = clean(base_scene(objects=objects))
+        devs = cleaned["devices"]
+        self.assertEqual([(d["id"], d["kind"], d["object"], d["label"]) for d in devs],
+                         [("ceiling-light", "light", "ceiling-light", "Ceiling-Light"), ("floor-lamp", "light", "floor-lamp", "Floor-Lamp"),
+                          ("lamp", "light", "lamp", "Lamp"), ("tv", "plug", "tv", "Tv"), ("monitor", "plug", "monitor", "Monitor"),
+                          ("radiator", "thermostat", "radiator", "Radiator"), ("fan", "fan", "fan", "Fan"),
+                          ("speaker", "speaker", "speaker", "Speaker")])
+        self.assertEqual(devs[-1]["state"], {"playing": False, "volume": 30})
+        self.assertFalse([x for x in w if "device" in x.lower()])
+        # Once written, it stays as it is; an explicit empty list stays empty.
+        self.assertEqual(clean(cleaned)[0], cleaned)
+        cleaned, w = clean(dict(base_scene(objects=objects), devices=[]))
+        self.assertEqual(cleaned["devices"], [])
         cleaned, w = clean(base_scene(objects=[obj()]))
-        self.assertNotIn("devices", cleaned)
-        cleaned, w = clean(self.scene([]))
-        self.assertNotIn("devices", cleaned)
+        self.assertEqual(cleaned["devices"], [])
+
+    def test_new_type_sizes(self):
+        cleaned, _ = clean(base_scene(objects=[{"type": t} for t in ("lamp", "fan", "speaker")]))
+        self.assertEqual([o["size"] for o in cleaned["objects"]], [[0.3, 0.3, 0.5], [0.4, 0.35, 1.1], [0.2, 0.2, 0.3]])
 
     def test_full_device_and_key_order(self):
         cleaned, w = clean(self.scene([{"id": "Desk Lamp", "kind": "light", "object": "lamp", "label": "Desk lamp",
@@ -702,9 +719,9 @@ class DeviceRules(unittest.TestCase):
             {"kind": "sensor", "measures": "contact"},
             {"kind": "blinds", "opening": "nowhere"},
         ]))
-        self.assertNotIn("devices", cleaned)
+        self.assertEqual(cleaned["devices"], [])
         self.assertEqual(len(w), 7, w)
-        self.assertIn('"Toaster": kind \'toaster\' isn\'t one of light, plug, blinds, thermostat, fan, lock, sensor, left out', w)
+        self.assertIn('"Toaster": kind \'toaster\' isn\'t one of light, plug, blinds, thermostat, fan, lock, speaker, sensor, left out', w)
         self.assertIn('"Blinds": blinds belong on a window, not on \'door-1\', left out', w)
 
     def test_references_positions_and_defaults(self):

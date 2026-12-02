@@ -224,10 +224,11 @@ const DEFAULTS = {
   'tv': [1.2, 0.1, 0.7], 'monitor': [0.6, 0.2, 0.45], 'floor-lamp': [0.35, 0.35, 1.6],
   'ceiling-light': [0.4, 0.4, 0.08], 'radiator': [1.2, 0.1, 0.6], 'plant': [0.4, 0.4, 1.0],
   'rug': [1.6, 1.0, 0.01], 'box': [0.5, 0.4, 0.4], 'appliance': [0.6, 0.6, 0.85],
-  'sink': [0.6, 0.45, 0.85], 'kitchen-counter': [1.8, 0.6, 0.9], 'other': [0.5, 0.5, 0.5],
+  'sink': [0.6, 0.45, 0.85], 'kitchen-counter': [1.8, 0.6, 0.9], 'lamp': [0.3, 0.3, 0.5],
+  'fan': [0.4, 0.35, 1.1], 'speaker': [0.2, 0.2, 0.3], 'other': [0.5, 0.5, 0.5],
 };
 // Types without a meaningful front: the panel doesn't say which way they face.
-const NO_FRONT = new Set(['rug', 'plant', 'ceiling-light', 'box', 'floor-lamp', 'table', 'coffee-table', 'other']);
+const NO_FRONT = new Set(['rug', 'plant', 'ceiling-light', 'box', 'floor-lamp', 'table', 'coffee-table', 'other', 'lamp']);
 
 // Smart devices (SPEC §3 devices). state key: [type, default, low, high, decimals]
 const DEVICE_STATES = {
@@ -242,10 +243,11 @@ const DEVICE_STATES = {
   contact: { open: ['bool', false] },
   fan: { on: ['bool', false], speed: ['num', 2, 1, 3, 0] },
   lock: { locked: ['bool', true] },
+  speaker: { playing: ['bool', false], volume: ['num', 30, 0, 100, 0] },
 };
 const SENSORS = ['temperature', 'humidity', 'motion', 'contact', 'air'];
 const DEVICE_WORDS = {
-  light: 'Light', plug: 'Smart plug', blinds: 'Blinds', thermostat: 'Thermostat', fan: 'Fan', lock: 'Smart lock', temperature: 'Temperature sensor',
+  light: 'Light', plug: 'Smart plug', blinds: 'Blinds', thermostat: 'Thermostat', fan: 'Fan', lock: 'Smart lock', speaker: 'Speaker', temperature: 'Temperature sensor',
   humidity: 'Humidity sensor', motion: 'Motion sensor', contact: 'Contact sensor', air: 'Air quality sensor',
 };
 const svgIcon = (body) => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + body + '</svg>';
@@ -259,6 +261,7 @@ const DEVICE_ICONS = {
   motion: svgIcon('<circle cx="12" cy="12" r="2"/><path d="M7.8 7.8a6 6 0 0 0 0 8.4M16.2 7.8a6 6 0 0 1 0 8.4M4.9 4.9a10 10 0 0 0 0 14.2M19.1 4.9a10 10 0 0 1 0 14.2"/>'),
   contact: svgIcon('<path d="M5 21V4a1 1 0 0 1 1-1h9v18M15 3l4 2v14l-4 2M11 12h.01"/>'),
   fan: svgIcon('<circle cx="12" cy="12" r="2"/><path d="M12 10c0-4 1-7 4-7s2 4-2 7M14 12c4 0 7 1 7 4s-4 2-7-2M12 14c0 4-1 7-4 7s-2-4 2-7M10 12c-4 0-7-1-7-4s4-2 7 2"/>'),
+  speaker: svgIcon('<path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/>'),
   lock: svgIcon('<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>'),
   air: svgIcon('<path d="M3 8h11a3 3 0 1 0-3-3M3 12h15a3 3 0 1 1-3 3M3 16h7"/>'),
 };
@@ -371,7 +374,7 @@ function normalise(s) {
       id: String(d.id || key + '-' + (i + 1)), kind: d.kind, key, label: typeof d.label === 'string' && d.label ? d.label : DEVICE_WORDS[key],
       object: objIds.has(d.object) ? d.object : null, opening,
       at: okAt ? d.at.slice() : [room.width / 2, room.length / 2],
-      elevation: num(d.elevation, key === 'light' || key === 'fan' ? room.height - 0.3 : key === 'plug' ? 0.3 : key === 'motion' ? 2.2 : 1.5),
+      elevation: num(d.elevation, key === 'light' || key === 'fan' ? room.height - 0.3 : key === 'speaker' ? 1.0 : key === 'plug' ? 0.3 : key === 'motion' ? 2.2 : 1.5),
       state: cleanState(d.state, DEVICE_STATES[key]),
     };
   }).filter(Boolean).slice(0, 50);
@@ -628,6 +631,7 @@ function deviceText(d, st) {
     case 'contact': return st.open ? 'Open' : 'Closed';
     case 'fan': return st.on ? 'On · speed ' + st.speed : 'Off';
     case 'lock': return st.locked ? 'Locked' : 'Unlocked';
+    case 'speaker': return st.playing ? 'Playing · ' + st.volume + '%' : 'Off';
   }
   return '';
 }
@@ -635,6 +639,7 @@ function deviceText(d, st) {
 function deviceLook(d, st) {
   if (d.key === 'light' || d.key === 'plug' || d.key === 'fan') return st.on ? 'on' : '';
   if (d.key === 'lock') return st.locked ? 'on' : 'alert';
+  if (d.key === 'speaker') return st.playing ? 'on' : '';
   if (d.key === 'blinds') return st.open > 0 ? 'on' : '';
   if (d.key === 'thermostat') return heating(st) ? 'alert' : 'on';
   if (d.key === 'motion') return st.detected ? 'alert' : '';
@@ -652,6 +657,7 @@ function deviceControls(j) {
   if (d.key === 'plug') return { sw: sw('on', st.on, 'Switch'), range: '' };
   if (d.key === 'fan') return { sw: sw('on', st.on, 'Switch'), range: range('speed', 1, 3, 1, st.speed, 'Speed') };
   if (d.key === 'lock') return { sw: sw('locked', st.locked, 'Lock'), range: '' };
+  if (d.key === 'speaker') return { sw: sw('playing', st.playing, 'Play'), range: range('volume', 0, 100, 5, st.volume, 'Volume') };
   if (d.key === 'contact') return { sw: sw('open', st.open, 'Open'), range: '' };
   if (d.key === 'blinds') return { sw: '', range: range('open', 0, 100, 5, st.open, 'Open %') };
   if (d.key === 'thermostat') return { sw: '', range: range('target', 5, 30, 0.5, st.target, 'Set to') };
@@ -693,7 +699,7 @@ const LIGHT_TONES = [['Warm', '#ffd9a0'], ['Neutral', '#fff1dc'], ['Cool', '#dce
 const ROUTINES = [
   ['All lights off', [['light', { on: false }]]],
   ['Good night', [['light', { on: false }], ['blinds', { open: 0 }], ['thermostat', { target: 18 }], ['plug', { on: false }],
-    ['fan', { on: false }], ['lock', { locked: true }]]],
+    ['fan', { on: false }], ['lock', { locked: true }], ['speaker', { playing: false }]]],
   ['Morning', [['blinds', { open: 100 }], ['thermostat', { target: 21 }]]],
 ];
 function runRoutine(r) {
@@ -1190,6 +1196,76 @@ async function start3D(s) {
       light.position.set(0, h - 0.2, 0);
       g.add(light);
     },
+    lamp(g, w, d, h, c) {
+      // A table or desk lamp: round foot, thin stem, glowing shade.
+      const metal = mat('#3a3936', { roughness: 0.4, metalness: 0.5 });
+      const sh = Math.min(0.22, h * 0.45);
+      cyl(g, w * 0.32, w * 0.36, 0.025, 0, 0, 0, metal);
+      cyl(g, 0.01, 0.01, h - sh, 0, 0.025, 0, metal, 10);
+      cyl(g, w * 0.3, w * 0.5, sh, 0, h - sh, 0,
+        mat(c || '#efe5d1', { emissive: '#ffe7bf', emissiveIntensity: 0.45, roughness: 0.9, side: THREE.DoubleSide }));
+      const light = new THREE.PointLight('#ffd9a8', 0.6, 0, 2);
+      light.position.set(0, h - sh * 0.6, 0);
+      g.add(light);
+    },
+    fan(g, w, d, h, c, o) {
+      const metal = mat(c || '#e8e6e1', { roughness: 0.5, metalness: 0.2 });
+      const dark = mat('#5d5a55', { roughness: 0.5 });
+      const spin = new THREE.Group();
+      if (o && o.elevation + h >= H - 0.05) {
+        // A ceiling fan: rod from the ceiling, motor, four wide blades turning flat under the ceiling.
+        const r = Math.max(w, d) / 2;
+        cyl(g, 0.015, 0.015, h * 0.7, 0, h * 0.3, 0, dark, 8);
+        cyl(g, 0.08, 0.08, 0.08, 0, h * 0.25, 0, dark, 16);
+        spin.position.y = h * 0.25;
+        for (let b = 0; b < 4; b++) {
+          const arm = new THREE.Group();
+          arm.rotation.y = (b * Math.PI) / 2;
+          box(arm, r * 0.85, 0.012, Math.min(0.14, r * 0.3), r * 0.5, 0, 0, mat(c || '#a9865f', { roughness: 0.6 }));
+          spin.add(arm);
+        }
+      } else {
+        // A standing fan: round foot, pole, a round head with blades facing its front (+z).
+        const r = Math.min(w, h * 0.5) / 2;
+        cyl(g, w * 0.4, w * 0.45, 0.03, 0, 0, 0, metal);
+        cyl(g, 0.015, 0.015, h - r * 2, 0, 0.03, 0, metal, 10);
+        const head = new THREE.Group();
+        head.position.set(0, h - r, 0);
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(r, 0.008, 6, 32), metal);
+        ring.position.z = 0.03;
+        head.add(ring);
+        const motor = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 0.1, 16), metal);
+        motor.rotation.x = Math.PI / 2;
+        motor.position.z = -0.04;
+        head.add(motor);
+        spin.rotation.x = Math.PI / 2;
+        spin.position.z = 0.03;
+        for (let b = 0; b < 4; b++) {
+          const arm = new THREE.Group();
+          arm.rotation.y = (b * Math.PI) / 2;
+          box(arm, r * 0.85, 0.006, r * 0.45, r * 0.48, 0, 0, mat('#cfd6dd', { roughness: 0.5, transparent: true, opacity: 0.85 }));
+          spin.add(arm);
+        }
+        head.add(spin);
+        g.add(head);
+        g.userData.spin = spin;
+        return;
+      }
+      g.add(spin);
+      g.userData.spin = spin;
+    },
+    speaker(g, w, d, h, c) {
+      const body = mat(c || '#2f3033', { roughness: 0.7 });
+      rbox(g, w, h, d, 0, 0, 0, body, Math.min(w, d) * 0.15);
+      const cone = mat('#1c1c1e', { roughness: 0.9 });
+      const r = Math.min(w, h) * 0.3;
+      for (const [y, rr] of [[h * 0.62, r], [h * 0.25, r * 0.55]]) {
+        const m = new THREE.Mesh(new THREE.CylinderGeometry(rr, rr, 0.01, 24), cone);
+        m.rotation.x = Math.PI / 2;
+        m.position.set(0, y, d / 2 + 0.003);
+        g.add(m);
+      }
+    },
     'ceiling-light'(g, w, d, h, c) {
       cyl(g, w / 2, w / 2, h, 0, 0, 0, mat(c || '#f2ede3', { emissive: '#fff1d6', emissiveIntensity: 0.55, roughness: 0.9 }), 32);
       const light = new THREE.PointLight('#ffe3bd', 4, 0, 2);
@@ -1641,7 +1717,9 @@ async function start3D(s) {
       rec.screens = emissives(og);
       for (const m of rec.screens) m.userData.screen = { color: m.material.color.clone(), emissive: m.material.emissive.clone(), i: m.material.emissiveIntensity };
     }
-    if (d.key === 'fan') {
+    if (d.key === 'fan' && og && og.userData.spin) {
+      fans.push([j, og.userData.spin]);
+    } else if (d.key === 'fan') {
       // Four blades that turn while the fan is on: under the ceiling, or standing on its object facing its front.
       const o = d.object ? s.objects[objIndexById.get(d.object)] : null;
       const ceiling = !o && H - d.elevation <= 0.5;

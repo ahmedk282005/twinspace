@@ -325,3 +325,19 @@ Playground first and wait for a yes.
   - §7: the My room / Playground switch, editing, Add, the Changes panel, Copy changes, and replaying browser
     edits.
   - §9: tests.
+- **Step 2, recognising devices:**
+  - `check`:
+    - new types `lamp`, `fan` and `speaker`, and the `speaker` device;
+    - devices from the furniture when a scene has no `devices` key;
+    - `devices` is always written.
+    - Tests updated and added (94).
+  - Viewer:
+    - a desk lamp with a glowing shade and its own light;
+    - a standing fan (round head, its blades turn with its fan device) and a ceiling fan (rod, motor, four
+      blades);
+    - a speaker (box with two cones);
+    - the speaker device (play and volume; Good night stops it).
+    - The smoke test has a room with all three.
+  - Skill: no device question any more. Step 7 makes everything that could be smart usable, without asking.
+    The summary names the devices and asks "Did I miss any devices?". README updated.
+  - Ahmed's room got its ceiling light as a device automatically (devices from the furniture).
