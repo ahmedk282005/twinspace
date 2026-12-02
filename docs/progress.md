@@ -60,3 +60,23 @@ Tested with headless Claude Code (`claude -p`, Opus 5.5), where anything not pre
 
 Checked by Ahmed (2026-12-02): the test artifact's 3D room loads in the Claude desktop app, and the option is
 **Share → Install as app**. SPEC §5 step 12 and the skill now give those exact steps.
+
+## Phase 4 – first real twin (2026-12-02, in progress)
+
+Ahmed made a twin of his room in a separate user session (9 photos, no measurement, Opus 5.5). His feedback:
+the wardrobe should stand in the corner against the wall, the pull-up station looked wrong, and the bed and sofa
+looked massive and out of proportion (also in the earlier e2e test twin), while the sample room looked fine. His
+session moved the wardrobe into the corner and narrowed the room to 2.8 m; it couldn't fix the drawings.
+
+Fixes (in TwinSpace, not in his scene):
+- Viewer: bed and sofa redrawn in proportion at any size. Rounded mattress, cushions and pillows (`RoundedBoxGeometry`),
+  short legs, a low frame, a lower headboard on single beds, thinner sofa arms and back cushions. `fitness` now
+  picks its look from its size: pull-up/dip tower, bench, treadmill or rack. Checked with screenshots of his
+  room, the sample room and a test scene with every shape.
+- `check`: new wall-gap warning when an object's back is 2–15 cm from a wall, with the `at` that puts it against
+  the wall (SPEC §4, plus 1 test, so 55 tests now).
+- Skill: corner pieces touch both walls, and if they don't fit, fix the room size; the fitness shapes; don't try to
+  screenshot the 3D view.
+
+Needs Ahmed: reload `spaces/my-room/twin.html` and say whether the bed, sofa and pull-up station look right now. Then
+a fresh run from scratch would show whether the skill gets the wardrobe corner right first time.

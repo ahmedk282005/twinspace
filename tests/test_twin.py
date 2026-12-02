@@ -314,6 +314,17 @@ class OverlapAndErrors(unittest.TestCase):
         self.assertEqual(overlaps, ['"Bed" and "Wardrobe" overlap by 0.48 m²'])
         self.assertEqual(s["objects"][0]["at"], [1, 1.5])  # not changed
 
+    def test_wall_gap_warning(self):
+        s, w = clean(base_scene(objects=[
+            obj(id="wardrobe", type="wardrobe", label="Wardrobe", at=[0.38, 3.7], size=[1, 0.6, 2], rot=90),
+            obj(id="desk", type="desk", label="Desk", at=[0.3, 1.5], size=[1.2, 0.6, 0.75], rot=90),
+            obj(id="rug", type="rug", label="Rug", at=[1.6, 2], size=[1, 1, 0.01]),
+            obj(id="shelf", type="shelf", label="Shelf", at=[2, 0.5], size=[0.8, 0.3, 1.8], elevation=0.5),
+        ]))
+        gaps = [x for x in w if "from the" in x]
+        self.assertEqual(gaps, ['"Wardrobe" has its back 8 cm from the west wall; if it stands against it, set "at" to [0.3, 3.7]'])
+        self.assertEqual(s["objects"][0]["at"], [0.38, 3.7])  # not changed
+
     def test_empty_scene_is_an_error(self):
         with self.assertRaises(twin.Fail):
             clean(base_scene())

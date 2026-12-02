@@ -515,6 +515,25 @@ def overlap_warnings(objects, warn):
                 warn(f'"{p["label"]}" and "{q["label"]}" overlap by {dx * dz:.2f} m²')
 
 
+FREE_STANDING = {"rug", "chair", "ceiling-light", "plant", "floor-lamp", "table", "coffee-table", "armchair", "box"}
+BACK_WALL = {0: "north", 90: "west", 180: "south", 270: "east"}
+
+
+def wall_gap_warnings(objects, room, warn):
+    """A standing object whose back is 2–15 cm from a wall almost always belongs against it."""
+    for o in objects:
+        if o["elevation"] > 0.001 or o["type"] in FREE_STANDING:
+            continue
+        fw, fd = footprint(o)
+        x, z = o["at"]
+        wall = BACK_WALL[o["rot"]]
+        gap, at = {"west": (x - fw / 2, [fw / 2, z]), "east": (room["width"] - x - fw / 2, [room["width"] - fw / 2, z]),
+                   "north": (z - fd / 2, [x, fd / 2]), "south": (room["length"] - z - fd / 2, [x, room["length"] - fd / 2])}[wall]
+        if 0.02 <= gap + 1e-9 <= 0.15:
+            warn(f'"{o["label"]}" has its back {round(gap * 100)} cm from the {wall} wall; '
+                 f'if it stands against it, set "at" to [{fmt(r3(at[0]))}, {fmt(r3(at[1]))}]')
+
+
 def clean_scene(scene):
     """Clean a scene as SPEC §4 says. Returns (cleaned scene, warnings). Raises Fail on errors."""
     if not isinstance(scene, dict):
@@ -529,6 +548,7 @@ def clean_scene(scene):
     if not objects and not openings:
         raise Fail("The scene has no furniture and no doors or windows, so there's nothing to show.")
     overlap_warnings(objects, warn)
+    wall_gap_warnings(objects, room, warn)
 
     conf = scene.get("confidence") if isinstance(scene.get("confidence"), dict) else {}
     room_size = conf.get("room_size")

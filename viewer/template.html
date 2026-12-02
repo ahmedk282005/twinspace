@@ -342,10 +342,11 @@ function select(i) {
 // 3D
 // ---------------------------------------------------------------------------
 async function start3D(s) {
-  let THREE, OrbitControls, CSS2DRenderer, CSS2DObject;
+  let THREE, OrbitControls, CSS2DRenderer, CSS2DObject, RoundedBoxGeometry;
   try {
     THREE = await import('three');
     ({ OrbitControls } = await import('three/addons/controls/OrbitControls.js'));
+    ({ RoundedBoxGeometry } = await import('three/addons/geometries/RoundedBoxGeometry.js'));
     ({ CSS2DRenderer, CSS2DObject } = await import('three/addons/renderers/CSS2DRenderer.js'));
   } catch (e) {
     showMessage("The 3D library couldn't load. Check your internet connection.");
@@ -398,6 +399,15 @@ async function start3D(s) {
     g.add(mesh);
     return mesh;
   }
+  // Soft box (cushions, mattresses): same placement as box(), corners rounded by r.
+  function rbox(g, w, h, d, x, y, z, m, r = 0.04) {
+    w = Math.max(w, 0.01); h = Math.max(h, 0.01); d = Math.max(d, 0.01);
+    r = Math.min(r, w / 2 - 0.001, h / 2 - 0.001, d / 2 - 0.001);
+    const mesh = new THREE.Mesh(new RoundedBoxGeometry(w, h, d, 3, Math.max(r, 0.001)), m);
+    mesh.position.set(x, y + h / 2, z);
+    g.add(mesh);
+    return mesh;
+  }
   function cyl(g, rTop, rBot, h, x, y, z, m, seg = 24) {
     const mesh = new THREE.Mesh(new THREE.CylinderGeometry(rTop, rBot, h, seg), m);
     mesh.position.set(x, y + h / 2, z);
@@ -433,35 +443,51 @@ async function start3D(s) {
   // ---- furniture builders: centred, standing on y = 0, front facing +z ----
   const B = {
     bed(g, w, d, h, c) {
+      // Head at -z. A low wooden frame on legs, a soft mattress on top, pillows and a blanket.
       const wood = mat('#8d5d36');
-      const deckH = h * 0.5;
-      box(g, w, deckH, d, 0, 0, 0, wood);
-      box(g, w, h + 0.42, 0.06, 0, 0, -d / 2 + 0.03, wood); // headboard
-      box(g, w, h + 0.06, 0.05, 0, 0, d / 2 - 0.025, wood); // footboard
-      const md = d - 0.12;
-      box(g, w - 0.07, h - deckH, md, 0, deckH, 0, mat('#ebe7df', { roughness: 0.95 })); // mattress
+      const mt = Math.min(0.25, Math.max(0.12, h * 0.45)); // mattress thickness
+      const deck = Math.max(0.08, h - mt);                 // top of the frame
+      const legH = Math.min(0.12, deck * 0.4);
+      const rail = Math.min(0.18, deck - legH);
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) box(g, 0.05, legH, 0.05, sx * (w / 2 - 0.04), 0, sz * (d / 2 - 0.04), wood);
+      box(g, w, rail, d, 0, deck - rail, 0, wood);
+      box(g, w, h + (w < 1.2 ? 0.28 : 0.42), 0.04, 0, 0, -d / 2 + 0.02, wood); // headboard
+      box(g, w, deck + mt * 0.4, 0.04, 0, 0, d / 2 - 0.02, wood);               // low footboard
+      const md = d - 0.08;
+      rbox(g, w - 0.04, mt, md, 0, deck, 0, mat('#ebe7df', { roughness: 0.95 }), 0.04); // mattress
       const n = w > 1.2 ? 2 : 1;
-      const pw = (w - 0.18) / n - 0.04;
+      const pw = Math.min(0.62, (w - 0.16) / n - 0.04);
       for (let i = 0; i < n; i++) {
-        const x = -w / 2 + 0.09 + (i + 0.5) * ((w - 0.18) / n);
-        box(g, pw, 0.12, 0.38, x, h, -d / 2 + 0.3, mat('#f6f3ec', { roughness: 1 }));
+        const x = -w / 2 + 0.08 + (i + 0.5) * ((w - 0.16) / n);
+        rbox(g, pw, 0.1, 0.34, x, h - 0.01, -d / 2 + 0.25, mat('#f6f3ec', { roughness: 1 }), 0.045);
       }
-      const bd = md * 0.62;
-      box(g, w - 0.03, 0.06, bd, 0, h - 0.03, d / 2 - 0.06 - bd / 2, mat(c || '#b9ad99', { roughness: 1 })); // blanket
+      const bd = md * 0.6;
+      rbox(g, w - 0.02, 0.05, bd, 0, h - 0.02, d / 2 - 0.05 - bd / 2, mat(c || '#b9ad99', { roughness: 1 }), 0.02); // blanket
     },
     sofa(g, w, d, h, c) {
+      // Back at -z. Short legs, a seat base with cushions, low arms and a backrest with back cushions.
       const fabric = mat(c || '#7a8592', { roughness: 0.95 });
+      const cushion = mat(darker(c || '#7a8592', 1.08), { roughness: 1 });
       const legs = mat('#3a2f27');
-      for (const sx of [-1, 1]) for (const sz of [-1, 1]) cyl(g, 0.02, 0.02, 0.06, sx * (w / 2 - 0.08), 0, sz * (d / 2 - 0.08), legs, 10);
-      const arm = Math.min(0.16, w * 0.15);
-      box(g, w, h * 0.42, d, 0, 0.06, 0, fabric);
-      box(g, w, h - 0.06, d * 0.24, 0, 0.06, -d / 2 + d * 0.12, fabric);
-      for (const sx of [-1, 1]) box(g, arm, h * 0.68, d, sx * (w / 2 - arm / 2), 0.06, 0, fabric);
+      const legH = 0.07;
+      const ct = Math.min(0.12, h * 0.15);                      // cushion thickness
+      const seat = Math.min(0.48, Math.max(0.3, h * 0.55));     // top of the seat cushions
+      const base = Math.max(0.08, seat - ct - legH);
+      const arm = Math.min(0.15, Math.max(0.07, w * 0.08));
+      const armH = Math.min(h, seat + 0.18);
+      const bt = Math.min(0.2, Math.max(0.1, d * 0.2));
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) cyl(g, 0.02, 0.018, legH, sx * (w / 2 - 0.06), 0, sz * (d / 2 - 0.06), legs, 10);
+      rbox(g, w, base, d, 0, legH, 0, fabric, 0.03);
+      rbox(g, w, h - legH, bt, 0, legH, -d / 2 + bt / 2, fabric, 0.05);
+      for (const sx of [-1, 1]) rbox(g, arm, armH - legH, d, sx * (w / 2 - arm / 2), legH, 0, fabric, 0.05);
       const inner = w - 2 * arm;
-      const n = Math.max(1, Math.round(inner / 0.65));
-      const cushion = mat(darker(c || '#7a8592', 1.12), { roughness: 1 });
+      const n = Math.max(1, Math.round(inner / 0.7));
+      const sd = d - bt - 0.02;
+      const bh = Math.max(0.1, h - seat - 0.04);
       for (let i = 0; i < n; i++) {
-        box(g, inner / n - 0.02, h * 0.14, d * 0.72, -inner / 2 + (i + 0.5) * (inner / n), 0.06 + h * 0.42, d * 0.13, cushion);
+        const x = -inner / 2 + (i + 0.5) * (inner / n);
+        rbox(g, inner / n - 0.015, ct, sd, x, seat - ct, -d / 2 + bt + sd / 2, cushion, 0.04);
+        if (bh > 0.15) rbox(g, inner / n - 0.015, bh, 0.12, x, seat, -d / 2 + bt + 0.06, cushion, 0.05);
       }
     },
     armchair(g, w, d, h, c) { B.sofa(g, w, d, h, c || '#8b7a66'); },
@@ -545,7 +571,46 @@ async function start3D(s) {
       ball(g, 0.018, 0, h * 0.8, d / 2 + 0.012, mat('#c9c9c6', { metalness: 0.6, roughness: 0.35 }));
     },
     fitness(g, w, d, h, c) {
+      // The shape picks the look: tall and compact → pull-up/dip tower, low → bench,
+      // long and medium height → treadmill, anything else → a rack with a barbell.
       const steel = mat(c || '#3a3a3e', { roughness: 0.45, metalness: 0.4 });
+      const pad = mat('#1d1d1f', { roughness: 0.7 });
+      const t = 0.05;
+      if (h < 0.8) { // bench
+        const legH = Math.max(0.05, h - 0.08);
+        for (const sz of [-1, 1]) {
+          box(g, t, legH, t, 0, 0, sz * (d / 2 - 0.12), steel);
+          box(g, Math.min(w, 0.45), t, t, 0, 0, sz * (d / 2 - 0.12), steel);
+        }
+        box(g, t, t, d - 0.2, 0, legH - t, 0, steel);
+        rbox(g, Math.min(w, 0.3), h - legH, d, 0, legH, 0, pad, 0.03);
+        return;
+      }
+      if (d >= 1.3 && h < 1.6) { // treadmill: front (console) at -z
+        box(g, w, 0.12, d, 0, 0, 0, steel);
+        box(g, w - 0.12, 0.015, d - 0.25, 0, 0.12, 0.05, pad);
+        for (const sx of [-1, 1]) box(g, t, h - 0.12, t, sx * (w / 2 - t / 2), 0.12, -d / 2 + 0.15, steel);
+        box(g, w, 0.08, 0.25, 0, h - 0.08, -d / 2 + 0.15, steel);
+        return;
+      }
+      if (h >= 1.5 && w <= 1.3 && d <= 1.3) { // pull-up and dip tower, back at -z
+        const zb = -d / 2 + 0.12;
+        for (const sx of [-1, 1]) {
+          const x = sx * (w / 2 - t);
+          box(g, t, t, d, x, 0, 0, steel);                     // foot
+          box(g, t, h - 0.05, t, x, 0, zb, steel);             // upright
+          box(g, t, t, 0.38, x, h - 0.1, zb + 0.19, steel);    // arm to the pull-up bar
+          box(g, t, t, 0.34, x, h * 0.55, zb + 0.17, steel);   // dip handle
+        }
+        const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, w + 0.1, 12), mat('#bdbdbd', { metalness: 0.8, roughness: 0.3 }));
+        bar.rotation.z = Math.PI / 2;
+        bar.position.set(0, h - 0.08, zb + 0.36);
+        g.add(bar);
+        box(g, w - 0.1, t, t, 0, h * 0.25, zb, steel);
+        rbox(g, Math.min(0.32, w * 0.5), 0.3, 0.06, 0, h * 0.42, zb + 0.05, pad, 0.02); // back pad
+        rbox(g, Math.min(0.32, w * 0.5), 0.06, 0.16, 0, h * 0.42 - 0.06, zb + 0.1, pad, 0.02); // arm rests
+        return;
+      }
       for (const sx of [-1, 1]) for (const sz of [-1, 1]) box(g, 0.06, h, 0.06, sx * (w / 2 - 0.03), 0, sz * (d / 2 - 0.03), steel);
       for (const sz of [-1, 1]) box(g, w, 0.06, 0.06, 0, h - 0.06, sz * (d / 2 - 0.03), steel);
       for (const sx of [-1, 1]) box(g, 0.06, 0.06, d, sx * (w / 2 - 0.03), h - 0.06, 0, steel);
