@@ -21,3 +21,6 @@ The running list from the improvement loop. **Done** items say where they're log
 | 14 | `check`: scale warning from doors and beds | Unmeasured rooms drift in size; standard-size things catch it | Done |
 | 15 | Free floor area in the room panel | "How much space is left?" is the first question people ask | Done |
 | 16 | A link can open a view (`twin.html#plan`, `#inside`) | Send someone straight to the floor plan | Done |
+| 17 | `check`: reach warning (floor you can't walk to from the door) | Catches furniture placed across the room | Done |
+| 18 | Fresh README pictures (3D view and floor plan) | The README picture predates From above, Sizes and the floor plan | Next |
+| 19 | Headless end-to-end run of the skill on Ahmed's photos with all new warnings | Make sure the new warnings help the model and don't confuse it | Next |

@@ -198,3 +198,8 @@ Ahmed asked me to keep improving TwinSpace on my own. The list of ideas and thei
 - **Links to a view** (SPEC §7): `twin.html#plan` / `#inside` opens in that view; the buttons keep the
   address in step (replaceState, skipped silently where not allowed). Checked in headless Chrome
   (open with #plan → From above pressed; Inside → #inside; Reset → no hash), plus a new smoke-test case.
+- **Reach warning** (SPEC §4): `check` walks the floor from every door (40 cm passages, chairs and rugs
+  ignored, wall shelves above 0.5 m ignored) and warns when 1 m² or more of walkable floor can't be
+  reached, or when something stands right inside the door. This catches furniture placed across the room.
+  No false alarms on the sample, Ahmed's room or the test rooms; 0.3 s for a 40 × 50 m hall with 200 objects.
+  1 new test (80).

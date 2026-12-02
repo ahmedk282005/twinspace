@@ -491,6 +491,22 @@ class OverlapAndErrors(unittest.TestCase):
             '"Screen" is 1 m above the floor with nothing under it',
         ])
 
+    def test_reach_warning(self):
+        door = [{"id": "door", "kind": "door", "wall": "south", "from": 1.5, "to": 2.4}]
+        across = obj(id="w", type="wardrobe", label="Wardrobe", at=[2, 2.5], size=[4, 0.6, 2])
+        _, w = clean(base_scene(openings=door, objects=[across]))
+        reach = [x for x in w if "can't be reached" in x]
+        self.assertEqual(len(reach), 1, w)
+        self.assertIn("about 6.5 m² of walkable floor", reach[0])
+        # A chair across the way is fine (you push it aside), and so is a room without doors.
+        _, w = clean(base_scene(openings=door, objects=[dict(across, type="chair")]))
+        self.assertFalse([x for x in w if "reached" in x], w)
+        _, w = clean(base_scene(objects=[across]))
+        self.assertFalse([x for x in w if "reached" in x], w)
+        # Something right inside the door.
+        _, w = clean(base_scene(openings=door, objects=[obj(id="c", type="cabinet", label="Cabinet", at=[2, 4.6], size=[1.6, 0.8, 1])]))
+        self.assertIn("you can't walk in from any door: something stands right inside it", w)
+
     def test_floor_area(self):
         room = {"width": 4, "length": 5, "height": 2.5}
         objs = [{"type": "wardrobe", "at": [0.5, 0.5], "size": [1, 1, 2], "rot": 0, "elevation": 0},

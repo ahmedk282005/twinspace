@@ -801,6 +801,60 @@ def door_swing_warnings(openings, objects, room, warn):
                 warn(f'"{o["label"]}" is in the way of "{d["id"]}" opening')
 
 
+MOVABLE = {"rug", "ceiling-light", "chair"}  # don't block the way: you walk on a rug and push a chair aside
+
+
+def reach_warnings(openings, objects, room, warn):
+    """Floor you can't reach from any door means furniture was probably placed across the room (SPEC §4)."""
+    doors = [d for d in openings if d["kind"] == "door"]
+    if not doors:
+        return
+    W, L = room["width"], room["length"]
+    outline = room.get("outline") or [[0, 0], [W, 0], [W, L], [0, L]]
+    walls = outline_walls(room["outline"], W, L) if room.get("outline") else None
+    named = rect_walls(W, L)
+    half = 0.2  # a person needs a passage about 40 cm wide
+    blocks = []
+    for o in objects:
+        if o["type"] in MOVABLE or o["elevation"] > 0.5:
+            continue
+        fw, fd = footprint(o)
+        blocks.append((o["at"][0] - fw / 2 - half, o["at"][1] - fd / 2 - half, o["at"][0] + fw / 2 + half, o["at"][1] + fd / 2 + half))
+    step = max(0.05, math.ceil(math.sqrt(W * L / 40000) * 100) / 100)
+    nx_, nz_ = int(W / step + 1e-9), int(L / step + 1e-9)
+
+    def walkable(x, z):
+        return (all(inside_outline(x + dx, z + dz, outline, edge=False) for dx in (-half, half) for dz in (-half, half))
+                and not any(a < x < c and b < z < d for a, b, c, d in blocks))
+    ok = [[walkable((i + 0.5) * step, (j + 0.5) * step) for j in range(nz_)] for i in range(nx_)]
+    # Start just inside each door.
+    queue = []
+    for d in doors:
+        geo = walls[d["wall"]] if walls else named[d["wall"]]
+        nx, nz = NORMALS[geo["side"]]
+        u = d["from"]
+        while u <= d["to"]:
+            x, z = (u, geo["fixed"] - nz * (half + step)) if geo["axis"] == "x" else (geo["fixed"] - nx * (half + step), u)
+            i, j = int(x / step), int(z / step)
+            if 0 <= i < nx_ and 0 <= j < nz_ and ok[i][j]:
+                queue.append((i, j))
+            u += step
+    seen = set(queue)
+    while queue:
+        i, j = queue.pop()
+        for a, b in ((i + 1, j), (i - 1, j), (i, j + 1), (i, j - 1)):
+            if 0 <= a < nx_ and 0 <= b < nz_ and ok[a][b] and (a, b) not in seen:
+                seen.add((a, b))
+                queue.append((a, b))
+    total = sum(map(sum, ok))
+    lost = (total - len(seen)) * step * step
+    if not seen:
+        warn("you can't walk in from any door: something stands right inside it")
+    elif lost >= 1:
+        warn(f"about {fmt(round(lost, 1))} m² of walkable floor can't be reached from the door (passages narrower than 40 cm); "
+             f"check that no furniture stands across the room")
+
+
 NEEDS_SUPPORT = {"monitor", "box", "plant"}
 
 # Things with a standard size, to catch a whole room drawn too big or too small (SPEC §4).
@@ -870,6 +924,7 @@ def clean_scene(scene):
     facing_wall_warnings(objects, room, warn)
     resting_warnings(objects, warn)
     door_swing_warnings(openings, objects, room, warn)
+    reach_warnings(openings, objects, room, warn)
 
     conf = scene.get("confidence") if isinstance(scene.get("confidence"), dict) else {}
     room_size = conf.get("room_size")
