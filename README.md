@@ -20,8 +20,9 @@
 5. **Answer one question** about a measurement, if you know one. "I don't know" is fine.
 6. Claude looks at the photos, builds the twin, takes pictures of it to check its own work against your photos, and **opens it in your browser**. Drag to turn the room, pinch or scroll to zoom, click any piece of furniture to see its size and where it is. **From above** shows it like a floor plan, **Inside** shows it as if you're standing in the doorway, and **Sizes** writes each wall's length on the floor, so you can check it with a tape measure.
 7. **Use your room in the twin:** Claude makes every lamp, screen, radiator, fan and speaker it sees usable, smart or not: switch the lights, close the blinds, open the door, turn up the heating, in the **Devices** panel or by clicking a device's badge in 3D. **Evening** turns the sky dark so the lamps light the room. *For now this is pretend: it changes the twin, not your real devices.*
-8. **Tell Claude what's wrong** in plain words ("the bed is against the other wall", "the sofa is longer") and it fixes the twin.
-9. **Optional:** Claude can put the twin into your Claude account as a private page. Open it in the Claude desktop app, click **Share → Install as app**, and your room opens from the Dock like any app.
+8. **Try changes in the Playground:** click **Playground** at the top. Move furniture by dragging it, turn it, resize it, add a sofa or a lamp, remove things. Your room stays as it is. Tick the changes you like, press **Copy changes** and paste them to Claude: the ticked ones go into your room.
+9. **Or ask Claude** in plain words ("the bed is against the other wall", "add a lamp next to the bed"). Claude puts the change into the Playground first, shows you, and only puts it into your room when you say yes.
+10. **Optional:** Claude can put the twin into your Claude account as a private page. Open it in the Claude desktop app, click **Share → Install as app**, and your room opens from the Dock like any app.
 
 The twin is one file, `spaces/<your room>/twin.html`. Double-click it any time, keep it, or send it to a friend. It works without internet. Add `#plan` or `#inside` to its address to open it straight in that view. To change it later, open Claude Code in the folder again and say "improve my twin".
 

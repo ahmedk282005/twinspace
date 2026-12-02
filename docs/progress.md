@@ -386,3 +386,10 @@ Playground first and wait for a yes.
     - it switches back to My room (unchanged, with the hint) and resets;
     - it feeds the copied text to `twin.py edits` and checks that only the ticked changes reached My room.
   - Checked by screenshots.
+- **Step 5, skill and README:**
+  - The skill's fix loop goes through the Playground: `playground` → edit `playground.json` → `check` →
+    `changes` → `bundle` → show it and ask → `accept` only on a yes.
+  - Pasted Copy changes go through `edits`, where ticking counts as the yes.
+  - The summary mentions the Playground once.
+  - README: Playground step, and asking Claude (Playground first, then a yes).
+  - SPEC §5 already said this (step 1).

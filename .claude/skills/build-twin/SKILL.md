@@ -207,13 +207,27 @@ Give a summary in three to five short lines: the room size (and whether it's mea
 
 > Does anything look wrong? Tell me like "the bed is against the other wall" and I'll fix it.
 
-When they tell you something, change `scene.json`, run `bundle` again, and say: "Done. Reload the page to see it." (On a Mac: press Cmd + R in the browser.) Repeat until they're happy.
+Then, in one line: "There's also a **Playground** (top of the page): try changes there yourself, like moving the bed or adding a lamp, without changing your room."
+
+### The fix loop: everything goes through the Playground
+
+The first `scene.json` you wrote is **My room**. From now on, **every** change goes into the Playground first, corrections included ("the bed is against the other wall"), and only goes into My room when the person says yes:
+
+1. `python3 tools/twin.py playground <name>` (makes the Playground if there isn't one yet; it's fine to run every time).
+2. Change `spaces/<name>/playground.json` (same format as `scene.json`) as they asked. Then `python3 tools/twin.py check <name>` and fix real mistakes in the "playground:" warnings, like in step 8.
+3. `python3 tools/twin.py changes <name>` lists what's different from My room, with an id per change.
+4. `python3 tools/twin.py bundle <name>`, then say: "Done: it's in the Playground. Reload the page (Cmd + R on a Mac) and click **Playground** at the top to see it. Shall I put it into your room?" Then **wait for their answer**.
+5. Only on a clear yes: `python3 tools/twin.py accept <name> <change ids>`, only the changes they agreed to (`all` if they agreed to everything). Say: "Done: it's in your room now. Reload the page to see it."
+
+If they ask for something else instead of saying yes, keep going in the Playground; the earlier changes stay there until they decide. If they want to throw the Playground away: `python3 tools/twin.py playground <name> --reset`.
+
+**Pasted changes:** in the Playground they can also move, turn, resize, add and remove things themselves, tick the changes they want to keep, and press **Copy changes**. When they paste that text (it contains `<twinspace-edits>`), save all of it to `spaces/<name>/work/edits.txt` and run `python3 tools/twin.py edits <name> spaces/<name>/work/edits.txt`. The ticked changes go into My room right away (ticking was their yes); the others stay in the Playground. Tell them briefly which went into their room, and to reload the page.
 
 The twin uses "north wall", "west wall" and so on, and the page labels each wall (N, S, W, E). If they say "the left wall" or "the wall with the TV", work out which wall they mean from the photos. If you're unsure, ask in their words, not in compass words.
 
 If they correct sizes and haven't given a floor plan, ask once whether they have one.
 
-They can also add, move or remove smart devices the same way ("I also have a smart plug on the TV"): change `devices` in `scene.json` and bundle again.
+Devices work the same way: "I also have a smart plug on the TV" or "there's a lamp on my nightstand" → add them in the Playground, show them, and ask before keeping.
 
 ## 12. Make it an app (optional)
 
@@ -226,7 +240,7 @@ Publish only on a clear yes. Then:
 2. Save the link you get back in `spaces/<name>/app.txt` (just the link on one line).
 3. Tell them: "Here's your twin: <link>. Open it in the Claude desktop app, click **Share**, then **Install as app**. After that it opens from your Dock or Launchpad, without Terminal or Claude Code."
 
-If `spaces/<name>/app.txt` already exists, they already have the app. After fixes, update the **same** app: publish `twin.html` again with the link from `app.txt` as the artifact's `url`. Read the artifact first if the tool asks you to. Tell them the app now shows the new version.
+If `spaces/<name>/app.txt` already exists, they already have the app. After changes (kept in My room or tried in the Playground), update the **same** app: publish `twin.html` again with the link from `app.txt` as the artifact's `url`. Read the artifact first if the tool asks you to. Tell them the app now shows the new version.
 
 If you don't have an Artifact tool (another agent, an older Claude Code, or Artifacts turned off for their account), say: "Making it an app isn't possible from here, but `twin.html` works just as well: double-click it any time." Never upload the twin anywhere else instead.
 
