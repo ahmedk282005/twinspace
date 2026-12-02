@@ -372,12 +372,21 @@ class OutlineRules(unittest.TestCase):
         self.assertTrue(any("from 0 to 5" in x for x in w))
 
     def test_name_with_several_walls_is_dropped(self):
-        u = [[0, 0], [1, 0], [1, 2], [3, 2], [3, 0], [4, 0], [4, 4], [0, 4]]  # two walls at z = 0
+        u = [[0, 0], [1.5, 0], [1.5, 2], [2.5, 2], [2.5, 0], [4, 0], [4, 4], [0, 4]]  # two equal walls at z = 0
         scene = base_scene(room={"width": 4, "length": 4, "outline": u},
                            openings=[{"kind": "window", "wall": "north", "from": 0.2, "to": 0.8}], objects=[obj(at=[2, 3])])
         s, w = clean(scene)
         self.assertEqual(s["openings"], [])
-        self.assertTrue(any("2 walls on the north side" in x for x in w))
+        self.assertTrue(any("two equally long walls face north" in x for x in w))
+
+    def test_name_means_longest_wall_facing_that_way(self):
+        niche = [[0.3, 0], [3.1, 0], [3.1, 4.6], [0.3, 4.6], [0.3, 0.9], [0, 0.9], [0, 0.3], [0.3, 0.3]]
+        scene = base_scene(room={"width": 3.1, "length": 4.6, "height": 2.5, "outline": niche},
+                           openings=[{"kind": "window", "wall": "west", "from": 2, "to": 3},
+                                     {"kind": "window", "wall": 5, "from": 0.35, "to": 0.85}], objects=[obj(at=[2, 3])])
+        s, w = clean(scene)
+        self.assertEqual([o["wall"] for o in s["openings"]], [3, 5])  # wall 3 is the long west wall at x = 0.3
+        self.assertEqual(w, [])
 
     def test_sticks_out_warning(self):
         scene = l_scene()

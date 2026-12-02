@@ -197,19 +197,27 @@ function normalise(s) {
     width: Math.max(1, num(r.width, 4)), length: Math.max(1, num(r.length, 5)),
     height: Math.max(2, num(r.height, 2.6)), floor: isColor(r.floor) ? r.floor : '#c4a27c',
   };
-  const wallLen = (w) => (w === 'north' || w === 'south' ? room.width : room.length);
+  room.outline = cleanOutline(r.outline, room);
+  room.isRect = !room.outline;
+  if (!room.outline) room.outline = [[0, 0], [room.width, 0], [room.width, room.length], [0, room.length]];
+  const walls = outlineWalls(room.outline, room.width, room.length);
+  const wallIndex = (w) => {
+    if (typeof w === 'number' && Number.isInteger(w) && w >= 0 && w < walls.length) return w;
+    const m = walls.map((x, i) => (x.side === w && x.main ? i : -1)).filter((i) => i >= 0);
+    return m.length === 1 ? m[0] : -1;
+  };
   const openings = (Array.isArray(s.openings) ? s.openings : [])
-    .filter((o) => o && WALLS.includes(o.wall))
+    .filter((o) => o && wallIndex(o.wall) >= 0 && walls[wallIndex(o.wall)].end - walls[wallIndex(o.wall)].start >= 0.3)
     .map((o, i) => {
       const kind = o.kind === 'door' ? 'door' : 'window';
-      let a = num(o.from, 0), b = num(o.to, a + 0.9);
+      const wall = wallIndex(o.wall), wl = walls[wall];
+      let a = num(o.from, wl.start), b = num(o.to, a + 0.9);
       if (a > b) [a, b] = [b, a];
-      const len = wallLen(o.wall);
-      a = Math.min(Math.max(0, a), len - 0.3);
-      b = Math.min(Math.max(a + 0.3, b), len);
+      a = Math.min(Math.max(wl.start, a), wl.end - 0.3);
+      b = Math.min(Math.max(a + 0.3, b), wl.end);
       let bottom = kind === 'door' ? 0 : Math.min(Math.max(0, num(o.bottom, 0.9)), room.height - 0.35);
       let top = Math.min(Math.max(bottom + 0.3, num(o.top, kind === 'door' ? 2.05 : 2.2)), room.height - 0.05);
-      return { id: o.id || kind + '-' + (i + 1), kind, wall: o.wall, from: a, to: b, bottom, top };
+      return { id: o.id || kind + '-' + (i + 1), kind, wall, side: wl.side, from: a, to: b, bottom, top };
     });
   const objects = (Array.isArray(s.objects) ? s.objects : []).map((o, i) => {
     o = o || {};
@@ -229,7 +237,7 @@ function normalise(s) {
   const conf = s.confidence || {};
   return {
     name: typeof s.name === 'string' && s.name ? s.name : 'My space',
-    room, openings, objects,
+    room, walls, openings, objects,
     confidence: {
       room_size: conf.room_size === 'measured' ? 'measured' : 'estimated',
       notes: Array.isArray(conf.notes) ? conf.notes.filter((n) => typeof n === 'string') : [],
@@ -241,8 +249,56 @@ function normalise(s) {
 // ---------------------------------------------------------------------------
 // Words: describing walls and positions for a person (SPEC §2, §7)
 // ---------------------------------------------------------------------------
+// Room outline (SPEC §2/§3): corners with straight walls. Anything unusable → null (drawn as the rectangle).
+function cleanOutline(raw, room) {
+  if (!Array.isArray(raw) || raw.length < 4) return null;
+  const pts = raw.map((c) => (Array.isArray(c) && c.length === 2 && c.every((v) => typeof v === 'number' && isFinite(v)) ? [c[0], c[1]] : null));
+  if (pts.some((p) => !p)) return null;
+  const n = pts.length;
+  for (let i = 0; i < n; i++) {
+    const [x1, z1] = pts[i], [x2, z2] = pts[(i + 1) % n];
+    if ((x1 !== x2 && z1 !== z2) || Math.abs(x2 - x1) + Math.abs(z2 - z1) < 0.01) return null;
+  }
+  const xs = pts.map((p) => p[0]), zs = pts.map((p) => p[1]);
+  if (Math.min(...xs) !== 0 || Math.min(...zs) !== 0) return null;
+  room.width = Math.max(...xs); room.length = Math.max(...zs);
+  return n === 4 ? null : pts;
+}
+function insideOutline(x, z, pts) {
+  let inside = false;
+  for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+    const [xi, zi] = pts[i], [xj, zj] = pts[j];
+    if ((zi > z) !== (zj > z) && x < xi + ((z - zi) * (xj - xi)) / (zj - zi)) inside = !inside;
+  }
+  return inside;
+}
+// Wall i runs from corner i to corner i + 1. axis: the coordinate that changes along it (from/to are in it).
+// normal: points out of the room; side: the way it faces; main: the longest wall facing that way (unless two tie).
+function outlineWalls(pts, W, L) {
+  const n = pts.length;
+  const walls = pts.map(([x1, z1], i) => {
+    const [x2, z2] = pts[(i + 1) % n];
+    const axis = z1 === z2 ? 'x' : 'z';
+    const fixed = axis === 'x' ? z1 : x1;
+    const start = axis === 'x' ? Math.min(x1, x2) : Math.min(z1, z2);
+    const end = axis === 'x' ? Math.max(x1, x2) : Math.max(z1, z2);
+    const mid = (start + end) / 2, e = 0.001;
+    const outside = axis === 'x' ? !insideOutline(mid, fixed - e, pts) : !insideOutline(fixed - e, mid, pts);
+    const sign = outside ? -1 : 1; // normal points to smaller (-1) or larger (+1) fixed coordinate
+    const normal = axis === 'x' ? [0, sign] : [sign, 0];
+    const side = axis === 'x' ? (sign < 0 ? 'north' : 'south') : (sign < 0 ? 'west' : 'east');
+    return { i, axis, fixed, start, end, side, normal, main: false };
+  });
+  for (const side of WALLS) {
+    const mine = walls.filter((w) => w.side === side).sort((a, b) => (b.end - b.start) - (a.end - a.start));
+    if (mine.length === 1 || (mine.length > 1 && (mine[0].end - mine[0].start) - (mine[1].end - mine[1].start) > 0.01)) mine[0].main = true;
+  }
+  return walls;
+}
+
 function wallWords(s) {
-  const has = (wall, kind) => s.openings.some((o) => o.wall === wall && o.kind === kind);
+  // Only doors and windows on a side's main wall name that side ("window wall").
+  const has = (wall, kind) => s.openings.some((o) => o.side === wall && s.walls[o.wall].main && o.kind === kind);
   const windowNorth = has('north', 'window');
   const desc = {};
   for (const w of WALLS) {
@@ -266,12 +322,30 @@ function footprint(o) {
 
 function describe(o, s, words) {
   const [fw, fd] = footprint(o);
-  const W = s.room.width, L = s.room.length;
-  const dWest = o.at[0] - fw / 2, dEast = W - o.at[0] - fw / 2;
-  const dNorth = o.at[1] - fd / 2, dSouth = L - o.at[1] - fd / 2;
-  const phrase = (d, wall) => (d < 0.05 ? 'against the ' : m2(d) + ' from the ') + words.full(wall);
-  const xPart = dWest <= dEast ? phrase(dWest, 'west') : phrase(dEast, 'east');
-  const zPart = dNorth <= dSouth ? phrase(dNorth, 'north') : phrase(dSouth, 'south');
+  const [x, z] = o.at;
+  // The nearest wall in one direction: parallel to that side of the object, overlapping it sideways.
+  const nearest = (dir) => {
+    const axis = dir === 'west' || dir === 'east' ? 'z' : 'x';
+    const lo = axis === 'z' ? z - fd / 2 : x - fw / 2, hi = axis === 'z' ? z + fd / 2 : x + fw / 2;
+    const edge = { west: x - fw / 2, east: x + fw / 2, north: z - fd / 2, south: z + fd / 2 }[dir];
+    const sign = dir === 'west' || dir === 'north' ? -1 : 1;
+    let best = null;
+    for (const w of s.walls) {
+      if (w.axis !== axis || Math.min(hi, w.end) - Math.max(lo, w.start) < 0.01) continue;
+      const d = (w.fixed - edge) * sign;
+      if (d >= -0.001 && (!best || d < best.d)) best = { d: Math.max(0, d), w };
+    }
+    return best;
+  };
+  const phrase = (b, dir) => (b.d < 0.05 ? 'against ' : m2(b.d) + ' from ') +
+    (b.w.main ? 'the ' + words.full(dir) : 'the wall to its ' + dir);
+  const pick = (d1, d2) => {
+    const a = nearest(d1), b = nearest(d2);
+    if (!a && !b) return '';
+    return !b || (a && a.d <= b.d) ? phrase(a, d1) : phrase(b, d2);
+  };
+  const xPart = pick('west', 'east');
+  const zPart = pick('north', 'south');
   const facing = { 0: 'south', 90: 'east', 180: 'north', 270: 'west' }[o.rot];
   const parts = [
     '<p class="sel-label">' + esc(o.label) + '</p>',
@@ -303,7 +377,8 @@ function fillPanels(s) {
   $('#room-info').className = '';
   $('#room-info').innerHTML =
     '<div class="room-name">' + esc(s.name) + '</div>' +
-    '<div>' + short(s.room.width) + ' × ' + short(s.room.length) + ' m, ceiling ' + short(s.room.height) + ' m' +
+    '<div>' + short(s.room.width) + ' × ' + short(s.room.length) + ' m' + (s.room.isRect ? '' : ' at its widest, not a rectangle') +
+    ', ceiling ' + short(s.room.height) + ' m' +
     '<span class="badge">' + s.confidence.room_size + '</span></div>' +
     '<div>' + n + (n === 1 ? ' object' : ' objects') + ' · ' + k + (k === 1 ? ' door or window' : ' doors and windows') + '</div>' +
     '<div class="small">' + esc(made) + '</div>';
@@ -738,12 +813,33 @@ async function start3D(s) {
   };
 
   // ---- floor and plinth ----
+  // The outline moved outward by `pad` (each wall along its normal; corners where two moved walls meet).
+  function grow(pad) {
+    const ws = s.walls, n = ws.length;
+    return ws.map((w, i) => {
+      const prev = ws[(i - 1 + n) % n];
+      const moved = (wl) => wl.fixed + pad * (wl.axis === 'x' ? wl.normal[1] : wl.normal[0]);
+      const [cx, cz] = s.room.outline[i];
+      if (prev.axis === w.axis) return w.axis === 'x' ? [cx, moved(w)] : [moved(w), cz];
+      return w.axis === 'x' ? [moved(prev), moved(w)] : [moved(w), moved(prev)];
+    });
+  }
+  // A flat slab in the shape of `pts`, from y0 to y0 + h.
+  function slab(pts, y0, h, m) {
+    const shape = new THREE.Shape(pts.map(([x, z]) => new THREE.Vector2(x, -z)));
+    const geo = new THREE.ExtrudeGeometry(shape, { depth: h, bevelEnabled: false });
+    geo.rotateX(-Math.PI / 2);
+    const mesh = new THREE.Mesh(geo, m);
+    mesh.position.y = y0;
+    room.add(mesh);
+    return mesh;
+  }
   const floorMat = mat(s.room.floor, { roughness: 0.75 });
-  const floor = box(room, W, 0.04, L, W / 2, -0.04, L / 2, floorMat);
+  const floor = slab(s.room.outline, -0.04, 0.04, floorMat);
   floor.receiveShadow = true;
   const plinthPad = WALL_T + 0.1;
-  box(room, W + 2 * plinthPad, 0.22, L + 2 * plinthPad, W / 2, -0.26, L / 2, mat('#1e1e21', { roughness: 0.6 }));
-  box(room, W + 2 * plinthPad + 0.08, 0.06, L + 2 * plinthPad + 0.08, W / 2, -0.32, L / 2, mat('#141416', { roughness: 0.6 }));
+  slab(grow(plinthPad), -0.26, 0.22, mat('#1e1e21', { roughness: 0.6 }));
+  slab(grow(plinthPad + 0.04), -0.32, 0.06, mat('#141416', { roughness: 0.6 }));
 
   // ---- walls with openings ----
   // Each wall is a group whose local +x runs along the wall (u), local -z points outside.
@@ -754,22 +850,36 @@ async function start3D(s) {
     emissive: '#dcebf6', emissiveIntensity: 0.75, depthWrite: false,
   });
   const doorMat = mat('#b0855a', { roughness: 0.65 });
-  const wallDefs = {
-    north: { pos: [0, 0, 0], ry: 0, u0: -WALL_T, u1: W + WALL_T, map: (a, b) => [a, b], normal: [0, 0, -1], centre: [W / 2, 0, 0] },
-    south: { pos: [W, 0, L], ry: Math.PI, u0: -WALL_T, u1: W + WALL_T, map: (a, b) => [W - b, W - a], normal: [0, 0, 1], centre: [W / 2, 0, L] },
-    west: { pos: [0, 0, L], ry: Math.PI / 2, u0: 0, u1: L, map: (a, b) => [L - b, L - a], normal: [-1, 0, 0], centre: [0, 0, L / 2] },
-    east: { pos: [W, 0, 0], ry: -Math.PI / 2, u0: 0, u1: L, map: (a, b) => [a, b], normal: [1, 0, 0], centre: [W, 0, L / 2] },
-  };
+  // Group per wall: local +x runs along the wall (u = sgn · room coordinate), local -z points outside.
+  // At an outside corner the east-west wall is lengthened by WALL_T to close the corner; at an inside corner
+  // it is shortened by WALL_T, because the north-south wall's thickness already fills that spot.
   const walls = [];
-  for (const name of WALLS) {
-    const def = wallDefs[name];
+  const nW = s.walls.length;
+  for (const w of s.walls) {
+    const out = w.axis === 'x' ? w.normal[1] : w.normal[0]; // -1 or +1
+    let ry, sgn, pos;
+    if (w.axis === 'x') { ry = out < 0 ? 0 : Math.PI; sgn = out < 0 ? 1 : -1; pos = [0, 0, w.fixed]; }
+    else { ry = out < 0 ? Math.PI / 2 : -Math.PI / 2; sgn = out < 0 ? -1 : 1; pos = [w.fixed, 0, 0]; }
+    let c0 = w.start, c1 = w.end;
+    if (w.axis === 'x') {
+      // Neighbours at the two ends; their outward normal along x tells outside (+) from inside (-) corners.
+      for (const k of [(w.i - 1 + nW) % nW, (w.i + 1) % nW]) {
+        const nb = s.walls[k];
+        if (nb.axis !== 'z') continue;
+        const atStart = Math.abs(nb.fixed - w.start) < 1e-6, atEnd = Math.abs(nb.fixed - w.end) < 1e-6;
+        if (atStart) c0 += nb.normal[0] < 0 ? -WALL_T : WALL_T;
+        else if (atEnd) c1 += nb.normal[0] > 0 ? WALL_T : -WALL_T;
+      }
+    }
     const g = new THREE.Group();
-    g.position.set(...def.pos);
-    g.rotation.y = def.ry;
+    g.position.set(...pos);
+    g.rotation.y = ry;
     room.add(g);
+    const toU = (a, b) => [Math.min(sgn * a, sgn * b), Math.max(sgn * a, sgn * b)];
+    const [u0, u1] = toU(c0, c1);
     // Openings on this wall in local u, sorted; overlapping ones merged into one hole.
-    const ops = s.openings.filter((o) => o.wall === name).map((o) => {
-      const [a, b] = def.map(o.from, o.to);
+    const ops = s.openings.filter((o) => o.wall === w.i).map((o) => {
+      const [a, b] = toU(o.from, o.to);
       return { a, b, bottom: o.bottom, top: o.top, kind: o.kind };
     }).sort((p, q) => p.a - q.a);
     const holes = [];
@@ -780,8 +890,8 @@ async function start3D(s) {
         if (o.kind === 'door') last.kind = 'door';
       } else holes.push({ ...o });
     }
-    let u = def.u0;
-    const seg = (u0, u1, y0, y1) => { if (u1 - u0 > 0.001 && y1 - y0 > 0.001) box(g, u1 - u0, y1 - y0, WALL_T, (u0 + u1) / 2, y0, -WALL_T / 2, wallMat); };
+    let u = u0;
+    const seg = (a, b, y0, y1) => { if (b - a > 0.001 && y1 - y0 > 0.001) box(g, b - a, y1 - y0, WALL_T, (a + b) / 2, y0, -WALL_T / 2, wallMat); };
     for (const hole of holes) {
       seg(u, hole.a, 0, H);
       seg(hole.a, hole.b, 0, hole.bottom);
@@ -789,8 +899,11 @@ async function start3D(s) {
       if (hole.kind === 'window') buildWindow(g, hole); else buildDoor(g, hole);
       u = hole.b;
     }
-    seg(u, def.u1, 0, H);
-    walls.push({ name, group: g, normal: new THREE.Vector3(...def.normal), centre: new THREE.Vector3(...def.centre).add(room.position) });
+    seg(u, u1, 0, H);
+    const mid = (w.start + w.end) / 2;
+    const cx = w.axis === 'x' ? mid : w.fixed, cz = w.axis === 'x' ? w.fixed : mid;
+    walls.push({ ...w, group: g, normal: new THREE.Vector3(w.normal[0], 0, w.normal[1]),
+      centre: new THREE.Vector3(cx, 0, cz).add(room.position), mid: [cx, cz] });
   }
 
   function buildWindow(g, { a, b, bottom, top }) {
@@ -846,18 +959,20 @@ async function start3D(s) {
   // ---- wall labels ----
   const words = wallWords(s);
   // Visible walls: label on top of the wall. Cut-away walls: label on the floor where the wall is.
-  const labelPos = {
-    north: { top: [W / 2, H + 0.12, -WALL_T / 2], floor: [W / 2, 0, -plinthPad - 0.15] },
-    south: { top: [W / 2, H + 0.12, L + WALL_T / 2], floor: [W / 2, 0, L + plinthPad + 0.15] },
-    west: { top: [-WALL_T / 2, H + 0.12, L / 2], floor: [-plinthPad - 0.15, 0, L / 2] },
-    east: { top: [W + WALL_T / 2, H + 0.12, L / 2], floor: [W + plinthPad + 0.15, 0, L / 2] },
-  };
-  for (const w of walls) {
+  // Only the longest wall on each side of the room gets that side's label.
+  for (const side of WALLS) {
+    const w = walls.find((x) => x.side === side && x.main);
+    if (!w) continue;
     const div = document.createElement('div');
     div.className = 'wall-label';
-    div.textContent = words.tag(w.name);
+    div.textContent = words.tag(side);
     w.label = new CSS2DObject(div);
-    w.label.position.set(...labelPos[w.name].top);
+    const [nx, nz] = [w.normal.x, w.normal.z];
+    w.labelPos = {
+      top: [w.mid[0] + nx * WALL_T / 2, H + 0.12, w.mid[1] + nz * WALL_T / 2],
+      floor: [w.mid[0] + nx * (plinthPad + 0.15), 0, w.mid[1] + nz * (plinthPad + 0.15)],
+    };
+    w.label.position.set(...w.labelPos.top);
     room.add(w.label);
   }
 
@@ -880,12 +995,16 @@ async function start3D(s) {
   // ---- cutaway: hide walls between the camera and the room ----
   const tmp = new THREE.Vector3();
   function updateCutaway() {
+    const outer = walls.map((w) => tmp.copy(camera.position).sub(w.centre).dot(w.normal) > 0);
+    const n = walls.length;
     for (const w of walls) {
-      const hide = tmp.copy(camera.position).sub(w.centre).dot(w.normal) > 0;
+      // Hidden when the camera is outside it; a short wall (under 1 m, like the side of a niche) also goes
+      // when both its neighbours are hidden, so it doesn't stand alone like a pillar.
+      const hide = outer[w.i] || (w.end - w.start < 1 && outer[(w.i - 1 + n) % n] && outer[(w.i + 1) % n]);
       if (w.hidden === hide) continue;
       w.hidden = hide;
       w.group.traverse((m) => { if (hide) m.layers.set(1); else m.layers.set(0); });
-      w.label.position.set(...labelPos[w.name][hide ? 'floor' : 'top']);
+      if (w.label) w.label.position.set(...w.labelPos[hide ? 'floor' : 'top']);
     }
   }
 

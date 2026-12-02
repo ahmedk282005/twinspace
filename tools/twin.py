@@ -371,17 +371,26 @@ def clean_room(raw, warn):
 
 
 def outline_walls(outline, W, L):
-    """The walls of an outline: wall i runs from corner i to corner i + 1."""
+    """The walls of an outline: wall i runs from corner i to corner i + 1. `side` is the way its outside faces;
+    `main` marks the longest wall facing each way (the one a name like "west" means), unless two tie."""
     walls = []
     n = len(outline)
     for i in range(n):
         (x1, z1), (x2, z2) = outline[i], outline[(i + 1) % n]
         if z1 == z2:  # runs east-west: positions along it are x
-            side = "north" if z1 == 0 else "south" if z1 == L else None
+            mid = (x1 + x2) / 2
+            side = "north" if not inside_outline(mid, z1 - 0.001, outline, edge=False) else "south"
             walls.append({"axis": "x", "fixed": z1, "start": min(x1, x2), "end": max(x1, x2), "side": side})
         else:         # runs north-south: positions along it are z
-            side = "west" if x1 == 0 else "east" if x1 == W else None
+            mid = (z1 + z2) / 2
+            side = "west" if not inside_outline(x1 - 0.001, mid, outline, edge=False) else "east"
             walls.append({"axis": "z", "fixed": x1, "start": min(z1, z2), "end": max(z1, z2), "side": side})
+    for side in WALLS:
+        mine = sorted((w for w in walls if w["side"] == side), key=lambda w: w["start"] - w["end"])
+        for w in mine:
+            w["main"] = False
+        if mine and (len(mine) == 1 or (mine[0]["end"] - mine[0]["start"]) - (mine[1]["end"] - mine[1]["start"]) > 0.01):
+            mine[0]["main"] = True
     return walls
 
 
@@ -455,12 +464,12 @@ def clean_outline(raw, warn):
     return snapped
 
 
-def inside_outline(x, z, outline):
-    """Point inside the outline or on its edge."""
+def inside_outline(x, z, outline, edge=True):
+    """Point inside the outline (or on its edge, when edge is true)."""
     n, inside = len(outline), False
     for i in range(n):
         (x1, z1), (x2, z2) = outline[i], outline[(i + 1) % n]
-        if min(x1, x2) - 1e-9 <= x <= max(x1, x2) + 1e-9 and min(z1, z2) - 1e-9 <= z <= max(z1, z2) + 1e-9:
+        if edge and min(x1, x2) - 1e-9 <= x <= max(x1, x2) + 1e-9 and min(z1, z2) - 1e-9 <= z <= max(z1, z2) + 1e-9:
             return True  # on this wall
         if (z1 > z) != (z2 > z) and x < x1 + (z - z1) * (x2 - x1) / (z2 - z1):
             inside = not inside
@@ -484,10 +493,11 @@ def clean_openings(raw, room, warn, rect_names=None):
             wall = rect_names[wall]  # an outline that was just a rectangle: numbers become names
         if walls:
             if isinstance(wall, str) and wall in WALLS:
-                matches = [i for i, w in enumerate(walls) if w["side"] == wall]
-                if len(matches) != 1:
-                    warn(f'"{who}": the room has {len(matches) or "no"} {"walls" if matches else "wall"} on the {wall} side, '
-                         f'give the wall number instead; left out')
+                matches = [i for i, w in enumerate(walls) if w["side"] == wall and w["main"]]
+                if not matches:
+                    n_side = sum(w["side"] == wall for w in walls)
+                    why = f"two equally long walls face {wall}" if n_side else f"no wall faces {wall}"
+                    warn(f'"{who}": {why}, give the wall number instead; left out')
                     continue
                 wall = matches[0]
             if not (isinstance(wall, int) and not isinstance(wall, bool) and 0 <= wall < len(walls)):
@@ -693,7 +703,7 @@ def wall_gap_warnings(objects, room, warn):
         if 0.02 <= gap + 1e-9 <= 0.15:
             target = wl["fixed"] - sign * half
             at = [target, z] if axis == "x" else [x, target]
-            name = (f"wall {i}" + (f' ({wl["side"]} side)' if wl["side"] else "")) if outline else f'the {wl["side"]} wall'
+            name = f'the {wl["side"]} wall' if not outline or wl["main"] else f"wall {i}"
             warn(f'"{o["label"]}" has its back {round(gap * 100)} cm from {name}; '
                  f'if it stands against it, set "at" to [{fmt(r3(at[0]))}, {fmt(r3(at[1]))}]')
 
