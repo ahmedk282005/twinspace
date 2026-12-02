@@ -53,6 +53,7 @@
     font-size: 11px; font-weight: 600; padding: 1px 6px; border-radius: 6px; white-space: nowrap;
     background: var(--label-bg); color: var(--text);
   }
+  .gap-label { background: #d08a2e; color: #1b1712; }
   .wall-label {
     font-size: 11px; padding: 2px 8px; border-radius: 10px; white-space: nowrap;
     background: var(--label-bg); color: var(--muted); border: 1px solid var(--line);
@@ -353,23 +354,26 @@ function floorArea(s) {
   return [Math.round(Math.abs(area) / 2 * 10) / 10, Math.round(free * step * step * 10) / 10];
 }
 
-function describe(o, s, words) {
+// The nearest wall in one direction from an object: parallel to that side of it and overlapping it sideways.
+// Returns { d: the gap in metres, w: the wall, edge: the object's side it is measured from } or null.
+function nearestWall(o, s, dir) {
   const [fw, fd] = footprint(o);
   const [x, z] = o.at;
-  // The nearest wall in one direction: parallel to that side of the object, overlapping it sideways.
-  const nearest = (dir) => {
-    const axis = dir === 'west' || dir === 'east' ? 'z' : 'x';
-    const lo = axis === 'z' ? z - fd / 2 : x - fw / 2, hi = axis === 'z' ? z + fd / 2 : x + fw / 2;
-    const edge = { west: x - fw / 2, east: x + fw / 2, north: z - fd / 2, south: z + fd / 2 }[dir];
-    const sign = dir === 'west' || dir === 'north' ? -1 : 1;
-    let best = null;
-    for (const w of s.walls) {
-      if (w.axis !== axis || Math.min(hi, w.end) - Math.max(lo, w.start) < 0.01) continue;
-      const d = (w.fixed - edge) * sign;
-      if (d >= -0.001 && (!best || d < best.d)) best = { d: Math.max(0, d), w };
-    }
-    return best;
-  };
+  const axis = dir === 'west' || dir === 'east' ? 'z' : 'x';
+  const lo = axis === 'z' ? z - fd / 2 : x - fw / 2, hi = axis === 'z' ? z + fd / 2 : x + fw / 2;
+  const edge = { west: x - fw / 2, east: x + fw / 2, north: z - fd / 2, south: z + fd / 2 }[dir];
+  const sign = dir === 'west' || dir === 'north' ? -1 : 1;
+  let best = null;
+  for (const w of s.walls) {
+    if (w.axis !== axis || Math.min(hi, w.end) - Math.max(lo, w.start) < 0.01) continue;
+    const d = (w.fixed - edge) * sign;
+    if (d >= -0.001 && (!best || d < best.d)) best = { d: Math.max(0, d), w, edge };
+  }
+  return best;
+}
+
+function describe(o, s, words) {
+  const nearest = (dir) => nearestWall(o, s, dir);
   const phrase = (b, dir) => (b.d < 0.05 ? 'against ' : m2(b.d) + ' from ') +
     (b.w.main ? 'the ' + words.full(dir) : 'the wall to its ' + dir);
   const pick = (d1, d2) => {
@@ -1109,6 +1113,7 @@ async function start3D(s) {
     sizesOn = on;
     $('#sizes').setAttribute('aria-pressed', String(on));
     for (const lab of sizeLabels) lab.visible = on;
+    showGaps();
   }
   $('#sizes').addEventListener('click', () => showSizes(!sizesOn));
 
@@ -1200,16 +1205,43 @@ async function start3D(s) {
     }
     updateCutaway();
   }
+  // With Sizes on, the selected object shows its gaps to the nearest wall on each side (not where it touches).
+  const gapGroup = new THREE.Group();
+  room.add(gapGroup);
+  const gapMat = new THREE.LineBasicMaterial({ color: '#d08a2e' });
+  function showGaps() {
+    for (const c of [...gapGroup.children]) { gapGroup.remove(c); if (c.geometry) c.geometry.dispose(); }
+    const i = selectedIndex;
+    if (!sizesOn || i < 0 || viewMode === 'inside') return;
+    const o = s.objects[i];
+    if (o.type === 'ceiling-light') return;
+    const y = (o.elevation > 0.01 ? o.elevation : 0) + 0.03;
+    for (const dir of ['west', 'east', 'north', 'south']) {
+      const b = nearestWall(o, s, dir);
+      if (!b || b.d < 0.05) continue;
+      const ew = dir === 'west' || dir === 'east';
+      const a = ew ? new THREE.Vector3(b.edge, y, o.at[1]) : new THREE.Vector3(o.at[0], y, b.edge);
+      const e = ew ? new THREE.Vector3(b.w.fixed, y, o.at[1]) : new THREE.Vector3(o.at[0], y, b.w.fixed);
+      gapGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([a, e]), gapMat));
+      const div = document.createElement('div');
+      div.className = 'size-label gap-label';
+      div.textContent = m2(b.d);
+      const lab = new CSS2DObject(div);
+      lab.position.copy(a).add(e).multiplyScalar(0.5);
+      gapGroup.add(lab);
+    }
+  }
   // A link can open a view: twin.html#plan or twin.html#inside. The address follows the view, so a copied
   // link opens the same view. (Some places, like a preview, don't allow changing the address: then it doesn't.)
   const viewFromHash = () => (location.hash === '#plan' || location.hash === '#inside' ? location.hash.slice(1) : 'home');
   function showView(mode) {
     setView(mode);
+    showGaps();
     try {
       if (viewFromHash() !== mode) history.replaceState(null, '', mode === 'home' ? location.pathname + location.search : '#' + mode);
     } catch (e) { /* address can't be changed here */ }
   }
-  addEventListener('hashchange', () => setView(viewFromHash()));
+  addEventListener('hashchange', () => { setView(viewFromHash()); showGaps(); });
   $('#plan').addEventListener('click', () => showView(viewMode === 'plan' ? 'home' : 'plan'));
   $('#inside').addEventListener('click', () => showView(viewMode === 'inside' ? 'home' : 'inside'));
 
@@ -1230,6 +1262,7 @@ async function start3D(s) {
   const accent = new THREE.Color('#d08a2e');
   let outline = null;
   onSelect3D = (i) => {
+    showGaps();
     for (const g of objGroups) {
       g.traverse((m) => {
         if (!m.isMesh) return;

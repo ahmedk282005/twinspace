@@ -12,4 +12,4 @@ Rules while making a twin:
 - Never commit or upload a person's photos, floor plan or room. They stay in `spaces/<name>/`.
 - The "make it an app" step needs Claude's Artifact tool. Other agents skip that step and say `twin.html` works with a double-click.
 
-**To work on TwinSpace itself**, read `CLAUDE.md` and `SPEC.md` (the contract). Tests: `python3 -m unittest`.
+**To work on TwinSpace itself**, read `CLAUDE.md` and `SPEC.md` (the contract). Tests: `python3 -m unittest`; after viewer changes also `TWIN_VIEWER_TESTS=1 python3 -m unittest tests.test_viewer` (needs Chrome and internet).

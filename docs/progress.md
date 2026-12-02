@@ -206,3 +206,8 @@ Ahmed asked me to keep improving TwinSpace on my own. The list of ideas and thei
 - **README pictures**: new 3D picture (Sizes on, bed selected, ceiling height, free floor) and the floor
   plan picture. The sample door now has a hinge, so both show a door swing. The floor plan's subtitle is now
   two lines and the plan is at least 560 px wide (the subtitle ran off narrow rooms).
+- **Gaps to the walls** (SPEC §7): with Sizes on, the selected object shows orange lines with distances
+  to the nearest wall on every side it doesn't touch, which answers "how much room is beside the bed?". The
+  nearest-wall search is now one function shared with the selection text. Checked in 3D and From above.
+  The smoke test passes.
+- AGENTS.md and SPEC §9 list the viewer smoke test and the new checks.
