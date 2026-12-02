@@ -270,3 +270,10 @@ Plan in PROMPTS.md Phase 7; contract in SPEC §3 `devices`, §4, §5 step 7b, §
   where each kind attaches; never invent devices, and ask before adding one seen in a photo. The summary says
   once that it's pretend, and devices can be changed in the fix loop. README steps and limits updated
   (SPEC §5 step 7b updated to match).
+- **Step 6, end-to-end run** (headless, Opus 5.5, on Ahmed's 9 photos; answers given up front: no measurement,
+  a smart bulb in the ceiling light, the monitor on a smart plug, a temperature sensor above the bed):
+  21 turns, $1.40. Every device was attached the way the skill says (bulb → `ceiling-light`, plug → `monitor`,
+  sensor with `at` above the bed at 1.5 m), no invented devices, no check warnings. It ran `look`, compared
+  the pictures with the photos (one round was enough) and said once that the devices are pretend. The test
+  space was deleted afterwards.
+- **Phase 7 done.** Next: the follow-ups in docs/ideas.md (#23 onwards).

@@ -92,4 +92,4 @@ twinspace/
 - [x] Phase 5 – README, model tests, public under MIT (open for later: tape measurements and a second room for the model tests)
 - [x] Phase 6 – rooms that aren't rectangles (`room.outline`, see docs/progress.md)
 - [x] Offline twins and `twin.py look` (see docs/progress.md)
-- [ ] Phase 7 – smart devices you can use in the twin (pretend for now; PROMPTS.md Phase 7)
+- [x] Phase 7 – smart devices you can use in the twin (pretend for now; see docs/progress.md)
