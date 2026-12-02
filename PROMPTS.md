@@ -196,11 +196,72 @@ Then keep improving (ideas in `docs/ideas.md`): routines ("Good night": lights o
 
 ---
 
+## Phase 8 – Every device interactive, and a Playground
+
+**Goal:** every twin is interactive from the start, and the person can try changes safely.
+- **Devices from what Claude sees:** Claude recognises everything in the room that could be a smart device and makes it usable right away, whether or not it is smart today. There's no "smart" mark: they're all devices. The person can still name devices Claude missed.
+- **Two versions of the room:**
+  - **My room** (`scene.json`): the room as it really is.
+  - **Playground** (`playground.json`): a copy the person can change freely, in 3D themselves or by asking Claude.
+- **Moving changes across:** changes go from the Playground to My room only when the person confirms them, one at a time.
+
+Decisions (Ahmed, 2026-12-02):
+1. **No "smart" mark:** a recognised lamp is simply a device, the same as one the person names.
+2. **What counts as a change:** using devices (switching, sliding) works in both views and is not a change. Only adding, removing, moving, turning or resizing furniture and devices is.
+3. **Getting browser edits back:** the twin can't write files, so the Playground has a **Copy changes** button. The person pastes the result to Claude, and Claude updates the files.
+4. **Accepting changes:** one at a time, with checkboxes.
+5. **Claude's edits go into the Playground first**, corrections included. Claude then waits for the person to confirm before anything goes into My room.
+
+Design, in short:
+- **Recognising devices** (skill step 7, rule changed from "only devices the person names"):
+  - a light for every ceiling light, floor lamp and desk lamp;
+  - a plug for every TV and monitor;
+  - a thermostat on every radiator;
+  - a fan for every fan;
+  - blinds on windows where the photos show blinds or curtains;
+  - a speaker for every speaker.
+  - New object types: `lamp` (table or desk lamp), `fan`, `speaker`. New device kind: `speaker` (playing, volume).
+  - The device question becomes "Did I miss any devices?" in the summary.
+  - **Backup:** `check` adds the obvious devices from furniture when a scene has no `devices` key at all, so older twins come alive too. An explicitly empty list stays empty.
+- **Files:**
+  - `spaces/<name>/playground.json` uses the same format as `scene.json`, cleaned by the same rules. It's created as a copy of the scene when missing.
+  - `bundle` puts both into `twin.html`.
+  - New commands:
+    - `twin.py changes <name>`: lists the differences, one per object or device id: added, removed, or changed (moved, turned, resized, renamed, recoloured).
+    - `twin.py accept <name> <id…|all>`: copies those changes into `scene.json`. An accepted device brings along the new furniture it sits on. Removing furniture also removes its devices.
+    - `twin.py edits <name> <file>`: applies the edits pasted from the twin to `playground.json`.
+    - `twin.py playground <name> --reset`: starts the Playground over from My room.
+- **Viewer:**
+  - A **My room / Playground** switch in the top bar. My room looks and works like today: you can't edit it, but you can use its devices.
+  - In the Playground, a selected object or device can be:
+    - dragged across the floor;
+    - turned 90°;
+    - resized with number fields;
+    - deleted.
+  - An **Add** list of furniture types and device kinds; a new item appears in the middle of the free floor.
+  - A **Changes** panel lists every difference from My room, each with a checkbox, plus:
+    - **Copy changes** copies a short text: a plain summary and a block for Claude with the edits and the ticked ids;
+    - **Reset playground**.
+  - **Browser edits:** saved in the browser as a list of edits per id. They're replayed on top of a newer `playground.json` when Claude changes it; edits whose item no longer exists are dropped, with a note.
+  - The installed app works the same: Copy changes works there too.
+- **Skill:**
+  - **Fix loop:** Claude edits `playground.json`, runs `bundle`, says "It's in the Playground: have a look", then waits for a yes before running `accept`.
+  - **Pasted changes:** when the person pastes changes from the twin, Claude runs `edits`, then accepts the ticked ids. The person ticked them, so that is the confirmation. Then it runs `bundle`.
+
+Steps, each working end to end before the next:
+1. **SPEC first:** new object types and device kind, the devices-from-furniture backup, `playground.json`, the new commands, and the viewer's Playground and Changes panel.
+2. **Recognising devices:** `check` (new types and kind, the backup, tests), viewer drawing for lamp, fan and speaker, and the skill rule. A headless run on Ahmed's photos with "no smart devices" must still give an interactive twin.
+3. **Playground files:** `changes`, `accept`, `edits`, `playground --reset`, and bundling both scenes, with tests for every rule (dependencies, removals, stale edits).
+4. **Viewer Playground:** the switch, select and drag, turn, resize, delete, Add, the Changes panel with checkboxes, Copy changes, and replaying browser edits. The smoke test drives all of it.
+5. **Skill fix loop and README:** the Playground-first flow, pasted changes, and confirmation before `accept`.
+6. **End to end:** headless runs for "add a sofa by the window" (Playground only, nothing accepted) and for pasted changes with some ticked; then `look`.
+
+---
+
 ## Later (not now)
 
 - **Angled walls and sloped ceilings** (attic rooms).
 
 - **Upload website:** people upload photos on your site, and the server builds the twin with your API key (never with your Claude subscription: Anthropic's terms don't allow serving other people through a personal plan). Needs invite codes, limits, deleting photos after the build, and a tunnel or a small server.
-- **Edit mode:** move, rotate, add and remove furniture in the 3D view, saved back into `scene.json`.
 - **Smart-home suggestions:** Claude reads the twin and suggests sensors, lights and devices for this room, placed in 3D, with reasons (builds on Phase 7).
 - **Real devices:** connect the twin's devices to the real ones (for example through Home Assistant), so a switch in the twin switches the real light. Needs a decision on how and where the connection runs.
