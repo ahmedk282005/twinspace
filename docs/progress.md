@@ -361,3 +361,28 @@ Playground first and wait for a yes.
     furniture.
   - `edits` replays pasted edits (stale ones skipped with a line) and keeps the ticked ones.
   - 12 tests (105).
+- **Step 4, viewer Playground:**
+  - **Switch:** My room | Playground in the top bar (`#playground` opens it). My room says how many Playground
+    changes haven't been kept.
+  - **Editing in the Playground:**
+    - drag the selected furniture across the floor (snapped to 5 cm, kept in the room);
+    - Turn left/right, size, height above the floor, position and name fields, Remove (its devices go too);
+    - devices get name, Remove and position fields.
+  - **Add:** furniture on the free spot nearest the middle; devices attached to the selected object when they
+    fit, blinds/lock/contact on a free window or door.
+  - **Changes panel:** a checkbox per change, Copy changes (text plus the `<twinspace-edits>` block; a box to copy
+    by hand where the clipboard isn't allowed), and Reset playground with an in-page confirmation.
+  - **Browser edits:** saved in the browser and replayed on the bundled Playground. Edits that no longer change
+    anything are pruned, and stale ones are dropped with a note. Devices keep separate states per view.
+  - **3D rebuild:** the 3D view can now be stopped and rebuilt (listeners, timers, the WebGL context), keeping the
+    camera, view, Sizes and Evening. The rebuild reports errors instead of swallowing them. The device panel can
+    be refilled without doubling its listeners or timers.
+  - **Fixed along the way:** CSS `display` beat the `hidden` attribute (the motion automation switch showed in
+    rooms without a motion sensor), now `[hidden] { display: none !important; }`.
+  - **New viewer test `test_playground`:**
+    - it turns and resizes the desk, removes the plant, adds a sofa and a speaker, and drags the bed (it finds the
+      bed by scanning for the "move" cursor);
+    - it checks the Changes list, ticks two changes and copies them;
+    - it switches back to My room (unchanged, with the hint) and resets;
+    - it feeds the copied text to `twin.py edits` and checks that only the ticked changes reached My room.
+  - Checked by screenshots.

@@ -63,7 +63,7 @@
     width: min(420px, calc(100% - 32px)); background: var(--panel); border: 1px solid var(--line);
     border-radius: 10px; padding: 18px 20px; box-shadow: var(--shadow); text-align: center;
   }
-  #msg[hidden] { display: none; }
+  [hidden] { display: none !important; }
   #msg small { color: var(--muted); display: block; margin-top: 6px; word-break: break-word; }
   code { font: 12.5px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; background: var(--card); padding: 1px 5px; border-radius: 4px; }
   aside {
@@ -133,6 +133,28 @@
   ul.activity { list-style: none; margin: 0; padding: 0; font-size: 12px; color: var(--muted); }
   ul.activity li { padding: 2px 0; }
   ul.activity time { color: var(--text); font-variant-numeric: tabular-nums; margin-right: 6px; }
+  /* My room / Playground (SPEC §7) */
+  .modes { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; flex: none; }
+  .modes button { border: 0; border-radius: 0; }
+  .modes button + button { border-left: 1px solid var(--line); }
+  .play-note { margin: 12px 0 0; padding: 8px 10px; border-radius: 8px; background: var(--active); border: 1px solid var(--accent); font-size: 12px; }
+  #play-hint { margin-top: 6px; font-size: 12px; }
+  .linkish { border: 0; background: none; padding: 0; color: var(--accent); text-decoration: underline; cursor: pointer; font: inherit; }
+  .add-row { display: flex; gap: 6px; }
+  .add-row select { flex: 1; min-width: 0; font: inherit; color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 7px; padding: 5px 6px; }
+  ul.changes { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 4px; font-size: 13px; }
+  ul.changes li { display: flex; align-items: flex-start; gap: 8px; }
+  ul.changes input { margin-top: 3px; accent-color: var(--accent); }
+  .change-buttons { display: flex; flex-wrap: wrap; gap: 6px; }
+  .change-buttons button, .editor button { font-size: 12px; padding: 4px 10px; }
+  #copy-box { width: 100%; min-height: 120px; margin-top: 8px; font: 11px/1.4 ui-monospace, Menlo, monospace; color: var(--text); background: var(--card); border: 1px solid var(--line); border-radius: 6px; }
+  .confirm { margin-top: 8px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; font-size: 12px; display: grid; gap: 6px; }
+  .editor { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); display: grid; gap: 8px; }
+  .ed-row { display: flex; flex-wrap: wrap; gap: 6px; }
+  .ed-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 10px; }
+  .editor label { display: grid; gap: 2px; font-size: 12px; color: var(--muted); }
+  .editor input { font: inherit; font-size: 13px; color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 4px 6px; min-width: 0; }
+  .danger { color: #e0785c; }
   .hist { margin-top: 8px; color: var(--accent); }
   .hist svg { width: 100%; height: 44px; display: block; border: 1px solid var(--line); border-radius: 6px; box-sizing: border-box; }
   .hist p { color: var(--muted); margin: 4px 0 0; }
@@ -166,6 +188,10 @@
 <body>
 <header>
   <div class="brand">Twin<span>Space</span></div>
+  <div class="modes" role="group" aria-label="Which room to show">
+    <button id="mode-room" type="button" aria-pressed="true">My room</button>
+    <button id="mode-play" type="button" aria-pressed="false">Playground</button>
+  </div>
   <button id="plan" type="button" aria-pressed="false">From above</button>
   <button id="inside" type="button" aria-pressed="false">Inside</button>
   <button id="evening" type="button" aria-pressed="false" hidden>Evening</button>
@@ -180,8 +206,27 @@
   <aside id="panel" aria-label="About this twin">
     <h2>Room</h2>
     <div id="room-info" class="small">Loading…</div>
+    <div id="play-hint" hidden></div>
+    <p id="play-note" class="play-note" hidden>Playground: try changes here. Your room stays as it is until you keep them.</p>
     <h2>Selected</h2>
     <div id="selected" class="card">Click an object in the 3D view or in the list.</div>
+    <section id="play-panel" hidden>
+      <h2>Add</h2>
+      <div class="add-row"><select id="add-what" aria-label="What to add"></select><button id="add-btn" type="button">Add</button></div>
+      <h2>Changes</h2>
+      <p id="play-dropped" class="small" hidden></p>
+      <ul id="changes" class="changes"></ul>
+      <div class="change-buttons">
+        <button id="copy-changes" type="button">Copy changes</button>
+        <button id="reset-play" type="button">Reset playground</button>
+      </div>
+      <div id="reset-confirm" class="confirm" hidden>
+        <span>Undo your Playground changes in this browser? Changes Claude made stay.</span>
+        <span class="change-buttons"><button id="reset-yes" type="button" class="danger">Undo my changes</button><button id="reset-no" type="button">Keep them</button></span>
+      </div>
+      <p id="copy-note" class="small" hidden></p>
+      <textarea id="copy-box" hidden readonly aria-label="Changes to copy"></textarea>
+    </section>
     <section id="devices-panel" hidden>
       <h2>Devices</h2>
       <p class="small pretend">Pretend for now: switching things here doesn't change your real devices.</p>
@@ -298,6 +343,7 @@ function showMessage(html) {
 // ---------------------------------------------------------------------------
 // Read the scene
 // ---------------------------------------------------------------------------
+const PLAY_MARK = '__TWIN_' + 'PLAYGROUND__';
 if (document.title.includes(TITLE_MARK)) document.title = 'TwinSpace';
 const raw = ($('#twin-scene').textContent || '').trim();
 let scene = null;
@@ -571,9 +617,9 @@ function fillPanels(s) {
     : '<p class="small">No notes.</p>';
   const words = wallWords(s);
   select.render = (i) => {
-    $('#selected').innerHTML = selectedDevice >= 0 ? describeDevice(selectedDevice, s, words)
+    $('#selected').innerHTML = selectedDevice >= 0 ? describeDevice(selectedDevice, s, words) + (mode === 'play' ? deviceEditor(selectedDevice) : '')
       : i < 0 ? 'Click an object in the 3D view or in the list.'
-      : describe(s.objects[i], s, words);
+      : describe(s.objects[i], s, words) + (mode === 'play' ? objectEditor(s.objects[i]) : '');
     list.querySelectorAll('button').forEach((b, j) => b.classList.toggle('active', j === i));
     document.querySelectorAll('#device-list .dev').forEach((r, j) => r.classList.toggle('active-row', j === selectedDevice));
   };
@@ -590,6 +636,384 @@ function select(i) {
 addEventListener('keydown', (ev) => {
   if (ev.key === 'Escape' && (selectedIndex >= 0 || selectedDevice >= 0) && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement && document.activeElement.tagName)) select(-1);
 });
+
+
+// ---------------------------------------------------------------------------
+// My room and the Playground (SPEC §7, §4 The Playground). My room is the scene; the Playground is the
+// bundled playground.json (or a copy of the scene) with the person's own edits replayed on top.
+// ---------------------------------------------------------------------------
+let mode = 'room', rawScene = null, rawPlayBase = null, rawPlay = null, current = null;
+let playEdits = [], droppedEdits = 0, ticked = new Set();
+let onPlayDrag = () => {};
+const clone = (v) => JSON.parse(JSON.stringify(v));
+const r3 = (v) => Math.round(v * 1000) / 1000;
+// The same data, whatever the key order: for comparing.
+const canon = (v) => JSON.stringify(v, (k, x) => (x && typeof x === 'object' && !Array.isArray(x)
+  ? Object.fromEntries(Object.keys(x).sort().map((key) => [key, x[key]])) : x));
+const same = (a, b) => canon(a) === canon(b);
+const noState = (d) => { const c = Object.assign({}, d); delete c.state; return c; };
+const editsKey = () => 'twinspace:' + scene.name + ':playground-edits';
+function saveEdits() {
+  try { localStorage.setItem(editsKey(), JSON.stringify(playEdits)); } catch (e) { /* edits last until the page closes */ }
+}
+// Replay the person's edits on the Playground. Edits that no longer change anything are left out;
+// a set for something that's gone (and wasn't added by the person) is dropped and counted.
+function replay(base, edits) {
+  const out = clone(base), kept = [];
+  let stale = 0;
+  for (const e of Array.isArray(edits) ? edits : []) {
+    if (!e || (e.item !== 'object' && e.item !== 'device')) continue;
+    const key = e.item === 'object' ? 'objects' : 'devices', cmp = e.item === 'device' ? noState : (x) => x;
+    const list = (out[key] = Array.isArray(out[key]) ? out[key] : []);
+    if (e.op === 'remove') {
+      const i = list.findIndex((x) => x.id === e.id);
+      if (i >= 0) { list.splice(i, 1); kept.push(e); }
+      continue;
+    }
+    if (e.op !== 'set' || !e.value || typeof e.value.id !== 'string') continue;
+    const i = list.findIndex((x) => x.id === e.value.id);
+    if (i >= 0) {
+      if (same(cmp(list[i]), cmp(e.value))) continue;
+      list[i] = clone(e.value);
+      kept.push(e);
+    } else if (e.added) {
+      list.push(clone(e.value));
+      kept.push(e);
+    } else stale++;
+  }
+  return { raw: out, kept, stale };
+}
+function recordEdit(e) {
+  const id = e.op === 'remove' ? e.id : e.value.id;
+  const mine = (x) => x.item === e.item && (x.op === 'remove' ? x.id : x.value.id) === id;
+  const added = playEdits.some((x) => mine(x) && x.added);
+  if (e.op === 'remove' && added) { playEdits = playEdits.filter((x) => !mine(x)); return; } // added and removed again: nothing
+  if (e.op === 'set' && added) e.added = true;
+  playEdits = playEdits.filter((x) => !mine(x));
+  playEdits.push(e);
+}
+
+// Changes between My room and the Playground, as twin.py changes finds them (SPEC §4).
+const OBJECT_WHAT = [['moved', ['at']], ['turned', ['rot']], ['resized', ['size']], ['height above the floor', ['elevation']],
+  ['renamed', ['label']], ['recoloured', ['color']], ['type', ['type']], ['notes', ['notes']]];
+const OPENING_WHAT = [['moved', ['wall', 'from', 'to']], ['height', ['bottom', 'top']], ['hinge', ['hinge']], ['depth', ['depth']], ['kind', ['kind']]];
+const DEVICE_WHAT = [['kind', ['kind', 'measures']], ['renamed', ['label']], ['moved', ['object', 'opening', 'at', 'elevation']], ['notes', ['notes']]];
+const ROOM_WHAT = [['size', ['width', 'length']], ['height', ['height']], ['floor colour', ['floor']], ['shape', ['outline']]];
+function whatChanged(a, b, fields) {
+  const out = [], seen = new Set();
+  for (const [word, keys] of fields) {
+    keys.forEach((k) => seen.add(k));
+    if (keys.some((k) => !same(a[k], b[k])) && !out.includes(word)) out.push(word);
+  }
+  const rest = new Set([...Object.keys(a), ...Object.keys(b)].filter((k) => !seen.has(k)));
+  if (!out.length && [...rest].some((k) => !same(a[k], b[k]))) out.push('changed');
+  return out;
+}
+function playChanges(mine, play) {
+  const out = [];
+  if (!same(mine.room, play.room)) out.push({ id: 'room', verb: 'Changed', label: 'the room', what: whatChanged(mine.room, play.room, ROOM_WHAT) });
+  const dWords = (d) => { const w = DEVICE_WORDS[d.kind === 'sensor' ? d.measures : d.kind] || d.kind; return d.label === w ? d.label : d.label + ' (' + w.toLowerCase() + ')'; };
+  for (const [key, prefix, label, fields, strip] of [
+    ['openings', 'opening:', (o) => (o.kind === 'door' ? 'Door ' : 'Window ') + o.id, OPENING_WHAT, (x) => x],
+    ['objects', '', (o) => o.label, OBJECT_WHAT, (x) => x],
+    ['devices', 'device:', dWords, DEVICE_WHAT, noState]]) {
+    const oldL = mine[key] || [], newL = play[key] || [];
+    const old = new Map(oldL.map((x) => [x.id, x])), neu = new Map(newL.map((x) => [x.id, x]));
+    for (const [i, x] of neu) {
+      if (!old.has(i)) out.push({ id: prefix + i, verb: 'Added', label: label(x), what: [] });
+      else if (!same(strip(old.get(i)), strip(x))) out.push({ id: prefix + i, verb: 'Changed', label: label(x), what: whatChanged(strip(old.get(i)), strip(x), fields) });
+    }
+    for (const [i, x] of old) if (!neu.has(i)) out.push({ id: prefix + i, verb: 'Removed', label: label(x), what: [] });
+  }
+  return out;
+}
+const changeText = (c) => c.verb + ': ' + c.label + (c.what.length ? ' (' + c.what.join(', ') + ')' : '');
+
+function initPlayground() {
+  rawScene = JSON.parse(raw);
+  try {
+    const t = ($('#twin-playground') ? $('#twin-playground').textContent : '').trim();
+    if (t && !t.includes(PLAY_MARK)) {
+      const v = JSON.parse(t);
+      if (v && typeof v === 'object' && !Array.isArray(v)) { normalise(v); rawPlayBase = v; }
+    }
+  } catch (e) { rawPlayBase = null; }
+  if (!rawPlayBase) rawPlayBase = clone(rawScene);
+  try { playEdits = JSON.parse(localStorage.getItem(editsKey()) || '[]'); } catch (e) { playEdits = []; }
+  const r = replay(rawPlayBase, playEdits);
+  rawPlay = r.raw; playEdits = r.kept; droppedEdits = r.stale;
+  saveEdits();
+  const opts = Object.keys(DEFAULTS).map((t) => '<option value="obj:' + t + '">' + esc(t.replace(/-/g, ' ')) + '</option>').join('');
+  const kinds = ['light', 'plug', 'blinds', 'thermostat', 'fan', 'lock', 'speaker', 'temperature', 'humidity', 'motion', 'contact', 'air'];
+  $('#add-what').innerHTML = '<optgroup label="Furniture">' + opts + '</optgroup><optgroup label="Devices">' +
+    kinds.map((k) => '<option value="dev:' + k + '">' + esc(DEVICE_WORDS[k]) + '</option>').join('') + '</optgroup>';
+  $('#mode-room').addEventListener('click', () => showMode('room'));
+  $('#mode-play').addEventListener('click', () => showMode('play'));
+  $('#add-btn').addEventListener('click', addThing);
+  $('#copy-changes').addEventListener('click', copyChanges);
+  $('#reset-play').addEventListener('click', () => { $('#reset-confirm').hidden = false; });
+  $('#reset-no').addEventListener('click', () => { $('#reset-confirm').hidden = true; });
+  $('#reset-yes').addEventListener('click', () => {
+    $('#reset-confirm').hidden = true;
+    playEdits = []; droppedEdits = 0;
+    saveEdits();
+    refreshPlay();
+  });
+  $('#changes').addEventListener('change', (ev) => {
+    const box = ev.target.closest('input[data-change]');
+    if (box) { if (box.checked) ticked.add(box.dataset.change); else ticked.delete(box.dataset.change); }
+  });
+  $('#changes').addEventListener('click', (ev) => {
+    const b = ev.target.closest('[data-goto]');
+    if (!b) return;
+    const id = b.dataset.goto;
+    if (id.startsWith('device:')) { const j = current.devices.findIndex((d) => d.id === id.slice(7)); if (j >= 0) selectDevice(j); }
+    else { const i = current.objects.findIndex((o) => o.id === id); if (i >= 0) select(i); }
+  });
+  $('#play-hint').addEventListener('click', (ev) => { if (ev.target.closest('button')) showMode('play'); });
+  $('#selected').addEventListener('click', (ev) => {
+    const b = ev.target.closest('[data-ed]');
+    if (b && mode === 'play') editSelected(b.dataset.ed);
+  });
+  $('#selected').addEventListener('change', (ev) => {
+    const f = ev.target.closest('[data-f]');
+    if (f && mode === 'play') editSelected('field', f.dataset.f, f.value);
+  });
+  addEventListener('hashchange', () => { if (location.hash === '#playground' && mode !== 'play') showMode('play'); });
+  onPlayDrag = (i, at) => {
+    const o = rawPlay.objects.find((x) => x.id === current.objects[i].id);
+    if (!o) return;
+    setObject(Object.assign(clone(o), { at }));
+  };
+}
+
+function renderPlayPanels() {
+  const changes = playChanges(rawScene, rawPlay);
+  const ids = new Set(changes.map((c) => c.id));
+  ticked = new Set([...ticked].filter((id) => ids.has(id)));
+  $('#mode-room').setAttribute('aria-pressed', String(mode === 'room'));
+  $('#mode-play').setAttribute('aria-pressed', String(mode === 'play'));
+  $('#play-panel').hidden = mode !== 'play';
+  $('#play-note').hidden = mode !== 'play';
+  $('#play-hint').hidden = mode !== 'room' || !changes.length;
+  $('#play-hint').innerHTML = 'The Playground has ' + changes.length + (changes.length === 1 ? ' change' : ' changes') +
+    " you haven't kept. <button type=\"button\" class=\"linkish\">Open the Playground</button>";
+  $('#play-dropped').hidden = !droppedEdits;
+  $('#play-dropped').textContent = droppedEdits + (droppedEdits === 1 ? ' of your edits was' : ' of your edits were') +
+    ' for things that are no longer in the Playground, so ' + (droppedEdits === 1 ? 'it was' : 'they were') + ' dropped.';
+  $('#changes').innerHTML = changes.length ? changes.map((c) => '<li><input type="checkbox" data-change="' + esc(c.id) + '" aria-label="Keep: ' +
+    esc(changeText(c)) + '"' + (ticked.has(c.id) ? ' checked' : '') + '><span><button type="button" class="linkish" data-goto="' + esc(c.id) + '">' +
+    esc(c.verb + ': ' + c.label) + '</button>' + (c.what.length ? ' (' + esc(c.what.join(', ')) + ')' : '') + '</span></li>').join('')
+    : '<li class="small">No changes yet: move, add or remove something.</li>';
+  $('#copy-changes').disabled = !changes.length;
+  // Kinds that need a free window or door can't be added without one.
+  const free = (kind) => current.openings.some((op) => (kind === 'blinds' ? op.kind === 'window' : kind === 'lock' ? op.kind === 'door' : true) &&
+    !current.devices.some((d) => d.opening === op.id && d.key === kind));
+  for (const k of ['blinds', 'lock', 'contact']) {
+    const o = $('#add-what').querySelector('option[value="dev:' + k + '"]');
+    if (o) o.disabled = !free(k);
+  }
+}
+
+let rebuilding = Promise.resolve(), stop3D = null;
+function rebuild3D(s) {
+  rebuilding = rebuilding.then(async () => {
+    const keep = stop3D ? stop3D() : null;
+    stop3D = null;
+    await start3D(s, keep);
+  }).catch((e) => { console.error(e); showMessage("The 3D view couldn't be redrawn. Reload the page.<small>" + esc(String(e && e.message || e)) + '</small>'); });
+  return rebuilding;
+}
+function showMode(m) {
+  mode = m;
+  selectedIndex = -1; selectedDevice = -1;
+  $('#copy-note').hidden = true; $('#copy-box').hidden = true; $('#reset-confirm').hidden = true;
+  current = m === 'play' ? normalise(rawPlay) : scene;
+  fillPanels(current);
+  fillDevices(current);
+  renderPlayPanels();
+  select.render(-1);
+  return rebuild3D(current);
+}
+// After an edit: replay, redraw, keep the selection.
+function refreshPlay(selectId) {
+  const r = replay(rawPlayBase, playEdits);
+  rawPlay = r.raw; playEdits = r.kept;
+  saveEdits();
+  if (mode !== 'play') { renderPlayPanels(); return; }
+  const was = selectId || (selectedDevice >= 0 ? 'device:' + current.devices[selectedDevice].id : selectedIndex >= 0 ? current.objects[selectedIndex].id : null);
+  current = normalise(rawPlay);
+  fillPanels(current);
+  fillDevices(current);
+  renderPlayPanels();
+  selectedIndex = -1; selectedDevice = -1;
+  rebuild3D(current).then(() => {
+    if (!was) { select.render(-1); return; }
+    if (was.startsWith('device:')) { const j = current.devices.findIndex((d) => d.id === was.slice(7)); if (j >= 0) selectDevice(j); else select(-1); }
+    else select(current.objects.findIndex((o) => o.id === was));
+  });
+}
+
+// ---- editing (Playground only) ----
+function footprintOf(o) { return o.rot % 180 ? [o.size[1], o.size[0]] : [o.size[0], o.size[1]]; }
+function keepInside(o) {
+  const W = current.room.width, L = current.room.length;
+  o.size = [Math.min(Math.max(o.size[0], 0.05), o.rot % 180 ? L : W), Math.min(Math.max(o.size[1], 0.01), o.rot % 180 ? W : L),
+    Math.min(Math.max(o.size[2], 0.01), current.room.height)].map(r3);
+  const [fw, fd] = footprintOf(o);
+  o.at = [r3(Math.min(Math.max(o.at[0], fw / 2), W - fw / 2)), r3(Math.min(Math.max(o.at[1], fd / 2), L - fd / 2))];
+  o.elevation = o.type === 'ceiling-light' ? r3(current.room.height - o.size[2]) : r3(Math.min(Math.max(o.elevation, 0), current.room.height));
+  return o;
+}
+function setObject(o, added) {
+  recordEdit({ op: 'set', item: 'object', value: keepInside(o), ...(added ? { added: true } : {}) });
+  refreshPlay(o.id);
+}
+function setDeviceItem(d, added) {
+  recordEdit({ op: 'set', item: 'device', value: d, ...(added ? { added: true } : {}) });
+  refreshPlay('device:' + d.id);
+}
+function objectEditor(o) {
+  const f = (key, label, v, step) => '<label>' + label + ' <input type="number" data-f="' + key + '" step="' + step + '" value="' + v + '"></label>';
+  return '<div class="editor"><div class="ed-row"><button type="button" data-ed="turn-left">Turn left</button>' +
+    '<button type="button" data-ed="turn-right">Turn right</button><button type="button" data-ed="remove" class="danger">Remove</button></div>' +
+    '<label>Name <input type="text" data-f="label" maxlength="60" value="' + esc(o.label) + '"></label><div class="ed-grid">' +
+    f('w', 'Width (m)', o.size[0], 0.05) + f('d', 'Depth (m)', o.size[1], 0.05) + f('h', 'Height (m)', o.size[2], 0.05) +
+    f('elevation', 'Above the floor (m)', o.elevation, 0.05) + f('x', 'From the west wall (m)', o.at[0], 0.05) +
+    f('z', 'From the north wall (m)', o.at[1], 0.05) + '</div><p class="small">Or drag it across the floor in 3D.</p></div>';
+}
+function deviceEditor(j) {
+  const d = current.devices[j];
+  const at = !d.object && !d.opening;
+  const f = (key, label, v) => '<label>' + label + ' <input type="number" data-f="' + key + '" step="0.05" value="' + v + '"></label>';
+  return '<div class="editor"><div class="ed-row"><button type="button" data-ed="remove" class="danger">Remove</button></div>' +
+    '<label>Name <input type="text" data-f="label" maxlength="60" value="' + esc(d.label) + '"></label>' +
+    (at ? '<div class="ed-grid">' + f('x', 'From the west wall (m)', d.at[0]) + f('z', 'From the north wall (m)', d.at[1]) +
+      f('elevation', 'Height (m)', d.elevation) + '</div>' : '') + '</div>';
+}
+function editSelected(what, field, value) {
+  if (selectedDevice >= 0) {
+    const d = clone(rawPlay.devices.find((x) => x.id === current.devices[selectedDevice].id));
+    if (what === 'remove') { recordEdit({ op: 'remove', item: 'device', id: d.id }); selectedDevice = -1; refreshPlay(''); return; }
+    if (what !== 'field') return;
+    if (field === 'label') { if (!value.trim()) return; d.label = value.trim().slice(0, 60); }
+    else {
+      const v = parseFloat(value);
+      if (!Number.isFinite(v)) return;
+      if (field === 'x') d.at = [r3(Math.min(Math.max(v, 0), current.room.width)), d.at[1]];
+      if (field === 'z') d.at = [d.at[0], r3(Math.min(Math.max(v, 0), current.room.length))];
+      if (field === 'elevation') d.elevation = r3(Math.min(Math.max(v, 0), current.room.height));
+    }
+    setDeviceItem(d);
+    return;
+  }
+  if (selectedIndex < 0) return;
+  const id = current.objects[selectedIndex].id;
+  const o = clone(rawPlay.objects.find((x) => x.id === id));
+  if (what === 'remove') {
+    recordEdit({ op: 'remove', item: 'object', id });
+    // Its devices go with it.
+    for (const d of rawPlay.devices || []) if (d.object === id) recordEdit({ op: 'remove', item: 'device', id: d.id });
+    selectedIndex = -1;
+    refreshPlay('');
+    return;
+  }
+  if (what === 'turn-left' || what === 'turn-right') { o.rot = (o.rot + (what === 'turn-right' ? 90 : 270)) % 360; setObject(o); return; }
+  if (what !== 'field') return;
+  if (field === 'label') { if (!value.trim()) return; o.label = value.trim().slice(0, 60); setObject(o); return; }
+  const v = parseFloat(value);
+  if (!Number.isFinite(v)) return;
+  if (field === 'w' || field === 'd' || field === 'h') o.size[{ w: 0, d: 1, h: 2 }[field]] = v;
+  if (field === 'elevation') o.elevation = v;
+  if (field === 'x') o.at = [v, o.at[1]];
+  if (field === 'z') o.at = [o.at[0], v];
+  setObject(o);
+}
+const uniqueId = (base, list) => {
+  base = String(base).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'thing';
+  let id = base, n = 2;
+  while (list.some((x) => x.id === id)) id = base + '-' + n++;
+  return id;
+};
+// The free spot nearest the room's middle for a footprint fw × fd (SPEC §7 Add).
+function freeSpot(fw, fd) {
+  const s = current, W = s.room.width, L = s.room.length, pts = s.room.outline;
+  const blockers = s.objects.filter((o) => o.elevation <= 0.01 && o.type !== 'rug').map((o) => {
+    const [w, d] = footprintOf(o);
+    return [o.at[0] - w / 2, o.at[1] - d / 2, o.at[0] + w / 2, o.at[1] + d / 2];
+  });
+  const cands = [];
+  for (let x = fw / 2; x <= W - fw / 2 + 1e-9; x += 0.1) for (let z = fd / 2; z <= L - fd / 2 + 1e-9; z += 0.1) cands.push([x, z]);
+  cands.sort((a, b) => Math.hypot(a[0] - W / 2, a[1] - L / 2) - Math.hypot(b[0] - W / 2, b[1] - L / 2));
+  for (const [x, z] of cands) {
+    const box = [x - fw / 2, z - fd / 2, x + fw / 2, z + fd / 2];
+    const inside = [[box[0], box[1]], [box[2], box[1]], [box[0], box[3]], [box[2], box[3]], [x, z]].every(([px, pz]) => insideOutline(px, pz, pts));
+    if (inside && !blockers.some((b) => b[0] < box[2] - 0.01 && box[0] < b[2] - 0.01 && b[1] < box[3] - 0.01 && box[1] < b[3] - 0.01)) return [r3(x), r3(z)];
+  }
+  return [r3(W / 2), r3(L / 2)];
+}
+const FITS = { light: ['ceiling-light', 'floor-lamp', 'lamp'], thermostat: ['radiator'], fan: ['fan'], speaker: ['speaker'] };
+function addThing() {
+  const [kind, what] = $('#add-what').value.split(':');
+  const H = current.room.height;
+  if (kind === 'obj') {
+    const size = DEFAULTS[what].slice();
+    const id = uniqueId(what, rawPlay.objects);
+    const o = { id, type: what, label: what.charAt(0).toUpperCase() + what.slice(1).replace(/-/g, ' '),
+      at: what === 'ceiling-light' ? [r3(current.room.width / 2), r3(current.room.length / 2)] : freeSpot(size[0], size[1]),
+      size, rot: 0, elevation: what === 'ceiling-light' ? r3(H - size[2]) : 0 };
+    setObject(o, true);
+    return;
+  }
+  const sensor = SENSORS.includes(what);
+  const d = { id: uniqueId(what, rawPlay.devices || []), kind: sensor ? 'sensor' : what };
+  if (sensor) d.measures = what;
+  d.label = DEVICE_WORDS[what];
+  const sel = selectedIndex >= 0 ? current.objects[selectedIndex] : null;
+  if (['blinds', 'lock', 'contact'].includes(what)) {
+    const op = current.openings.find((o) => (what === 'blinds' ? o.kind === 'window' : what === 'lock' ? o.kind === 'door' : true) &&
+      !current.devices.some((x) => x.opening === o.id && x.key === what));
+    if (!op) return;
+    d.opening = op.id;
+  } else if (sel && (what === 'plug' || (FITS[what] || []).includes(sel.type))) {
+    d.object = sel.id;
+    d.label = sel.label;
+  } else if (sel) {
+    d.at = sel.at.slice();
+    d.elevation = r3(Math.min(sel.elevation + sel.size[2], H));
+  } else {
+    d.at = [r3(current.room.width / 2), r3(current.room.length / 2)];
+    d.elevation = r3(what === 'light' || what === 'fan' ? Math.max(H - 0.3, 0) : what === 'plug' ? 0.3 : what === 'speaker' ? Math.min(1, H) : what === 'motion' ? Math.min(2.2, H) : Math.min(1.5, H));
+  }
+  d.state = cleanState(undefined, DEVICE_STATES[what]);
+  setDeviceItem(d, true);
+}
+function copyChanges() {
+  const changes = playChanges(rawScene, rawPlay);
+  const keep = changes.filter((c) => ticked.has(c.id)), rest = changes.filter((c) => !ticked.has(c.id));
+  const words = (list) => list.map((c) => c.label + ' (' + (c.verb === 'Changed' ? (c.what.join(', ') || 'changed') : c.verb.toLowerCase()) + ')').join(', ');
+  const text = "Here are changes from my twin's Playground.\n" +
+    (keep.length ? 'Please put these into my room: ' + words(keep) + '.\n' : 'Nothing ticked: keep them in the Playground for now.\n') +
+    (rest.length ? 'Keep these in the Playground: ' + words(rest) + '.\n' : '') +
+    '<twinspace-edits>\n' + JSON.stringify({ twinspace: 'edits', version: 1, scene: scene.name, edits: playEdits, keep: keep.map((c) => c.id) }) +
+    '\n</twinspace-edits>\n';
+  const note = $('#copy-note'), box = $('#copy-box');
+  const byHand = () => {
+    box.hidden = false;
+    box.value = text;
+    box.focus();
+    box.select();
+    note.hidden = false;
+    note.textContent = "Copying isn't allowed here: copy the text below by hand (it's selected), then paste it into your chat with Claude.";
+  };
+  try {
+    navigator.clipboard.writeText(text).then(() => {
+      box.hidden = true;
+      note.hidden = false;
+      note.textContent = 'Copied. Paste it into your chat with Claude.';
+    }, byHand);
+  } catch (e) { byHand(); }
+}
 
 // ---------------------------------------------------------------------------
 // Smart devices (SPEC §7 Devices). Pretend for now: every change stays in this page.
@@ -721,7 +1145,7 @@ function renderDevice(j) {
     else if (el !== document.activeElement) el.value = v;
   });
 }
-const deviceStoreKey = () => 'twinspace:' + deviceScene.name + ':devices';
+const deviceStoreKey = () => 'twinspace:' + deviceScene.name + (mode === 'play' ? ':playground-devices' : ':devices');
 function saveDevices() {
   try {
     localStorage.setItem(deviceStoreKey(), JSON.stringify(Object.fromEntries(devs.map((d, j) => [d.id, { key: d.key, state: devState[j] }]))));
@@ -742,6 +1166,7 @@ function renderActivity() {
 // 'drag' (slider moving: saved only), 'sim' (pretend world)
 function setDevice(j, patch, how) {
   const d = devs[j];
+  if (!d) return;
   devState[j] = cleanState(Object.assign({}, devState[j], patch), DEVICE_STATES[d.key]);
   renderDevice(j);
   onDevice3D(j);
@@ -773,7 +1198,11 @@ function selectDevice(j) {
 function fillDevices(s) {
   deviceScene = s;
   devs = s.devices;
-  if (!devs.length) return;
+  stopPretendWorld();
+  $('#devices-panel').hidden = !devs.length;
+  $('#evening').hidden = !devs.some((d) => d.key === 'light');
+  $('#automation').hidden = true;
+  if (!devs.length) { devState = []; return; }
   devState = devs.map((d) => Object.assign({}, d.state));
   try {
     const saved = JSON.parse(localStorage.getItem(deviceStoreKey()) || 'null');
@@ -794,6 +1223,11 @@ function fillDevices(s) {
     try { setAutoLights(localStorage.getItem(autoKey()) === 'on'); } catch (e) { /* off */ }
   }
   $('#device-list').innerHTML = devs.map((d, j) => '<li class="dev" data-row="' + j + '">' + deviceRow(j) + '</li>').join('');
+  activity = [];
+  renderActivity();
+  startPretendWorld();
+  if (fillDevices.wired) return;
+  fillDevices.wired = true;
   document.addEventListener('click', (ev) => {
     const sw = ev.target.closest('[role="switch"][data-dev]');
     if (sw) {
@@ -829,14 +1263,19 @@ function fillDevices(s) {
     saveDevices();
     setAutoLights(false);
   });
-  startPretendWorld();
 }
 // The pretend world (SPEC §7): the thermostat heats, sensors drift, motion comes and goes.
+let worldTimer = null, worldGen = 0;
+function stopPretendWorld() {
+  clearInterval(worldTimer);
+  worldGen++;
+}
 function startPretendWorld() {
+  const gen = worldGen;
   const base = devState.map((st) => Object.assign({}, st));
   const thermo = devs.findIndex((d) => d.key === 'thermostat');
   history = devs.map((d, j) => (READING[d.key] ? [devState[j][READING[d.key]]] : null));
-  setInterval(() => {
+  worldTimer = setInterval(() => {
     devs.forEach((d, j) => {
       const st = devState[j];
       if (d.key === 'thermostat' && Math.abs(st.current - st.target) >= 0.05) {
@@ -859,13 +1298,14 @@ function startPretendWorld() {
   devs.forEach((d, j) => {
     if (d.key !== 'motion') return;
     const later = () => setTimeout(() => {
+      if (gen !== worldGen) return;
       setDevice(j, { detected: true }, 'sim');
       logActivity(d.label + ': motion');
       if (autoLights && isEvening && devs.some((x, k) => x.key === 'light' && !devState[k].on)) {
         devs.forEach((x, k) => { if (x.key === 'light' && !devState[k].on) setDevice(k, { on: true }, 'routine'); });
         logActivity('Motion: lights on');
       }
-      setTimeout(() => { setDevice(j, { detected: false }, 'sim'); later(); }, 8000);
+      setTimeout(() => { if (gen !== worldGen) return; setDevice(j, { detected: false }, 'sim'); later(); }, 8000);
     }, 20000 + Math.random() * 40000);
     later();
   });
@@ -874,7 +1314,8 @@ function startPretendWorld() {
 // ---------------------------------------------------------------------------
 // 3D
 // ---------------------------------------------------------------------------
-async function start3D(s) {
+async function start3D(s, keep) {
+  const ctl = new AbortController(), signal = ctl.signal;
   let THREE, OrbitControls, CSS2DRenderer, CSS2DObject, RoundedBoxGeometry;
   try {
     const lib = window.__twinLib;
@@ -1646,7 +2087,7 @@ async function start3D(s) {
     for (const lab of sizeLabels) lab.visible = on;
     showGaps();
   }
-  $('#sizes').addEventListener('click', () => showSizes(!sizesOn));
+  $('#sizes').addEventListener('click', () => showSizes(!sizesOn), { signal });
 
   // ---- lights ----
   const hemi = new THREE.HemisphereLight('#fffaf1', '#8b7762', 1.5);
@@ -1819,7 +2260,7 @@ async function start3D(s) {
     updateDaylight();
     s.devices.forEach((d, j) => { if (d.key === 'light') applyDevice(j); });
   }
-  $('#evening').addEventListener('click', () => setEvening(!evening));
+  $('#evening').addEventListener('click', () => setEvening(!evening), { signal });
 
   // ---- cutaway: hide walls between the camera and the room ----
   const tmp = new THREE.Vector3();
@@ -1921,7 +2362,7 @@ async function start3D(s) {
   }
   // A link can open a view: twin.html#plan or twin.html#inside. The address follows the view, so a copied
   // link opens the same view. (Some places, like a preview, don't allow changing the address: then it doesn't.)
-  const viewFromHash = () => (location.hash === '#plan' || location.hash === '#inside' ? location.hash.slice(1) : 'home');
+  const viewFromHash = () => (location.hash === '#plan' || location.hash === '#inside' ? location.hash.slice(1) : keep ? keep.viewMode : 'home');
   function showView(mode) {
     setView(mode);
     showGaps();
@@ -1929,9 +2370,9 @@ async function start3D(s) {
       if (viewFromHash() !== mode) history.replaceState(null, '', mode === 'home' ? location.pathname + location.search : '#' + mode);
     } catch (e) { /* address can't be changed here */ }
   }
-  addEventListener('hashchange', () => { setView(viewFromHash()); showGaps(); });
-  $('#plan').addEventListener('click', () => showView(viewMode === 'plan' ? 'home' : 'plan'));
-  $('#inside').addEventListener('click', () => showView(viewMode === 'inside' ? 'home' : 'inside'));
+  addEventListener('hashchange', () => { setView(viewFromHash()); showGaps(); }, { signal });
+  $('#plan').addEventListener('click', () => showView(viewMode === 'plan' ? 'home' : 'plan'), { signal });
+  $('#inside').addEventListener('click', () => showView(viewMode === 'inside' ? 'home' : 'inside'), { signal });
 
   function resize() {
     const w = stage.clientWidth, h = stage.clientHeight;
@@ -1943,8 +2384,9 @@ async function start3D(s) {
   }
   resize();
   setView(viewFromHash());
-  new ResizeObserver(resize).observe(stage);
-  $('#reset').addEventListener('click', () => showView('home'));
+  const sizer = new ResizeObserver(resize);
+  sizer.observe(stage);
+  $('#reset').addEventListener('click', () => showView('home'), { signal });
 
   // ---- selection ----
   const accent = new THREE.Color('#d08a2e');
@@ -1982,17 +2424,56 @@ async function start3D(s) {
     const hit = ray.intersectObjects(pickables, false)[0];
     return hit ? hit.object.userData.objIndex : -1;
   }
-  let down = null;
-  renderer.domElement.addEventListener('pointerdown', (ev) => { down = [ev.clientX, ev.clientY]; });
+  let down = null, drag = null;
+  // Where the pointer meets a level plane at height y, in room coordinates.
+  const level = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), hitPt = new THREE.Vector3();
+  function onLevel(ev, y) {
+    const r = renderer.domElement.getBoundingClientRect();
+    ndc.set(((ev.clientX - r.left) / r.width) * 2 - 1, -((ev.clientY - r.top) / r.height) * 2 + 1);
+    ray.setFromCamera(ndc, camera);
+    level.constant = -y;
+    if (!ray.ray.intersectPlane(level, hitPt)) return null;
+    return room.worldToLocal(hitPt.clone());
+  }
+  renderer.domElement.addEventListener('pointerdown', (ev) => {
+    down = [ev.clientX, ev.clientY];
+    // In the Playground, the selected piece of furniture can be dragged across the floor.
+    if (mode === 'play' && selectedIndex >= 0 && pick(ev) === selectedIndex && s.objects[selectedIndex].type !== 'ceiling-light') {
+      const o = s.objects[selectedIndex], p = onLevel(ev, o.elevation);
+      if (!p) return;
+      drag = { i: selectedIndex, dx: o.at[0] - p.x, dz: o.at[1] - p.z, at: o.at.slice(), moved: false };
+      controls.enabled = false;
+      renderer.domElement.setPointerCapture(ev.pointerId);
+    }
+  });
   renderer.domElement.addEventListener('pointerup', (ev) => {
+    if (drag) {
+      const d = drag;
+      drag = null;
+      controls.enabled = true;
+      if (d.moved) { onPlayDrag(d.i, d.at); down = null; return; }
+    }
     if (!down) return;
     const moved = Math.hypot(ev.clientX - down[0], ev.clientY - down[1]);
     down = null;
     if (moved < 6) select(pick(ev));
   });
   renderer.domElement.addEventListener('pointermove', (ev) => {
+    if (drag) {
+      const o = s.objects[drag.i], p = onLevel(ev, o.elevation);
+      if (!p) return;
+      const [fw, fd] = o.rot % 180 ? [o.size[1], o.size[0]] : [o.size[0], o.size[1]];
+      const snap = (v) => Math.round(v * 20) / 20;
+      const x = Math.min(Math.max(snap(p.x + drag.dx), fw / 2), W - fw / 2), z = Math.min(Math.max(snap(p.z + drag.dz), fd / 2), L - fd / 2);
+      if (x === drag.at[0] && z === drag.at[1]) return;
+      drag.at = [Math.round(x * 1000) / 1000, Math.round(z * 1000) / 1000];
+      drag.moved = true;
+      objGroups[drag.i].position.set(x, o.elevation, z);
+      onSelect3D(drag.i);
+      return;
+    }
     if (ev.buttons) return;
-    renderer.domElement.style.cursor = pick(ev) >= 0 ? 'pointer' : 'grab';
+    renderer.domElement.style.cursor = mode === 'play' && selectedIndex >= 0 && pick(ev) === selectedIndex ? 'move' : pick(ev) >= 0 ? 'pointer' : 'grab';
   });
 
   let lastFrame = performance.now();
@@ -2006,6 +2487,28 @@ async function start3D(s) {
     renderer.render(world, camera);
     labelRenderer.render(world, camera);
   });
+  // Coming back after a rebuild (switching rooms, an edit): the same camera, view, sizes and evening.
+  if (keep) {
+    camera.position.copy(keep.camera);
+    controls.target.copy(keep.target);
+    camera.updateProjectionMatrix();
+    controls.update();
+    if (keep.sizesOn) showSizes(true);
+    if (keep.evening && s.devices.some((d) => d.key === 'light')) setEvening(true);
+  }
+  stop3D = () => {
+    const state = { camera: camera.position.clone(), target: controls.target.clone(), viewMode, sizesOn, evening };
+    renderer.setAnimationLoop(null);
+    sizer.disconnect();
+    ctl.abort();
+    controls.dispose();
+    renderer.dispose();
+    renderer.forceContextLoss();
+    renderer.domElement.remove();
+    $('#labels').innerHTML = '';
+    if (evening) { evening = false; isEvening = false; $('#evening').setAttribute('aria-pressed', 'false'); }
+    return state;
+  };
   window.__twinReady = true;
 }
 
@@ -2013,9 +2516,8 @@ async function start3D(s) {
 // Start, at the very end so everything above is set up (with the library in the file, start3D doesn't wait)
 // ---------------------------------------------------------------------------
 if (scene) {
-  fillPanels(scene);
-  fillDevices(scene);
-  start3D(scene);
+  initPlayground();
+  showMode(location.hash === '#playground' ? 'play' : 'room');
 }
 </script>
 </body>

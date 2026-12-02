@@ -3,6 +3,8 @@
 Optional, because it needs Google Chrome and takes about half a minute. No internet needed: the library is in the file.
 Run it with:  TWIN_VIEWER_TESTS=1 python3 -m unittest tests.test_viewer
 """
+import contextlib
+import io
 import json
 import os
 import shutil
@@ -15,6 +17,8 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
 import twin  # noqa: E402
+
+SAMPLE_PATH = twin.SPACES / "example-room" / "scene.json"
 
 CHROME_PATHS = [
     "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
@@ -130,7 +134,69 @@ def scenes():
     }
 
 
+PLAY_PROBE = """<script>
+window.__errors = [];
+addEventListener('error', (e) => __errors.push(String(e.message || e)));
+addEventListener('unhandledrejection', (e) => __errors.push('promise: ' + String(e.reason)));
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+// Catch what Copy changes copies, so it can be checked and handed to twin.py edits.
+try { Object.defineProperty(navigator, 'clipboard', { value: { writeText: (t) => { window.__copied = t; return Promise.resolve(); } } }); } catch (e) { /* the page shows it in a box instead */ }
+const objButton = (text) => [...document.querySelectorAll('#object-list button')].find((b) => b.textContent.includes(text));
+setTimeout(async () => {
+  const R = {};
+  try {
+    document.getElementById('mode-play').click(); await sleep(600);
+    R.playOn = document.getElementById('mode-play').getAttribute('aria-pressed');
+    R.noteShown = !document.getElementById('play-note').hidden;
+    objButton('Desk on').click(); await sleep(100);
+    document.querySelector('[data-ed="turn-right"]').click(); await sleep(700);
+    R.stillSelected = (document.querySelector('#selected .sel-label') || {}).textContent;
+    const w = document.querySelector('#selected [data-f="w"]');
+    w.value = '1.2'; w.dispatchEvent(new Event('change', { bubbles: true })); await sleep(700);
+    objButton('Plant').click(); await sleep(100);
+    document.querySelector('[data-ed="remove"]').click(); await sleep(700);
+    const add = document.getElementById('add-what');
+    add.value = 'obj:sofa'; document.getElementById('add-btn').click(); await sleep(700);
+    R.added = (document.querySelector('#selected .sel-label') || {}).textContent;
+    add.value = 'dev:speaker'; document.getElementById('add-btn').click(); await sleep(700);
+    // Drag the bed: find where the cursor turns into "move", then drag 60 px to the left.
+    objButton('Bed').click(); await sleep(100);
+    const c = document.querySelector('#stage canvas'), r = c.getBoundingClientRect();
+    let spot = null;
+    for (let y = r.top + 10; y < r.bottom && !spot; y += 15) for (let x = r.left + 10; x < r.right; x += 15) {
+      c.dispatchEvent(new PointerEvent('pointermove', { clientX: x, clientY: y, bubbles: true, pointerId: 1 }));
+      if (c.style.cursor === 'move') { spot = [x, y]; break; }
+    }
+    R.foundBed = !!spot;
+    if (spot) {
+      const o = { bubbles: true, pointerId: 1, button: 0, buttons: 1 };
+      c.dispatchEvent(new PointerEvent('pointerdown', { ...o, clientX: spot[0], clientY: spot[1] }));
+      for (let k = 1; k <= 6; k++) c.dispatchEvent(new PointerEvent('pointermove', { ...o, clientX: spot[0] - 10 * k, clientY: spot[1] }));
+      c.dispatchEvent(new PointerEvent('pointerup', { ...o, buttons: 0, clientX: spot[0] - 60, clientY: spot[1] }));
+      await sleep(700);
+    }
+    R.changes = [...document.querySelectorAll('#changes li')].map((l) => l.textContent.trim());
+    for (const id of ['sofa', 'desk']) { const b = document.querySelector('#changes [data-change="' + id + '"]'); if (b) b.click(); }
+    document.getElementById('copy-changes').click(); await sleep(300);
+    R.copyNote = document.getElementById('copy-note').textContent;
+    R.copyText = window.__copied || document.getElementById('copy-box').value;
+    document.getElementById('mode-room').click(); await sleep(600);
+    R.hint = document.getElementById('play-hint').hidden ? '' : document.getElementById('play-hint').textContent;
+    R.roomObjects = document.querySelectorAll('#object-list button').length;
+    document.getElementById('mode-play').click(); await sleep(600);
+    R.playObjects = document.querySelectorAll('#object-list button').length;
+    document.getElementById('reset-play').click(); document.getElementById('reset-yes').click(); await sleep(700);
+    R.afterReset = document.querySelectorAll('#changes [data-change]').length;
+    R.ready = window.__twinReady === true;
+  } catch (e) { __errors.push('probe: ' + e.stack); }
+  R.errors = __errors;
+  const p = document.createElement('pre'); p.id = 'twin-test'; p.textContent = JSON.stringify(R); document.body.appendChild(p);
+}, 3000);
+</script>"""
+
+
 @unittest.skipUnless(ENABLED, "set TWIN_VIEWER_TESTS=1 (needs Google Chrome)")
+
 class ViewerSmoke(unittest.TestCase):
     def run_page(self, scene, hash="", probe=None):
         cleaned, _ = twin.clean_scene(scene)
@@ -160,6 +226,50 @@ class ViewerSmoke(unittest.TestCase):
                 self.assertEqual(report["devices"], n)
                 if n:
                     self.assertGreater(report["deviceEvents"], n, "device changes weren't announced")
+
+
+    def test_playground(self):
+        """Use the Playground like a person: turn, resize, remove, add, drag, tick, copy, switch, reset (SPEC §7)."""
+        sample = json.loads(SAMPLE_PATH.read_text(encoding="utf-8"))
+        report = self.run_page(sample, probe=PLAY_PROBE)
+        self.assertEqual(report["errors"], [])
+        self.assertEqual((report["playOn"], report["noteShown"]), ("true", True))
+        self.assertEqual(report["stillSelected"], "Desk on the west wall")
+        self.assertEqual(report["added"], "Sofa")
+        self.assertTrue(report["foundBed"], "couldn't find the bed to drag")
+        changes = report["changes"]
+        self.assertIn("Changed: Desk on the west wall (moved, turned, resized)", changes)
+        self.assertIn("Removed: Plant in the corner", changes)
+        self.assertIn("Added: Sofa", changes)
+        self.assertIn("Added: Speaker", changes)
+        self.assertTrue(any(c.startswith("Changed: Bed") and "moved" in c for c in changes), changes)
+        self.assertTrue(any(c.startswith("Removed: Plant") for c in changes))
+        self.assertIn("The Playground has", report["hint"])
+        self.assertEqual(report["roomObjects"], len(sample["objects"]))       # My room didn't change
+        self.assertEqual(report["playObjects"], len(sample["objects"]))       # one removed, one added
+        self.assertEqual(report["afterReset"], 0)
+        self.assertTrue(report["ready"])
+        # What Copy changes gives Claude works with twin.py edits: the ticked ones go into My room.
+        text = report["copyText"]
+        if not text:
+            self.skipTest("the clipboard took the text, so it can't be read back here: " + report["copyNote"])
+        self.assertIn("Please put these into my room: Desk on the west wall (moved, turned, resized), Sofa (added).", text)
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(twin, "SPACES", Path(tmp)):
+            (Path(tmp) / "room").mkdir()
+            (Path(tmp) / "room" / "scene.json").write_text(json.dumps(sample), encoding="utf-8")
+            (Path(tmp) / "edits.txt").write_text(text, encoding="utf-8")
+            with contextlib.redirect_stdout(io.StringIO()) as out:
+                code = twin.main(["edits", "room", str(Path(tmp) / "edits.txt")])
+            self.assertEqual(code, 0, out.getvalue())
+            mine = json.loads((Path(tmp) / "room" / "scene.json").read_text(encoding="utf-8"))
+            play = json.loads((Path(tmp) / "room" / "playground.json").read_text(encoding="utf-8"))
+            ids = lambda sc: {o["id"] for o in sc["objects"]}
+            self.assertIn("sofa", ids(mine))
+            self.assertIn("plant", ids(mine))
+            self.assertNotIn("plant", ids(play))
+            self.assertEqual(next(o for o in mine["objects"] if o["id"] == "desk")["rot"], 180)
+            self.assertIn("speaker", {d["id"] for d in play["devices"]})
+            self.assertNotIn("speaker", {d["id"] for d in mine["devices"]})
 
 
     def test_link_opens_a_view(self):
