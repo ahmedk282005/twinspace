@@ -154,7 +154,22 @@ Update the Status list in CLAUDE.md.
 
 ---
 
+## Phase 6 – Rooms that aren't rectangles
+
+**Goal:** L-shaped rooms, recesses (a window niche), chimney breasts and pillars against a wall are drawn as they are, not as their bounding rectangle. The contract is in SPEC §2, §3 (`room.outline`), §4, §5 and §7. Walls stay straight and run north–south or east–west; angled walls and sloped ceilings stay out.
+
+Steps, each working end to end before the next:
+1. **SPEC** (done first, since the scene format changes).
+2. **`check`:** clean and validate `outline`, openings on outline walls (by number or name), the "sticks out of the room" warning, wall-gap against the nearest wall behind. Tests for each rule. Old rectangle scenes don't change.
+3. **Viewer:** floor, plinth and walls from the outline, closed corners, cutaway per wall, labels, positions in words. Check with screenshots of an L-shaped room, a room with a window recess, and the sample room (which must look the same).
+4. **Skill:** when to use an outline and how to write one; ask for a floor plan when the room isn't a rectangle. Headless test on Ahmed's photos (his desk window sits in a recess).
+5. **README** limits, progress log, Status.
+
+---
+
 ## Later (not now)
+
+- **Angled walls and sloped ceilings** (attic rooms).
 
 - **Upload website:** people upload photos on your site, and the server builds the twin with your API key (never with your Claude subscription: Anthropic's terms don't allow serving other people through a personal plan). Needs invite codes, limits, deleting photos after the build, and a tunnel or a small server.
 - **Edit mode:** move, rotate, add and remove furniture in the 3D view, saved back into `scene.json`.

@@ -54,7 +54,7 @@ All lengths in metres.
 - Heights are measured from the floor.
 - `width` and `length` are the **inside** sizes of the room. Walls are drawn outward from these edges, so an object whose back touches x = 0 really touches the inside of the west wall.
 - These names are internal. "North" is the window wall, not the compass direction. Anything shown to the person says which wall it means (for example "window wall", "door wall"), never just "north" or "west" on its own.
-- Rooms are rectangles in version 1. Other shapes are simplified to their bounding rectangle, and `confidence.notes` says so.
+- **Room shapes.** Most rooms are rectangles: `width` × `length`, nothing else. A room with corners that aren't all on the four outer sides (an L-shape, a recess or alcove, a chimney breast or pillar against a wall, a cut-off corner) gets an `outline` (§3): its floor's corners in order, with every wall running north–south or east–west. Then `width` and `length` are the outline's bounding box. The four names north/south/west/east still mean the sides of that bounding box. Angled walls, round walls and sloped ceilings aren't supported: such a room is simplified to the nearest outline with straight walls, and `confidence.notes` says so.
 
 ---
 
@@ -90,6 +90,16 @@ All lengths in metres.
 | `length` | length of the west wall (z) |
 | `height` | ceiling height |
 | `floor` | optional floor colour `#rrggbb` |
+| `outline` | optional: the floor's corners `[[x, z], …]` in order, for rooms that aren't rectangles (see below) |
+
+**`outline`** (optional). At least 4 corners, in order around the room (either direction), without repeating the first corner at the end. Each wall, from one corner to the next and from the last back to the first, runs either along x or along z: no angled walls. The smallest x and the smallest z are both 0. **Wall numbers:** wall `i` runs from corner `i` to corner `i + 1` (the last wall back to corner 0). An L-shaped room whose south-east part is missing:
+
+```json
+"room": { "width": 4.0, "length": 5.0, "height": 2.5,
+          "outline": [[0, 0], [4.0, 0], [4.0, 3.0], [2.5, 3.0], [2.5, 5.0], [0, 5.0]] }
+```
+
+Wall 0 is the north wall, wall 1 the upper part of the east side, wall 2 the step running east–west at z = 3, wall 3 the lower east side at x = 2.5, wall 4 the south wall, wall 5 the west wall. A small recess (a window niche 0.3 m deep) is four extra corners. Without `outline`, the room is the rectangle `[[0,0],[width,0],[width,length],[0,length]]`, so walls 0–3 are north, east, south and west.
 
 ### `openings[]`: doors and windows
 
@@ -97,8 +107,8 @@ All lengths in metres.
 |---|---|
 | `id` | unique, e.g. `door-1` |
 | `kind` | `door` or `window` |
-| `wall` | `north`, `south`, `west` or `east` |
-| `from`, `to` | position along the wall: x for north/south walls, z for west/east walls |
+| `wall` | `north`, `south`, `west` or `east`; in a room with an `outline`, the wall number (0, 1, 2, …) |
+| `from`, `to` | position along the wall: x for walls running east–west (north/south), z for walls running north–south (west/east). Always room coordinates, never measured from the wall's own start |
 | `bottom`, `top` | heights; doors always start at 0 |
 
 ### `objects[]`
@@ -170,14 +180,15 @@ Reads `scene.json`, cleans it, and reports. Missing file or invalid JSON → exi
 
 **Writing back:** the cleaned scene is written as JSON with 2-space indentation, keys in the order of §3, UTF-8, ending in a newline. The file is written **only if the cleaned scene differs** from what was read (compared as data, not as text), so a clean scene's file stays untouched. The committed sample is stored in exactly this format.
 
-**Cleaning order:** `room` first, then `openings`, then `objects` (within each object: `type`, `size` defaults, `rot`, then size limits, then position), then the overlap warnings, then `confidence` and the top-level fields.
+**Cleaning order:** `room` first (with its `outline`), then `openings`, then `objects` (within each object: `type`, `size` defaults, `rot`, then size limits, then position), then the overlap warnings, then `confidence` and the top-level fields.
 
 **Cleaning rules** (each change that moves or drops something adds a warning):
 
 - `room`: width and length clamped to 1–50 (default 4 and 5), height to 2–8 (default 2.6). `floor` kept only if it is `#rrggbb` (lower-cased).
-- `openings`: `wall` not one of the four → dropped (warning). `kind` not door/window → window. If `from` > `to`, the two are swapped (warning). `from` clamped to [0, wall length − 0.3], `to` to [from + 0.3, wall length]; wall length is `width` for north/south, `length` for west/east. Doors: `bottom` = 0, `top` default 2.05. Windows: `bottom` default 0.9, clamped to [0, height − 0.35] (so the window is at least 0.3 m tall and still ends 5 cm below the ceiling); `top` default 2.2. `top` clamped to [bottom + 0.3, height − 0.05]. Missing `id` → `door-1`, `window-2`, …. **Overlapping openings:** two openings on the same wall whose `from`–`to` ranges overlap → warning naming both; the scene is not changed (the viewer copes, see §7), Claude decides which is wrong.
-- `objects`: unknown `type` → `other`, label kept (warning). Missing or malformed `size` → type default. `rot` snapped to the nearest multiple of 90, then into 0–270. **Then** `size` is clamped along the room axes it actually covers: for rot 0/180, w to [0.05, width] and d to [0.01, length]; for rot 90/270, w to [0.05, length] and d to [0.01, width]. h to [0.01, height]. Missing `at` → room centre. `elevation` clamped to [0, height]; a `ceiling-light` always hangs at height − its h. The footprint (w × d, swapped for rot 90/270) must lie inside the room: the centre is clamped, with a warning when it moves more than 5 cm. `id` becomes a slug of `id` or `label` and is made unique (`chair`, `chair-2`). `label` defaults to the type name, max 60 characters. `color` kept only if `#rrggbb`. `notes` max 200 characters.
-- **Wall-gap warning:** a floor-standing object (not `rug`, `chair`, `ceiling-light`, `plant`, `floor-lamp`, `table`, `coffee-table`, `armchair`, `box`) whose **back** (the side opposite `rot`) is 2–15 cm from a wall → warning with the gap and the `at` that would put it against the wall. The scene is not changed.
+- `room.outline`: corners rounded to millimetres; a last corner equal to the first is removed. A wall that is less than 2 cm off straight is made straight (the second corner moves). The outline is **dropped with a warning** (the room becomes the bounding rectangle) when: fewer than 4 corners; a corner isn't two numbers; a wall runs at an angle; a wall is shorter than 5 cm; walls cross each other; the smallest x or z isn't 0. When it's kept, `width` and `length` are set to its bounding box (no warning if they already matched within 1 cm). An outline that is just the bounding rectangle is removed without a warning.
+- `openings`: `wall` not one of the four → dropped (warning). **In a room with an `outline`:** `wall` must be a wall number; a name is turned into the number of the only wall lying on that side of the bounding box (for example the only wall at z = 0 for `north`), and dropped (warning) if there are none or several. The wall's own extent replaces "wall length" below: `from` is clamped to [wall start, wall end − 0.3] and `to` to [from + 0.3, wall end], along the wall's axis, and a wall shorter than 0.3 m can't hold an opening (dropped, warning). `kind` not door/window → window. If `from` > `to`, the two are swapped (warning). `from` clamped to [0, wall length − 0.3], `to` to [from + 0.3, wall length]; wall length is `width` for north/south, `length` for west/east. Doors: `bottom` = 0, `top` default 2.05. Windows: `bottom` default 0.9, clamped to [0, height − 0.35] (so the window is at least 0.3 m tall and still ends 5 cm below the ceiling); `top` default 2.2. `top` clamped to [bottom + 0.3, height − 0.05]. Missing `id` → `door-1`, `window-2`, …. **Overlapping openings:** two openings on the same wall whose `from`–`to` ranges overlap → warning naming both; the scene is not changed (the viewer copes, see §7), Claude decides which is wrong.
+- `objects`: unknown `type` → `other`, label kept (warning). Missing or malformed `size` → type default. `rot` snapped to the nearest multiple of 90, then into 0–270. **Then** `size` is clamped along the room axes it actually covers: for rot 0/180, w to [0.05, width] and d to [0.01, length]; for rot 90/270, w to [0.05, length] and d to [0.01, width]. h to [0.01, height]. Missing `at` → room centre. `elevation` clamped to [0, height]; a `ceiling-light` always hangs at height − its h. The footprint (w × d, swapped for rot 90/270) must lie inside the room: the centre is clamped, with a warning when it moves more than 5 cm. In a room with an `outline` that clamp uses the bounding box, and then a floor-standing footprint that still reaches outside the outline by more than 5 cm (tested on a grid of points) gets a warning ("sticks out of the room"); it isn't moved, Claude decides. `id` becomes a slug of `id` or `label` and is made unique (`chair`, `chair-2`). `label` defaults to the type name, max 60 characters. `color` kept only if `#rrggbb`. `notes` max 200 characters.
+- **Wall-gap warning:** a floor-standing object (not `rug`, `chair`, `ceiling-light`, `plant`, `floor-lamp`, `table`, `coffee-table`, `armchair`, `box`) whose **back** (the side opposite `rot`) is 2–15 cm from the nearest wall behind it (a wall parallel to its back that overlaps it sideways; in a rectangle, simply the wall on that side) → warning with the gap and the `at` that would put it against the wall. The scene is not changed.
 - **Overlap warning:** two floor-standing objects (elevation 0, not `rug`, `chair` or `ceiling-light`) whose footprints overlap by more than 0.05 m² → warning naming both. The scene is not changed; Claude decides what's wrong.
 - `confidence.room_size` not measured/estimated → estimated. `notes`: at most 12, each at most 300 characters.
 - `version` = 1, `units` = "m", `name` default "My space", max 80 characters. `source` kept as it is.
@@ -223,6 +234,7 @@ File: `.claude/skills/build-twin/SKILL.md`. Its description must make Claude use
 5. **One measurement (optional).** Skip this step if a floor plan gives the room's size. Otherwise, if `notes.txt` has no real lines, ask once: "Do you know one measurement? For example the room's width, or how long your bed or desk is. 'Skip' is fine." Write the answer into `notes.txt`.
 6. **Look.** View every file that `prepare` listed. Before writing the scene, write a short inventory for yourself (not shown to the person unless useful):
    - which wall is north and why; which photo shows which wall;
+   - the room's shape: a rectangle, or does it need an `outline` (an L-shape, a recess at least 20 cm deep such as a window niche, a chimney breast or pillar against a wall)? Smaller bumps aren't drawn; say so in `confidence.notes`. A floor plan shows the shape best;
    - doors and windows per wall, with rough positions;
    - furniture per wall, **deduplicated across photos** (one wardrobe seen in three photos is one wardrobe);
    - sizes: start from the measurement if there is one, otherwise from known sizes (door about 0.9 × 2.05 m, single bed about 0.9 × 2.0 m, desk height 0.75 m, ceiling about 2.5 m, light switch about 1.05 m high, radiator under a window); make sizes agree with each other across photos;
@@ -270,16 +282,16 @@ One file: HTML, inline CSS, one inline `<script type="module">`. Three.js 0.160.
 **Reads the scene** from `<script id="twin-scene" type="application/json">`. If it still contains `__TWIN_SCENE__` → show "This is the empty template. Run `python3 tools/twin.py bundle <name>`." If the JSON is broken → show that, in words. If Three.js can't load → "The 3D library couldn't load. Check your internet connection."
 
 **3D**
-- Floor (`room.floor` or a light oak `#c4a27c`) on a dark plinth; walls 12 cm thick, **built outward** from the room edges (§2), light warm white, split into segments around openings (overlapping openings on one wall are merged into one hole for drawing); windows with a white frame, a sill and transparent glass; doors as wooden panels.
-- **Cutaway:** walls between the camera and the room are hidden, so you always look inside.
+- The room is drawn from its outline (a rectangle's four corners when there is none), so one code path draws every room. Floor (`room.floor` or a light oak `#c4a27c`) in the outline's shape on a dark plinth that follows the outline; walls 12 cm thick, one per outline wall, **built outward** from the room edges (§2) and lengthened at outside corners so corners close, light warm white, split into segments around openings (overlapping openings on one wall are merged into one hole for drawing); windows with a white frame, a sill and transparent glass; doors as wooden panels.
+- **Cutaway:** walls between the camera and the room are hidden, so you always look inside. A wall is hidden when the camera is on its outer side and the wall is in front of the room's centre seen from the camera; inner walls of an L or a recess stay visible unless they block the view the same way.
 - Furniture: one builder per type, made of simple boxes, rounded boxes (`RoundedBoxGeometry` from `three/addons/`), cylinders and spheres, recognisable at a glance and in proportion at any size: soft parts (mattress, cushions, pillows) are rounded, beds and sofas stand on short legs, headboards and sofa arms don't grow with the object (bed: low frame, mattress, pillow and blanket; sofa: low arms, seat and back cushions; `fitness` by shape: pull-up/dip tower when h ≥ 1.5 and w, d ≤ 1.3, bench when h < 0.8, treadmill when d ≥ 1.3 and h < 1.6, otherwise a rack with a barbell; wardrobe with door line and handles; shelf with boards and a few books; chair on a star base; monitor with a glowing screen; plant with pot and leaves; radiator ribs; etc.). Unknown types: a plain box. `color` overrides the main colour.
 - Each object is built around its own centre, standing on y = 0, front facing +z. Then `position = (x, elevation, z)` relative to the room's north-west corner, and `rotation.y = rot · π / 180`.
-- **Wall labels:** each wall gets a small, readable label in 3D (for example "N · window wall", "S · door wall", "W", "E"), so "1.20 m from the west wall" in the panel can be matched to the room.
+- **Wall labels:** each wall gets a small, readable label in 3D (for example "N · window wall", "S · door wall", "W", "E"), so "1.20 m from the west wall" in the panel can be matched to the room. In a room with an `outline`, only the longest wall on each side gets the side's label; the walls of steps and recesses stay unlabelled.
 - Look: see `docs/target-look.png`. Copy the 3D style and the panel layout. The screenshot's top bar (space picker, "Rebuild twin") is from the old prototype and is **not** built: a static file can't rebuild itself. The top bar has only the name "TwinSpace" and **Reset view**. Correct colour management, ACES filmic tone mapping (exposure ≈ 0.95), soft shadows, a hemisphere light plus a warm directional "sun" coming through the north side; a ceiling light adds a soft point light.
 - Orbit with the mouse or touch, zoom, no panning, the camera can't go under the floor. **Reset view** button.
 
 **Panels** (right side; below the 3D view on narrow screens)
-- Room: name, `width × length m, ceiling h m`, a badge `measured`/`estimated`, number of objects and doors/windows, and either "Made from N photos by <model>" or "Sample room, written by hand".
+- Room: name, `width × length m, ceiling h m` (a room with an `outline` says "4.0 × 5.0 m at its widest, not a rectangle"), a badge `measured`/`estimated`, number of objects and doors/windows, and either "Made from N photos by <model>" or "Sample room, written by hand".
 - Selected: click an object (in 3D or in the list) → highlight it and show label, type, size, position in words that name the wall plainly ("1.20 m from the west wall (left of the window), 0.80 m from the window wall"), and which way it faces ("faces the door wall").
 - Objects: the list, clickable.
 - "How sure is this?": the `confidence.notes`.
@@ -298,7 +310,7 @@ For other coding agents (Codex, Cursor, Gemini CLI, …) that read `AGENTS.md` i
 
 At least:
 - the sample scene passes `check` with no warnings and its values don't change;
-- each cleaning rule in §4 (unknown type, clamping into the room, rot snapping and footprint swap, size limits after rotation, unique ids, bad openings, swapped `from`/`to`, overlapping openings, ceiling light, colours, overlap warning, wall-gap warning, empty scene error);
+- each cleaning rule in §4 (outline: kept, bounding box set, straightened, dropped for each reason, rectangle outline removed; openings on outline walls by number and by name; sticks-out warning; wall-gap warning against a step wall; unknown type, clamping into the room, rot snapping and footprint swap, size limits after rotation, unique ids, bad openings, swapped `from`/`to`, overlapping openings, ceiling light, colours, overlap warning, wall-gap warning, empty scene error);
 - `check` doesn't rewrite a scene that is already clean (file unchanged), and writes the §4 format when it does;
 - an invalid space name (`../x`, `My Room`) → exit 1, nothing written;
 - `bundle` writes a `twin.html` that contains the scene, no `__TWIN_SCENE__` marker, no `</` inside the scene, and a scene containing `</script>` and `<!--` still round-trips; the viewer's own empty-template check survives bundling;
