@@ -61,7 +61,7 @@ Tested with headless Claude Code (`claude -p`, Opus 5.5), where anything not pre
 Checked by Ahmed (2026-12-02): the test artifact's 3D room loads in the Claude desktop app, and the option is
 **Share → Install as app**. SPEC §5 step 12 and the skill now give those exact steps.
 
-## Phase 4 – first real twin (2026-12-02, in progress)
+## Phase 4 – first real twin (2026-12-02)
 
 Ahmed made a twin of his room in a separate user session (9 photos, no measurement, Opus 5.5). His feedback:
 the wardrobe should stand in the corner against the wall, the pull-up station looked wrong, and the bed and sofa
@@ -85,3 +85,11 @@ sign that something is turned the wrong way.
 
 Needs Ahmed: reload `spaces/my-room/twin.html` and say whether the bed, sofa and pull-up station look right now. Then
 a fresh run from scratch would show whether the skill gets the wardrobe corner right first time.
+
+Ahmed confirmed: the bed and sofa look right now.
+
+Fresh run from scratch (headless, Opus 5.5, his 9 photos copied to a temporary space and deleted afterwards, no
+measurement): 17 turns, 97 s, 0 prompts. All 13 objects found, all on the right walls and facing the right way:
+the wardrobe in the corner, the bookcase against the east wall facing west. Room 2.8 × 4.5 m against his corrected
+2.8 × 4.6. So the two lessons now work the first time. The same test with Sonnet and Haiku is in
+`docs/model-tests.md`.

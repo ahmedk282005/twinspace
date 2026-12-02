@@ -85,5 +85,5 @@ twinspace/
 - [x] Phase 1 – viewer + bundle, sample room opens with a double-click (see docs/progress.md)
 - [x] Phase 2 – check/new/prepare + tests (54 tests, see docs/progress.md)
 - [x] Phase 3 – build-twin skill, AGENTS.md, permissions (tested headless, see docs/progress.md)
-- [ ] Phase 4 – first real twin (Ahmed's room) + skill improvements
+- [x] Phase 4 – first real twin (Ahmed's room) + skill improvements (see docs/progress.md)
 - [ ] Phase 5 – README, model tests, ready to publish
