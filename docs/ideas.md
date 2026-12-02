@@ -34,7 +34,7 @@ The running list from the improvement loop. **Done** items say where they're log
 |---|---|---|---|
 | 23 | Routines: one-tap "All lights off", "Good night" (lights off, blinds down), "Morning" (blinds up, heating 21 °C) | That's how people really use a smart home | Done |
 | 24 | Devices on the floor plan picture (`floorplan.svg`) | The printed plan shows where the devices are | Done |
-| 25 | Sensor history: a small chart of the last minutes in the selected sensor | Sensors are about trends, not one number | Next |
+| 25 | Sensor history: a small chart of the last minutes in the selected sensor | Sensors are about trends, not one number | Done |
 | 26 | Light colour: warm/neutral/cool choice for lights (the `color` state already exists) | Common smart-bulb control | Done |
 | 27 | Automations (pretend): "When there's motion in the evening, turn the light on" | Shows what a smart room can do | Later |
 | 28 | More kinds: fan, lock, speaker, window opener | More real setups fit | Later |

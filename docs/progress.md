@@ -288,3 +288,6 @@ Plan in PROMPTS.md Phase 7; contract in SPEC §3 `devices`, §4, §5 step 7b, §
 - **Devices on the floor plan** (#24): lettered yellow markers at each device's place (moved aside instead of
   covering a number) and a "Devices (pretend for now)" list under the objects. Test added (95). Checked by
   rendering the sample's plan.
+- **Sensor history** (#25): a selected thermostat or temperature/humidity/air sensor shows a small line chart of
+  its readings since the twin opened (every 3 s, the last 60), with low and high. Checked: the thermostat set to
+  24 °C shows its climb from 20.5 °C.

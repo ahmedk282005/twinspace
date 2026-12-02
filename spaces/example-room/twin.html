@@ -133,6 +133,9 @@
   ul.activity { list-style: none; margin: 0; padding: 0; font-size: 12px; color: var(--muted); }
   ul.activity li { padding: 2px 0; }
   ul.activity time { color: var(--text); font-variant-numeric: tabular-nums; margin-right: 6px; }
+  .hist { margin-top: 8px; color: var(--accent); }
+  .hist svg { width: 100%; height: 44px; display: block; border: 1px solid var(--line); border-radius: 6px; box-sizing: border-box; }
+  .hist p { color: var(--muted); margin: 4px 0 0; }
   .routines { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 8px; }
   .routines button { font-size: 12px; padding: 4px 10px; }
   .tones { display: flex; gap: 6px; margin-top: 8px; }
@@ -2365,7 +2368,19 @@ addEventListener('keydown', (ev) => {
 // Smart devices (SPEC §7 Devices). Pretend for now: every change stays in this page.
 // The panel works without the 3D view; start3D hooks in through onDevice3D and onDevicePick3D.
 // ---------------------------------------------------------------------------
-let devs = [], devState = [], activity = [], selectedDevice = -1, deviceScene = null;
+let devs = [], devState = [], activity = [], selectedDevice = -1, deviceScene = null, history = [];
+// What a history chart follows, per device key (SPEC §7 Sensor history).
+const READING = { thermostat: 'current', temperature: 'value', humidity: 'value', air: 'value' };
+function historyChart(j) {
+  const d = devs[j], h = history[j];
+  if (!READING[d.key] || !h || h.length < 2) return READING[d.key] ? '<p class="small hist" data-hist="' + j + '">The chart starts in a few seconds.</p>' : '';
+  const lo = Math.min(...h), hi = Math.max(...h), span = hi - lo || 1, w = 220, ht = 44;
+  const pts = h.map((v, i) => (i / (h.length - 1) * w).toFixed(1) + ',' + (ht - 4 - (v - lo) / span * (ht - 8)).toFixed(1)).join(' ');
+  const unit = d.key === 'air' ? ' ppm' : d.key === 'humidity' ? '%' : ' °C', f = (v) => (d.key === 'air' ? Math.round(v) : v.toFixed(1)) + unit;
+  return '<div class="hist" data-hist="' + j + '"><svg viewBox="0 0 ' + w + ' ' + ht + '" preserveAspectRatio="none" role="img" aria-label="Readings since the twin opened">' +
+    '<polyline points="' + pts + '" fill="none" stroke="currentColor" stroke-width="1.5" vector-effect="non-scaling-stroke"/></svg>' +
+    '<p class="small">Since you opened the twin: ' + esc(f(lo)) + ' – ' + esc(f(hi)) + '</p></div>';
+}
 let onDevice3D = () => {}, onDevicePick3D = () => {};
 const fmtT = (v) => (Math.round(v * 10) / 10).toFixed(1) + ' °C';
 const heating = (st) => st.current < st.target - 0.2;
@@ -2432,6 +2447,7 @@ function describeDevice(j, s, words) {
   return '<p class="sel-label">' + esc(d.label) + '</p><p class="small">' + esc(DEVICE_WORDS[d.key]) + ' · pretend</p>' +
     '<p>' + esc(where) + '</p><p><span data-dev-state="' + j + '">' + esc(deviceText(d, devState[j])) + '</span></p>' +
     (c.sw ? '<p>' + c.sw + '</p>' : '') + c.range +
+    historyChart(j) +
     (d.key === 'light' ? '<div class="tones" role="group" aria-label="Light colour">' + LIGHT_TONES.map(([name, col]) =>
       '<button type="button" class="tone" data-tone="' + j + '" data-color="' + col + '" aria-pressed="' + (devState[j].color === col) +
       '"><span style="background:' + col + '"></span>' + name + '</button>').join('') + '</div>' : '');
@@ -2453,6 +2469,7 @@ function renderDevice(j) {
   const d = devs[j], st = devState[j];
   document.querySelectorAll('[data-dev-state="' + j + '"]').forEach((el) => { el.textContent = deviceText(d, st); });
   document.querySelectorAll('[data-dev-icon="' + j + '"]').forEach((el) => { el.className = 'dev-icon ' + deviceLook(d, st); });
+  document.querySelectorAll('[data-hist="' + j + '"]').forEach((el) => { el.outerHTML = historyChart(j); });
   document.querySelectorAll('[data-tone="' + j + '"]').forEach((el) => el.setAttribute('aria-pressed', String(st.color === el.dataset.color)));
   document.querySelectorAll('[data-dev="' + j + '"]').forEach((el) => {
     const v = st[el.dataset.key];
@@ -2560,6 +2577,7 @@ function fillDevices(s) {
 function startPretendWorld() {
   const base = devState.map((st) => Object.assign({}, st));
   const thermo = devs.findIndex((d) => d.key === 'thermostat');
+  history = devs.map((d, j) => (READING[d.key] ? [devState[j][READING[d.key]]] : null));
   setInterval(() => {
     devs.forEach((d, j) => {
       const st = devState[j];
@@ -2572,6 +2590,11 @@ function startPretendWorld() {
         const spread = d.key === 'humidity' ? 2 : 60;
         const v = base[j].value + Math.max(-spread, Math.min(spread, st.value - base[j].value + (Math.random() - 0.5) * spread * 0.3));
         setDevice(j, { value: v }, 'sim');
+      }
+      if (history[j]) {
+        history[j].push(devState[j][READING[d.key]]);
+        if (history[j].length > 60) history[j].shift();
+        if (j === selectedDevice) renderDevice(j);
       }
     });
   }, 3000);
