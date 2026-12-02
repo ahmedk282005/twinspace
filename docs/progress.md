@@ -78,5 +78,10 @@ Fixes (in TwinSpace, not in his scene):
 - Skill: corner pieces touch both walls, and if they don't fit, fix the room size; the fitness shapes; don't try to
   screenshot the 3D view.
 
+Second correction from Ahmed: the bookcase next to the window faces west (against the east wall), not south from
+the window wall; turning it moves the bed and the pull-up station towards the door. His session fixed the scene.
+Lesson in the skill: find a photo of each piece's front before choosing its wall, and treat a guessed overlap as a
+sign that something is turned the wrong way.
+
 Needs Ahmed: reload `spaces/my-room/twin.html` and say whether the bed, sofa and pull-up station look right now. Then
 a fresh run from scratch would show whether the skill gets the wardrobe corner right first time.

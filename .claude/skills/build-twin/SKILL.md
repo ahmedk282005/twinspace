@@ -123,6 +123,7 @@ Write `spaces/<name>/scene.json`. The full format is in `SPEC.md` §2–§3. The
 **Rules:**
 - Only include what is visible in the photos. Don't invent furniture.
 - Furniture that stands against a wall goes **against** that wall, not 20 cm away from it. Something **in a corner** touches both walls: check both coordinates (e.g. a wardrobe in the south-west corner facing north: `x = w / 2`, `z = length − d / 2`). If a corner piece and the furniture beside it don't fit along a wall, the room size is wrong, not the corner: fix the room size.
+- **Which way does it face?** For every shelf, wardrobe, cabinet, desk and bed, find a photo where you see its front (books, doors, the seat, the foot end), then decide which wall its back touches. A bookcase whose shelves face across the room stands against a **side** wall, even if it's next to the window. A piece you see side-on in a photo taken along a wall usually stands against that wall. If two pieces seem to fight for the same spot ("how much they overlap is a guess"), you've most likely turned one of them the wrong way.
 - `fitness` is drawn from its shape: tall and compact (h ≥ 1.5, w and d ≤ 1.3) → a pull-up/dip tower; lower than 0.8 → a bench; long (d ≥ 1.3) and lower than 1.6 → a treadmill; anything else → a rack with a barbell. Give the real size and the right look follows.
 - `confidence.room_size` is `measured` only if a real measurement or a readable floor plan set the sizes. Otherwise it's `estimated`.
 - `confidence.notes`: up to 12 short, honest sentences about what is certain and what was guessed.
@@ -137,7 +138,7 @@ Run `python3 tools/twin.py bundle <name>`.
 
 ## 9. Check it yourself
 
-Don't try to take pictures of the 3D view (hidden browsers often draw it blank); check the data instead. Read `scene.json` once more with the photos in mind and ask yourself: Is the window on the right wall? Is every piece of furniture on the wall where it is in the photos? Does each one face the right way? Does the bed's head touch the right wall? Fix what's wrong and bundle again.
+Don't try to take pictures of the 3D view (hidden browsers often draw it blank); check the data instead. Read `scene.json` once more with the photos in mind and ask yourself: Is the window on the right wall? Is every piece of furniture on the wall where it is in the photos? Does each one face the right way, and which photo shows its front? Does the bed's head touch the right wall? Fix what's wrong and bundle again.
 
 ## 10. Show
 
