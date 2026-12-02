@@ -94,7 +94,7 @@
   ul.notes { margin: 0; padding-left: 18px; color: var(--muted); }
   ul.notes li { margin-bottom: 4px; }
   @media (max-width: 760px) {
-    header { gap: 8px; }
+    header { gap: 6px; flex-wrap: wrap; }
     header button { padding: 6px 9px; }
     body { height: auto; min-height: 100%; overflow: auto; }
     main { flex-direction: column; }
@@ -115,6 +115,7 @@
 <header>
   <div class="brand">Twin<span>Space</span></div>
   <button id="plan" type="button" aria-pressed="false">From above</button>
+  <button id="inside" type="button" aria-pressed="false">Inside</button>
   <button id="sizes" type="button" aria-pressed="false">Sizes</button>
   <button id="reset" type="button">Reset view</button>
 </header>
@@ -849,6 +850,10 @@ async function start3D(s) {
   const floor = slab(s.room.outline, -0.04, 0.04, floorMat);
   floor.receiveShadow = true;
   const plinthPad = WALL_T + 0.1;
+  // A ceiling, shown only in the Inside view (from outside it would hide the room).
+  const ceiling = slab(s.room.outline, H, 0.03, mat('#f3f0ea', { roughness: 0.95, emissive: '#e9e4da', emissiveIntensity: 0.55 }));
+  ceiling.visible = false;
+  ceiling.userData.noShadow = true;
   slab(grow(plinthPad), -0.26, 0.22, mat('#1e1e21', { roughness: 0.6 }));
   slab(grow(plinthPad + 0.04), -0.32, 0.06, mat('#141416', { roughness: 0.6 }));
 
@@ -1071,7 +1076,7 @@ async function start3D(s) {
     const outer = walls.map((w) => tmp.copy(camera.position).sub(w.centre).dot(w.normal) > 0);
     const n = walls.length;
     for (const w of walls) {
-      if (planMode) {
+      if (viewMode === 'plan') {
         // From above: every wall shown, labels just outside the room so they don't cover the sizes.
         if (w.hidden !== 'plan') { w.hidden = 'plan'; w.group.traverse((m) => m.layers.set(0)); if (w.label) w.label.position.set(...w.labelPos.floor); }
         continue;
@@ -1088,17 +1093,22 @@ async function start3D(s) {
 
   // ---- camera ----
   const target = new THREE.Vector3(0, H * 0.22, 0);
-  // ---- view from above: straight down, window wall at the top, no turning ----
-  let planMode = false;
+  // ---- views: 3D (home), from above (like a floor plan), inside (standing in the doorway) ----
+  let viewMode = 'home';
   const ceilingLights = objGroups.filter((g, i) => s.objects[i].type === 'ceiling-light');
-  function planView(on) {
-    planMode = on;
-    $('#plan').setAttribute('aria-pressed', String(on));
-    controls.enableRotate = !on;
-    for (const g of ceilingLights) g.visible = !on;
-    camera.fov = on ? 12 : 40;
+  function setView(mode) {
+    viewMode = mode;
+    $('#plan').setAttribute('aria-pressed', String(mode === 'plan'));
+    $('#inside').setAttribute('aria-pressed', String(mode === 'inside'));
+    controls.enableRotate = mode !== 'plan';
+    for (const g of ceilingLights) g.visible = mode !== 'plan';
+    ceiling.visible = mode === 'inside';
+    camera.fov = mode === 'plan' ? 12 : mode === 'inside' ? 62 : 40;
     camera.updateProjectionMatrix();
-    if (on) {
+    controls.maxDistance = span * 4;
+    controls.minDistance = mode === 'inside' ? 0.3 : Math.max(1.2, span * 0.25);
+    controls.maxPolarAngle = Math.PI / 2 - 0.04;
+    if (mode === 'plan') {
       const half = Math.max(L, W / camera.aspect) / 2 + 0.6;
       const dist = half / Math.tan((camera.fov * Math.PI) / 360) + H;
       controls.maxDistance = dist * 2;
@@ -1106,24 +1116,35 @@ async function start3D(s) {
       camera.position.set(0, dist, 0.001);
       controls.update();
       showSizes(true);
-      updateCutaway();
+    } else if (mode === 'inside') {
+      // Eye height in the doorway (or in the middle of the window wall's opposite side), looking at the room's centre.
+      const door = s.openings.find((o) => o.kind === 'door');
+      let eye;
+      if (door) {
+        const w = s.walls[door.wall], mid = (door.from + door.to) / 2;
+        const [nx, nz] = w.normal;
+        eye = w.axis === 'x' ? [mid - nx * 0.35, w.fixed - nz * 0.35] : [w.fixed - nx * 0.35, mid - nz * 0.35];
+      } else {
+        eye = [W / 2, L - 0.35];
+      }
+      camera.position.set(eye[0], 1.6, eye[1]).add(room.position);
+      controls.target.set(0, 1.0, 0);
+      controls.maxPolarAngle = Math.PI * 0.62; // may look a little down, not under the floor
+      controls.update();
     } else {
-      controls.maxDistance = span * 4;
-      homeView();
+      const vfov = (camera.fov * Math.PI) / 180;
+      const hfov = 2 * Math.atan(Math.tan(vfov / 2) * camera.aspect);
+      const fit = Math.min(vfov, hfov);
+      const dist = (span / 2) / Math.sin(fit / 2) * 0.92;
+      camera.position.copy(new THREE.Vector3(0.62, 0.8, 0.95).normalize().multiplyScalar(dist)).add(target);
+      controls.target.copy(target);
+      controls.update();
     }
+    updateCutaway();
   }
-  $('#plan').addEventListener('click', () => planView(!planMode));
-
-  function homeView() {
-    if (planMode) { planView(false); return; }
-    const vfov = (camera.fov * Math.PI) / 180;
-    const hfov = 2 * Math.atan(Math.tan(vfov / 2) * camera.aspect);
-    const fit = Math.min(vfov, hfov);
-    const dist = (span / 2) / Math.sin(fit / 2) * 0.92;
-    camera.position.copy(new THREE.Vector3(0.62, 0.8, 0.95).normalize().multiplyScalar(dist)).add(target);
-    controls.target.copy(target);
-    controls.update();
-  }
+  const homeView = () => setView('home');
+  $('#plan').addEventListener('click', () => setView(viewMode === 'plan' ? 'home' : 'plan'));
+  $('#inside').addEventListener('click', () => setView(viewMode === 'inside' ? 'home' : 'inside'));
 
   function resize() {
     const w = stage.clientWidth, h = stage.clientHeight;

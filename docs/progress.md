@@ -163,3 +163,8 @@ Ahmed asked me to keep improving TwinSpace on my own. The list of ideas and thei
 - **From above fixes:** long rooms were cropped (the zoom-out limit stopped the camera), now lifted while
   looking from above; wall labels move just outside the room so they don't cover the sizes. Reset view
   returns to the 3D view with labels back in place.
+- **Inside view** (SPEC §7): a third view button. The camera stands 35 cm into the room in the first door at
+  1.6 m, looking at the room's centre, 62° lens, with a ceiling shown only in this view (lit softly so it
+  isn't a dark band). Views are one setting now (3D, from above, inside), so only one button is pressed.
+  The header wraps on phones. Checked: the sample room, Ahmed's room (it looks very much like his photos
+  from the door) and the L-shaped room, at desktop and phone width.

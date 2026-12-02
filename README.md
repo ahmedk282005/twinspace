@@ -19,7 +19,7 @@
 3. **Say "make a twin of my room"** (or "of my office", "of the kitchen"). Claude opens a folder for your photos.
 4. **Add your photos** to that folder (see the tips below) and tell Claude they're in. If you have a floor plan, add it too.
 5. **Answer one question** about a measurement, if you know one. "I don't know" is fine.
-6. Claude looks at the photos, builds the twin and **opens it in your browser**. Drag to turn the room, pinch or scroll to zoom, click any piece of furniture to see its size and where it is. **From above** shows it like a floor plan, and **Sizes** writes each wall's length on the floor, so you can check it with a tape measure.
+6. Claude looks at the photos, builds the twin and **opens it in your browser**. Drag to turn the room, pinch or scroll to zoom, click any piece of furniture to see its size and where it is. **From above** shows it like a floor plan, **Inside** shows it as if you're standing in the doorway, and **Sizes** writes each wall's length on the floor, so you can check it with a tape measure.
 7. **Tell Claude what's wrong** in plain words ("the bed is against the other wall", "the sofa is longer") and it fixes the twin.
 8. **Optional:** Claude can put the twin into your Claude account as a private page. Open it in the Claude desktop app, click **Share → Install as app**, and your room opens from the Dock like any app.
 
