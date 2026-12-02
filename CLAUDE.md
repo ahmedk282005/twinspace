@@ -95,4 +95,4 @@ twinspace/
 - [x] Phase 6 – rooms that aren't rectangles (`room.outline`, see docs/progress.md)
 - [x] Offline twins and `twin.py look` (see docs/progress.md)
 - [x] Phase 7 – smart devices you can use in the twin (pretend for now; see docs/progress.md)
-- [ ] Phase 8 – every device interactive, and a Playground (PROMPTS.md Phase 8)
+- [x] Phase 8 – every device interactive, and a Playground (see docs/progress.md)

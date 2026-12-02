@@ -393,3 +393,15 @@ Playground first and wait for a yes.
   - The summary mentions the Playground once.
   - README: Playground step, and asking Claude (Playground first, then a yes).
   - SPEC §5 already said this (step 1).
+- **Step 6, end to end** (headless Opus 5.5 on a copy of Ahmed's twin; the copy was deleted afterwards):
+  1. "Add a floor lamp next to the bed and make the radiator usable" ($0.37): the lamp object, its light and a
+     radiator thermostat went into the Playground only. Claude said so and asked "Shall I put them into your
+     room?". It also explained why the lamp couldn't go in the exact corner (a 10 cm gap).
+  2. Same conversation, "Yes, keep the lamp; leave the radiator in the Playground" ($0.40): `accept` with only
+     the lamp's changes, so the radiator stayed a Playground change.
+  3. A pasted Copy changes text (desk chair moved, moving box removed; the box removal and the radiator ticked,
+     $0.30): Claude saved it to `work/edits.txt` and ran `edits`. My room lost the box and got the radiator;
+     the chair move stayed in the Playground.
+  - `look` showed My room with the lamp and the radiator, and the hint "The Playground has 1 change you
+    haven't kept."
+- **Phase 8 done.**
