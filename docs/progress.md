@@ -303,3 +303,7 @@ Plan in PROMPTS.md Phase 7; contract in SPEC §3 `devices`, §4, §5 step 7b, §
   while unlocked). Good night also turns fans off and locks doors. SPEC §3/§4/§7, check rules and a test, the
   skill and README updated. 3D badges are now buttons (keyboard and screen readers). Checked: the every-device
   room shows both fans, and opening its door unlocked the lock.
+- SPEC §9 lists the new tests. **Left for Ahmed:** #29 connecting real devices (which system, for example Home
+  Assistant, and where the connection runs; it needs the network, which `tools/` doesn't use) and #30 Claude
+  suggesting devices (it would put devices the person doesn't own into their twin, so it needs a design
+  decision first).
