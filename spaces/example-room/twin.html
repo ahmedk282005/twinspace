@@ -451,6 +451,10 @@ function select(i) {
   if (select.render) select.render(i);
   onSelect3D(i);
 }
+// Escape clears the selection (not while typing in a field, if a page ever adds one).
+addEventListener('keydown', (ev) => {
+  if (ev.key === 'Escape' && selectedIndex >= 0 && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement && document.activeElement.tagName)) select(-1);
+});
 
 // ---------------------------------------------------------------------------
 // 3D

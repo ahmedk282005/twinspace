@@ -33,6 +33,12 @@ setTimeout(() => {
   try {
     for (const id of ['plan', 'sizes', 'inside', 'plan', 'reset', 'sizes', 'inside', 'reset']) document.getElementById(id).click();
     document.querySelectorAll('#object-list button').forEach((b) => { b.click(); b.click(); });
+    const first = document.querySelector('#object-list button');
+    if (first) {
+      first.click();
+      dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+      if (first.classList.contains('active')) __errors.push('Escape did not clear the selection');
+    }
   } catch (e) { __errors.push('probe: ' + e.message); }
   const pre = document.createElement('pre');
   pre.id = 'twin-test';

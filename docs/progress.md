@@ -211,3 +211,4 @@ Ahmed asked me to keep improving TwinSpace on my own. The list of ideas and thei
   nearest-wall search is now one function shared with the selection text. Checked in 3D and From above.
   The smoke test caught a startup-order bug when opening with `#plan`; it's fixed and the test passes.
 - AGENTS.md and SPEC §9 list the viewer smoke test and the new checks.
+- **Escape clears the selection** (SPEC §7); the smoke test presses it.
