@@ -117,6 +117,44 @@
   ul.objects button.active { background: var(--active); }
   ul.objects .type { font-size: 12px; color: var(--muted); white-space: nowrap; }
   ul.notes { margin: 0; padding-left: 18px; color: var(--muted); }
+  /* A calm panel (SPEC §7): short first, details folded. */
+  .room-sum { margin: 14px 0 10px; line-height: 1.5; }
+  .room-sum .small { margin-top: 2px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 4px; margin: 0 0 6px; }
+  .chips button { font-size: 12px; padding: 3px 10px; border-radius: 14px; }
+  ul.openings:not(:empty) { margin-top: 4px; padding-top: 4px; border-top: 1px solid var(--line); }
+  #object-list:empty + ul.openings { border-top: 0; }
+  details.fold { margin-top: 14px; border-top: 1px solid var(--line); }
+  details.fold > summary {
+    list-style: none; cursor: pointer; padding: 10px 0 6px; font-size: 11px; font-weight: 600; letter-spacing: 0.08em;
+    text-transform: uppercase; color: var(--muted); display: flex; align-items: center; gap: 6px;
+  }
+  details.fold > summary::-webkit-details-marker { display: none; }
+  details.fold > summary::before { content: "›"; font-size: 15px; line-height: 1; transition: transform 0.15s; width: 10px; text-align: center; }
+  details.fold[open] > summary::before { transform: rotate(90deg); }
+  details.fold > summary:hover { color: var(--text); }
+  details.fold > summary .small { text-transform: none; letter-spacing: 0; font-weight: 500; }
+  #made { margin-bottom: 6px; }
+  .sel-card { margin-top: 12px; }
+  .sel-head { display: flex; align-items: flex-start; gap: 8px; }
+  .sel-head > div { flex: 1; min-width: 0; }
+  .sel-head .sel-label { overflow-wrap: anywhere; }
+  .sel-close { border: 0; background: none; padding: 0 4px; font-size: 18px; line-height: 1.2; color: var(--muted); }
+  .sel-close:hover { color: var(--text); }
+  .card details.fold { margin-top: 6px; }
+  .card details.fold > summary { padding: 8px 0 4px; }
+  .card details.fold > :not(summary) { margin-bottom: 4px; }
+  .icon-row { display: flex; gap: 6px; }
+  .icon-row button { display: inline-grid; place-items: center; width: 32px; height: 30px; padding: 0; }
+  .icon-row button svg { width: 16px; height: 16px; }
+  .icon-row .danger { margin-left: auto; }
+  .dev-head { display: flex; align-items: center; gap: 4px; }
+  .pretend-badge { cursor: help; text-transform: none; letter-spacing: 0; }
+  .dev-more { display: none; grid-column: 2 / 4; grid-template-columns: minmax(0, 1fr); min-width: 0; gap: 6px; padding-top: 4px; }
+  .dev.open .dev-more { display: grid; }
+  .dev.open { background: var(--card); }
+  .dev.open.active-row { background: var(--active); }
+  #reset-devices { display: block; margin-top: 12px; }
   /* Smart devices (SPEC §7 Devices) */
   .pretend { margin: 0 0 8px; }
   ul.devices { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
@@ -133,7 +171,7 @@
   .dev-main { min-width: 0; display: flex; flex-direction: column; }
   .dev-state { font-size: 12px; color: var(--muted); }
   .dev-ctl { display: flex; align-items: center; }
-  .dev-range { grid-column: 2 / 4; display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); }
+  .dev-range { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); }
   .dev-range input { flex: 1; min-width: 0; accent-color: var(--accent); }
   .switch {
     width: 40px; height: 22px; border-radius: 11px; padding: 0; position: relative; flex: none;
@@ -181,9 +219,10 @@
   .modes { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; flex: none; }
   .modes button { border: 0; border-radius: 0; }
   .modes button + button { border-left: 1px solid var(--line); }
-  .play-note { margin: 12px 0 0; padding: 8px 10px; border-radius: 8px; background: var(--active); border: 1px solid var(--accent); font-size: 12px; }
+  .play-note { margin: 14px 0 10px; padding: 8px 10px; border-radius: 8px; background: var(--active); border: 1px solid var(--accent); font-size: 12px; }
   #play-hint { margin-top: 6px; font-size: 12px; }
   .linkish { border: 0; background: none; padding: 0; color: var(--accent); text-decoration: underline; cursor: pointer; font: inherit; }
+  #play-panel .add-row { margin-top: 14px; }
   .add-row { display: flex; gap: 6px; }
   .add-row select { flex: 1; min-width: 0; font: inherit; color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 7px; padding: 5px 6px; }
   ul.changes { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 4px; font-size: 13px; }
@@ -272,10 +311,18 @@
   .routines { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 8px; }
   .routines button { font-size: 12px; padding: 4px 10px; }
   .tones { display: flex; gap: 6px; margin-top: 8px; }
+  .dev-more .tones { margin-top: 0; gap: 6px; align-items: center; }
+  .dev-more .tones .small { margin-right: 2px; }
+  .dev-more .tone { padding: 0; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; }
+  .dev-more .tone span { width: 16px; height: 16px; }
+  .tone-pick { width: 24px; height: 24px; padding: 0; border: 1px solid var(--line); border-radius: 50%; background: none; cursor: pointer; overflow: hidden; }
+  .tone-pick::-webkit-color-swatch-wrapper { padding: 3px; }
+  .tone-pick::-webkit-color-swatch { border: 0; border-radius: 50%; }
+  .dev-more .hist { margin-top: 0; }
   .tone { font-size: 12px; padding: 3px 8px; display: inline-flex; align-items: center; gap: 5px; }
   .tone span { width: 10px; height: 10px; border-radius: 50%; border: 1px solid rgba(0, 0, 0, 0.25); }
   .tone[aria-pressed="true"] { border-color: var(--accent); background: var(--active); }
-  #reset-devices { margin-top: 8px; font-size: 12px; padding: 4px 10px; }
+  #reset-devices { font-size: 12px; color: var(--muted); }
   ul.notes li { margin-bottom: 4px; }
   @media (max-width: 760px) {
     header { gap: 6px; padding: 8px 10px; }
@@ -360,9 +407,9 @@
       <ul class="help-list">
         <li><b>Turn</b> the room by dragging, <b>zoom</b> with the scroll wheel or two fingers.</li>
         <li><b>Click</b> any piece of furniture, door or window to see its size and where it is.</li>
-        <li><b>Tap a symbol</b> to use a device: lights, screens, blinds, the door. Plants say when they need water. Pretend for now.</li>
+        <li><b>Tap a symbol</b> to use a device: lights, screens, blinds, the door. Plants say when they need water. Click a device's name in the Devices tab for more (brightness, colour, the last hour). <b>Pretend for now:</b> your real devices don't change.</li>
         <li><b>From above</b> shows a floor plan, <b>Inside</b> the view from the door, <b>Sizes</b> every wall's length.</li>
-        <li>In the <b>Playground</b>, move, recolour, add or remove anything. Your room stays as it is until you keep it.</li>
+        <li>In the <b>Playground</b>, move, recolour, add or remove anything; drag furniture across the floor. Your room stays as it is until you keep it.</li>
         <li><b>Measure</b> between any two points; the <b>gear</b> at the top has units (also feet and inches) and the theme.</li>
       </ul>
       <h3>Keys</h3>
@@ -397,27 +444,23 @@
       <button type="button" role="tab" id="tab-devices" aria-controls="pane-devices" aria-selected="false" tabindex="-1" hidden>Devices</button>
       <button type="button" role="tab" id="tab-edit" aria-controls="pane-edit" aria-selected="false" tabindex="-1" hidden>Edit</button>
     </div>
-    <h2>Selected</h2>
-    <div id="selected" class="card">Click an object in the 3D view or in the list.</div>
+    <div id="selected" class="card sel-card" hidden></div>
     <section id="pane-room" role="tabpanel" aria-labelledby="tab-room">
-    <h2>Room</h2>
-    <div id="room-info" class="small">Loading…</div>
+    <div id="room-info" class="room-sum">Loading…</div>
     <div id="play-hint" hidden></div>
-    <h2>Objects</h2>
-    <input type="search" id="object-search" class="search" placeholder="Find furniture…" aria-label="Find furniture by name or type">
+    <div id="list-filter" class="chips" role="group" aria-label="Show in the list">
+      <button type="button" data-list="all" aria-pressed="true">All</button><button type="button" data-list="furniture" aria-pressed="false">Furniture</button><button type="button" data-list="openings" aria-pressed="false">Doors &amp; windows</button>
+    </div>
+    <input type="search" id="object-search" class="search" placeholder="Find…" aria-label="Find furniture, doors or windows by name or type">
     <ul id="object-list" class="objects"></ul>
+    <ul id="opening-list" class="objects openings"></ul>
     <p id="object-none" class="small" hidden>Nothing matches.</p>
-    <h2>Doors and windows</h2>
-    <ul id="opening-list" class="objects"></ul>
-    <h2>How sure is this?</h2>
-    <div id="confidence"></div>
+    <details class="fold" data-fold="sure"><summary>How sure is this?</summary><div id="made" class="small"></div><div id="confidence"></div></details>
     </section>
     <section id="pane-edit" role="tabpanel" aria-labelledby="tab-edit" hidden>
-    <p id="play-note" class="play-note" hidden>Playground: try changes here. Your room stays as it is until you keep them.</p>
+    <p id="play-note" class="play-note" hidden>Try anything here: My room stays as it is.</p>
     <section id="play-panel" hidden>
-      <div class="ed-row undo-row"><button id="undo" type="button" disabled>Undo</button><button id="redo" type="button" disabled>Redo</button></div>
-      <h2>Add</h2>
-      <div class="add-row"><select id="add-what" aria-label="What to add"></select><button id="add-btn" type="button">Add</button></div>
+      <div class="add-row"><select id="add-what" aria-label="What to add"></select><button id="add-btn" type="button" class="primary">+ Add</button></div>
       <h2>Changes</h2>
       <p id="play-dropped" class="small" hidden></p>
       <ul id="changes" class="changes"></ul>
@@ -431,23 +474,19 @@
       </div>
       <p id="copy-note" class="small" hidden></p>
       <textarea id="copy-box" hidden readonly aria-label="Changes to copy"></textarea>
-      <h2>Room</h2>
-      <div id="room-edit-wrap"></div>
+      <details class="fold" data-fold="room-edit" id="room-fold"><summary>Room size and colours</summary><div id="room-edit-wrap"></div></details>
     </section>
     </section>
     <section id="pane-devices" role="tabpanel" aria-labelledby="tab-devices" hidden>
     <section id="devices-panel" hidden>
-      <h2>Devices</h2>
-      <p class="small pretend">Pretend for now: switching things here doesn't change your real devices.</p>
-      <p class="small tip">Tip: tap a device's symbol in the 3D view to switch it.</p>
+      <h2 class="dev-head">Devices <span class="badge pretend-badge" tabindex="0" title="Pretend for now: switching things here doesn't change your real devices.">Pretend</span></h2>
       <p id="plant-note" class="plant-note" role="status" hidden></p>
       <div id="routines" class="routines" hidden></div>
       <p id="automation" class="automation" hidden><button type="button" id="auto-lights" class="switch" role="switch" aria-checked="false"
         aria-labelledby="auto-lights-label"></button><span id="auto-lights-label">Lights on when there's motion in the evening</span></p>
       <ul id="device-list" class="devices"></ul>
-      <button id="reset-devices" type="button">Reset devices</button>
-      <h2>Activity</h2>
-      <ul id="activity" class="activity"><li>Nothing yet.</li></ul>
+      <details class="fold" data-fold="activity" id="activity-fold" hidden><summary>Activity <span id="activity-count" class="small"></span></summary><ul id="activity" class="activity"></ul></details>
+      <button id="reset-devices" type="button" class="linkish">Reset devices</button>
     </section>
     </section>
   </aside>
@@ -822,21 +861,37 @@ function describe(o, s, words) {
   const xPart = pick('west', 'east');
   const zPart = pick('north', 'south');
   const facing = { 0: 'south', 90: 'east', 180: 'north', 270: 'west' }[o.rot];
-  const parts = [
-    '<p class="sel-label">' + esc(o.label) + '</p>',
-    '<p class="small">' + esc(o.type) + '</p>',
-    '<p>Size: ' + m2(o.size[0]) + ' wide, ' + m2(o.size[1]) + ' deep, ' + m2(o.size[2]) + ' high</p>',
-    '<p>Position: ' + esc(xPart) + ', ' + esc(zPart) + '</p>',
-  ];
-  if (o.elevation > 0.01) parts.push('<p>Bottom ' + m2(o.elevation) + ' above the floor</p>');
-  if (!NO_FRONT.has(o.type)) parts.push('<p>Faces the ' + esc(words.full(facing)) + '</p>');
-  if (o.notes) parts.push('<p class="small">' + esc(o.notes) + '</p>');
+  // Size in one line under the name (width × depth × height); in the Playground the fields say where it is.
+  const parts = [selHead(o.label, esc(TYPE_WORDS(o.type)) + ' · ' + dims3(o.size))];
+  if (mode !== 'play') {
+    parts.push('<p>' + esc(xPart.charAt(0).toUpperCase() + xPart.slice(1)) + ', ' + esc(zPart) + '</p>');
+    if (o.elevation > 0.01) parts.push('<p>Bottom ' + m2(o.elevation) + ' above the floor</p>');
+  }
+  if (!NO_FRONT.has(o.type)) parts.push('<p' + (mode === 'play' ? ' class="small"' : '') + '>Faces the ' + esc(words.full(facing)) + '</p>');
+  if (o.notes && mode !== 'play') parts.push('<p class="small">' + esc(o.notes) + '</p>');
   return parts.join('');
 }
 
 // ---------------------------------------------------------------------------
 // Panels (work even if the 3D library can't load)
 // ---------------------------------------------------------------------------
+// Folding sections (SPEC §7 A calm panel): closed at first, whether each is open is remembered.
+let openFolds = new Set();
+try { openFolds = new Set(JSON.parse(localStorage.getItem('twinspace:open-sections') || '[]')); } catch (e) { /* none */ }
+const fold = (name, title, body) => '<details class="fold" data-fold="' + name + '"' + (openFolds.has(name) ? ' open' : '') + '><summary>' + title + '</summary>' + body + '</details>';
+document.querySelectorAll('details[data-fold]').forEach((d) => { d.open = openFolds.has(d.dataset.fold); });
+document.addEventListener('toggle', (ev) => {
+  const d = ev.target;
+  if (!(d instanceof HTMLDetailsElement) || !d.dataset.fold) return;
+  if (d.open) openFolds.add(d.dataset.fold); else openFolds.delete(d.dataset.fold);
+  try { localStorage.setItem('twinspace:open-sections', JSON.stringify([...openFolds])); } catch (e) { /* not kept */ }
+}, true);
+// The Selected card's header: name, a short line under it, and × to clear the selection.
+const selHead = (label, sub) => '<div class="sel-head"><div><p class="sel-label">' + esc(label) + '</p><p class="small">' + sub +
+  '</p></div><button type="button" class="sel-close" data-unselect aria-label="Clear the selection" title="Clear the selection (Esc)">×</button></div>';
+const dims3 = (s) => (settings.units === 'ft' ? s.map(m2).join(' × ') : settings.units === 'cm'
+  ? s.map((v) => Math.round(v * 100)).join(' × ') + ' cm' : s.map(short).join(' × ') + ' m');
+let listShows = 'all';
 let onSelect3D = () => {}, onOpening3D = () => {}, onNudge3D = () => {}, camForward = () => [0, -1];
 let selectedIndex = -1, selectedOpening = -1;
 
@@ -850,15 +905,12 @@ function fillPanels(s) {
     if (s.source.made_by) made += ' by ' + s.source.made_by;
   }
   const fl = floorArea(s);
-  $('#room-info').className = '';
   $('#room-info').innerHTML =
-    '<div class="room-name">' + esc(s.name) + '</div>' +
+    '<div class="room-name">' + esc(s.name) + '<span class="badge">' + s.confidence.room_size + '</span></div>' +
     '<div>' + dims(s.room.width, s.room.length) + (s.room.isRect ? '' : ' at its widest, not a rectangle') +
-    ', ceiling ' + lenShort(s.room.height) +
-    '<span class="badge">' + s.confidence.room_size + '</span></div>' +
-    '<div>Floor ' + area(fl[0]) + ', about ' + area(fl[1]) + ' free</div>' +
-    '<div>' + n + (n === 1 ? ' object' : ' objects') + ' · ' + k + (k === 1 ? ' door or window' : ' doors and windows') + '</div>' +
-    '<div class="small">' + esc(made) + '</div>';
+    ', ceiling ' + lenShort(s.room.height) + '</div>' +
+    '<div class="small">Floor ' + area(fl[0]) + ', about ' + area(fl[1]) + ' free</div>';
+  $('#made').textContent = made + ' · ' + n + (n === 1 ? ' object' : ' objects') + ', ' + k + (k === 1 ? ' door or window.' : ' doors and windows.');
 
   const list = $('#object-list');
   list.innerHTML = '';
@@ -873,7 +925,7 @@ function fillPanels(s) {
   });
   filterObjects();
   const ops = $('#opening-list');
-  ops.innerHTML = s.openings.length ? '' : '<li class="small">None.</li>';
+  ops.innerHTML = '';
   s.openings.forEach((o, k) => {
     const li = document.createElement('li');
     const b = document.createElement('button');
@@ -883,19 +935,23 @@ function fillPanels(s) {
     li.appendChild(b);
     ops.appendChild(li);
   });
+  filterObjects();
 
   $('#confidence').innerHTML = s.confidence.notes.length
     ? '<ul class="notes">' + s.confidence.notes.map((t) => '<li>' + esc(t) + '</li>').join('') + '</ul>'
     : '<p class="small">No notes.</p>';
   const words = wallWords(s);
   select.render = (i) => {
+    // The card shows only while something is selected (SPEC §7 A calm panel).
+    $('#selected').hidden = selectedDevice < 0 && selectedOpening < 0 && i < 0;
     $('#selected').innerHTML = selectedDevice >= 0 ? describeDevice(selectedDevice, s, words) + (mode === 'play' ? deviceEditor(selectedDevice) : '')
       : selectedOpening >= 0 ? describeOpening(selectedOpening, s, words) + (mode === 'play' ? openingEditor(selectedOpening, s, words) : '')
-      : i < 0 ? 'Click an object in the 3D view or in the list.'
+      : i < 0 ? ''
       : describe(s.objects[i], s, words) + (mode === 'play' ? objectEditor(s.objects[i]) : '');
     list.querySelectorAll('button').forEach((b, j) => b.classList.toggle('active', j === i));
     ops.querySelectorAll('button').forEach((b, k) => b.classList.toggle('active', k === selectedOpening));
     document.querySelectorAll('#device-list .dev').forEach((r, j) => r.classList.toggle('active-row', j === selectedDevice));
+    markOpenRow();
   };
 }
 
@@ -923,16 +979,28 @@ $('#panel .tabs').addEventListener('keydown', (ev) => {
 });
 // Find furniture: filters the Objects list by name or type.
 function filterObjects() {
-  const q = $('#object-search').value.trim().toLowerCase();
+  const q = $('#object-search').value.trim().toLowerCase().replace(/-/g, ' ');
+  $('#object-list').hidden = listShows === 'openings';
+  $('#opening-list').hidden = listShows === 'furniture';
   let shown = 0;
-  $('#object-list').querySelectorAll('li').forEach((li) => {
-    const hit = !q || li.textContent.toLowerCase().replace(/-/g, ' ').includes(q.replace(/-/g, ' '));
+  document.querySelectorAll('#object-list li, #opening-list li').forEach((li) => {
+    const hit = !q || li.textContent.toLowerCase().replace(/-/g, ' ').includes(q);
     li.hidden = !hit;
-    shown += hit;
+    if (!li.parentElement.hidden) shown += hit;
   });
-  $('#object-none').hidden = !q || shown > 0;
+  $('#object-none').hidden = shown > 0;
+  $('#object-none').textContent = q ? 'Nothing matches.' : 'None.';
 }
 $('#object-search').addEventListener('input', filterObjects);
+$('#list-filter').addEventListener('click', (ev) => {
+  const b = ev.target.closest('[data-list]');
+  if (!b) return;
+  listShows = b.dataset.list;
+  for (const x of document.querySelectorAll('#list-filter [data-list]')) x.setAttribute('aria-pressed', String(x === b));
+  filterObjects();
+});
+// × on the Selected card clears the selection.
+$('#selected').addEventListener('click', (ev) => { if (ev.target.closest('[data-unselect]')) select(-1); });
 
 // ---- Settings tab ----
 function changeSetting(key, value) {
@@ -1179,12 +1247,12 @@ function describeOpening(k, s, words) {
   const o = s.openings[k], w = s.walls[o.wall];
   const along = w.axis === 'x' ? 'west' : 'north';
   const parts = [
-    '<p class="sel-label">' + esc(openingName(s, k)) + '</p>',
-    '<p class="small">' + o.kind + '</p>',
+    selHead(openingName(s, k), (o.kind === 'door' ? 'Door' : 'Window') + ' · ' + m2(o.to - o.from) + ' wide'),
     '<p>In the ' + esc(w.main ? words.full(w.side) : wallShort(s, o.wall)) + '</p>',
-    '<p>' + m2(o.to - o.from) + ' wide, ' + (o.kind === 'door' ? m2(o.top) + ' high' : 'from ' + m2(o.bottom) + ' to ' + m2(o.top) + ' above the floor') + '</p>',
-    '<p>Starts ' + m2(o.from) + ' from the ' + esc(words.full(along)) + '</p>',
   ];
+  if (mode !== 'play') parts.push(
+    '<p>' + (o.kind === 'door' ? m2(o.top) + ' high' : 'From ' + m2(o.bottom) + ' to ' + m2(o.top) + ' above the floor') + '</p>',
+    '<p>Starts ' + m2(o.from) + ' from the ' + esc(words.full(along)) + '</p>');
   if (o.hinge) parts.push('<p>Hinges on the ' + o.hinge + ' (seen from inside)</p>');
   if (o.depth > WALL_T) parts.push('<p>Deep window: the glass sits ' + m2(o.depth) + ' into the wall</p>');
   const on = s.devices.filter((d) => d.opening === o.id).map((d) => d.label);
@@ -1341,8 +1409,6 @@ function initPlayground() {
   $('#add-what').innerHTML = '<optgroup label="Furniture">' + opts + '</optgroup><optgroup label="Devices">' +
     kinds.map((k) => '<option value="dev:' + k + '">' + esc(DEVICE_WORDS[k]) + '</option>').join('') + '</optgroup>' +
     '<optgroup label="Doors and windows"><option value="op:door">Door</option><option value="op:window">Window</option></optgroup>';
-  $('#undo').addEventListener('click', undo);
-  $('#redo').addEventListener('click', redo);
   $('#room-edit-wrap').addEventListener('change', (ev) => {
     const f = ev.target.closest('[data-f]');
     if (f && mode === 'play') editRoom(f.dataset.f, fieldValue(f));
@@ -1382,7 +1448,7 @@ function initPlayground() {
     const b = ev.target.closest('[data-goto]');
     if (!b) return;
     const id = b.dataset.goto;
-    if (id === 'room') { const r = $('#room-editor'); if (r) { r.scrollIntoView({ block: 'nearest' }); const f = r.querySelector('input'); if (f) f.focus(); } return; }
+    if (id === 'room') { $('#room-fold').open = true; const r = $('#room-editor'); if (r) { r.scrollIntoView({ block: 'nearest' }); const f = r.querySelector('input'); if (f) f.focus(); } return; }
     selectByKey(id);
   });
   $('#play-hint').addEventListener('click', (ev) => { if (ev.target.closest('button')) showMode('play'); });
@@ -1405,7 +1471,7 @@ function renderPlayPanels() {
   $('#mode-room').setAttribute('aria-pressed', String(mode === 'room'));
   $('#mode-play').setAttribute('aria-pressed', String(mode === 'play'));
   $('#play-panel').hidden = mode !== 'play';
-  $('#play-note').hidden = mode !== 'play';
+  $('#play-note').hidden = mode !== 'play' || changes.length > 0;
   $('#tab-edit').textContent = changes.length ? 'Edit · ' + changes.length : 'Edit';
   $('#tab-edit').setAttribute('aria-label', changes.length ? 'Edit, ' + changes.length + (changes.length === 1 ? ' change' : ' changes') + ' in the Playground' : 'Edit');
   $('#play-hint').hidden = mode !== 'room' || !changes.length;
@@ -1427,8 +1493,8 @@ function renderPlayPanels() {
     if (o) o.disabled = !free(k);
   }
   for (const k of ['door', 'window']) $('#add-what').querySelector('option[value="op:' + k + '"]').disabled = !openingSpot(NEW_OPENING[k].width);
-  $('#undo').disabled = $('#t-undo').disabled = !undoStack.length;
-  $('#redo').disabled = $('#t-redo').disabled = !redoStack.length;
+  $('#t-undo').disabled = !undoStack.length;
+  $('#t-redo').disabled = !redoStack.length;
   $('#tools-play').hidden = mode !== 'play';
   if (mode === 'play') $('#room-edit-wrap').innerHTML = roomEditor(current);
 }
@@ -1554,18 +1620,26 @@ function colorRow(key, value, presets, label) {
 // A number field for a length: label plus the unit, shown and typed in the chosen units (converted on change).
 const numField = (key, label, v, extra = '') => '<label>' + label + ' (' + inputUnit() + ') <input type="number" data-f="' + key + '" data-len step="' +
   inputStep() + '" value="' + toInput(v) + '"' + extra + '></label>';
+// Icon buttons for the Selected card (names show on hover and to screen readers).
+const ED_ICONS = {
+  'turn-left': '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/>',
+  'turn-right': '<path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/>',
+  duplicate: '<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/>',
+  remove: '<path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/>',
+};
+const edButtons = (list) => '<div class="ed-row icon-row">' + list.map(([ed, name]) => '<button type="button" data-ed="' + ed + '" title="' + name +
+  '" aria-label="' + name + '"' + (ed === 'remove' ? ' class="danger"' : '') + '>' + svgIcon(ED_ICONS[ed]) + '</button>').join('') + '</div>';
 function objectEditor(o) {
-  return '<div class="editor"><div class="ed-row"><button type="button" data-ed="turn-left">Turn left</button>' +
-    '<button type="button" data-ed="turn-right">Turn right</button><button type="button" data-ed="duplicate">Duplicate</button>' +
-    '<button type="button" data-ed="remove" class="danger">Remove</button></div>' +
-    '<label>Name <input type="text" data-f="label" maxlength="60" value="' + esc(o.label) + '"></label>' +
+  return '<div class="editor">' +
+    edButtons([['turn-left', 'Turn left (Shift+R)'], ['turn-right', 'Turn right (R)'], ['duplicate', 'Duplicate (Cmd/Ctrl+D)'], ['remove', 'Remove (Delete)']]) +
+    '<div class="ed-grid"><label>Name <input type="text" data-f="label" maxlength="60" value="' + esc(o.label) + '"></label>' +
     '<label>Type <select data-f="type">' + Object.keys(DEFAULTS).map((t) => '<option value="' + t + '"' + (t === o.type ? ' selected' : '') + '>' +
-      esc(TYPE_WORDS(t)) + '</option>').join('') + '</select></label>' +
+      esc(TYPE_WORDS(t)) + '</option>').join('') + '</select></label></div>' +
     '<div class="ed-label">Colour</div>' + colorRow('object', o.color || TYPE_COLORS[o.type] || '#b8b1a5', FURNITURE_COLORS, 'Colour') +
-    '<div class="ed-grid">' +
-    numField('w', 'Width', o.size[0]) + numField('d', 'Depth', o.size[1]) + numField('h', 'Height', o.size[2]) +
-    numField('elevation', 'Above the floor', o.elevation) + numField('x', 'From the west wall', o.at[0]) +
-    numField('z', 'From the north wall', o.at[1]) + '</div><p class="small">Or drag it across the floor in 3D. Keys: arrows move it, R turns it.</p></div>';
+    fold('size', 'Size', '<div class="ed-grid">' + numField('w', 'Width', o.size[0]) + numField('d', 'Depth', o.size[1]) +
+      numField('h', 'Height', o.size[2]) + numField('elevation', 'Above the floor', o.elevation) + '</div>') +
+    fold('position', 'Position', '<div class="ed-grid">' + numField('x', 'From the west wall', o.at[0]) + numField('z', 'From the north wall', o.at[1]) +
+      '</div>') + '</div>';
 }
 // Where a device can be attached (SPEC §7): [value, words] for the "Attached to" list.
 function attachOptions(d) {
@@ -1579,7 +1653,7 @@ function deviceEditor(j) {
   const d = current.devices[j];
   const at = !d.object && !d.opening;
   const now = d.opening ? 'op:' + d.opening : d.object ? 'obj:' + d.object : '';
-  return '<div class="editor"><div class="ed-row"><button type="button" data-ed="remove" class="danger">Remove</button></div>' +
+  return '<div class="editor">' + edButtons([['remove', 'Remove (Delete)']]) +
     '<label>Name <input type="text" data-f="label" maxlength="60" value="' + esc(d.label) + '"></label>' +
     '<label>Attached to <select data-f="attach">' + attachOptions(d).map(([v, w]) => '<option value="' + esc(v) + '"' + (v === now ? ' selected' : '') + '>' +
       esc(w) + '</option>').join('') + '</select></label>' +
@@ -1590,7 +1664,7 @@ function openingEditor(k, s, words) {
   const o = s.openings[k], w = s.walls[o.wall];
   const along = w.axis === 'x' ? 'From the west wall' : 'From the north wall';
   const wallName = (x) => (x.main ? words.full(x.side) : wallShort(s, x.i)) + ', ' + m2(x.end - x.start);
-  return '<div class="editor"><div class="ed-row"><button type="button" data-ed="remove" class="danger">Remove</button></div>' +
+  return '<div class="editor">' + edButtons([['remove', 'Remove (Delete)']]) +
     '<label>Wall <select data-f="wall">' + s.walls.filter((x) => x.end - x.start >= 0.3).map((x) => '<option value="' + x.i + '"' + (x.i === o.wall ? ' selected' : '') + '>' +
       esc(wallName(x)) + '</option>').join('') + '</select></label><div class="ed-grid">' +
     numField('from', along, o.from) + numField('width', 'Width', o.to - o.from) +
@@ -1999,15 +2073,32 @@ function deviceControls(j) {
     range: range('water_below', 5, 80, 5, st.water_below, 'Water below %') };
   return { sw: '', range: '' };
 }
+// One line per device; its slider, a light's colours and the last hour show only when the row is open (SPEC §7 A calm panel).
 function deviceRow(j) {
   const d = devs[j], st = devState[j], c = deviceControls(j);
   return '<span class="dev-icon ' + deviceLook(d, st) + '" data-dev-icon="' + j + '">' + DEVICE_ICONS[d.key] + '</span>' +
-    '<div class="dev-main"><button type="button" class="dev-name" data-pick="' + j + '">' + esc(d.label) + '</button>' +
+    '<div class="dev-main"><button type="button" class="dev-name" data-pick="' + j + '" aria-expanded="' + (j === openRow) + '">' + esc(d.label) + '</button>' +
     '<span class="dev-state" data-dev-state="' + j + '">' + esc(deviceText(d, st)) + '</span></div>' +
-    '<div class="dev-ctl">' + c.sw + '</div>' + c.range;
+    '<div class="dev-ctl">' + c.sw + '</div><div class="dev-more">' + c.range + lightTones(j) + historyChart(j) + '</div>';
+}
+let openRow = -1;
+function markOpenRow() {
+  document.querySelectorAll('#device-list .dev').forEach((r, j) => {
+    r.classList.toggle('open', j === openRow);
+    const b = r.querySelector('[data-pick]');
+    if (b) b.setAttribute('aria-expanded', String(j === openRow));
+  });
+}
+function lightTones(j) {
+  if (devs[j].key !== 'light') return '';
+  // Round colour dots, the name on hover (like the furniture colours).
+  return '<div class="tones" role="group" aria-label="Light colour"><span class="small">Colour</span>' + LIGHT_TONES.map(([name, col]) =>
+    '<button type="button" class="tone" data-tone="' + j + '" data-color="' + col + '" aria-pressed="' + (devState[j].color === col) +
+    '" title="' + name + '" aria-label="Light colour: ' + name + '"><span style="background:' + col + '"></span></button>').join('') +
+    '<input type="color" class="tone-pick" data-tone-custom="' + j + '" value="' + devState[j].color + '" title="Pick any colour" aria-label="Light colour: pick any colour"></div>';
 }
 function describeDevice(j, s, words) {
-  const d = devs[j], c = deviceControls(j);
+  const d = devs[j];
   let where;
   if (d.opening) {
     const op = s.openings.find((o) => o.id === d.opening);
@@ -2022,14 +2113,9 @@ function describeDevice(j, s, words) {
     where = near.map(([dir, b]) => m2(b.d) + ' from the ' + (b.w.main ? words.full(dir) : 'wall to its ' + dir)).join(', ') +
       ', ' + m2(d.elevation) + ' up';
   }
-  return '<p class="sel-label">' + esc(d.label) + '</p><p class="small">' + esc(DEVICE_WORDS[d.key]) + ' · pretend</p>' +
-    '<p>' + esc(where) + '</p><p><span data-dev-state="' + j + '">' + esc(deviceText(d, devState[j])) + '</span></p>' +
-    (c.sw ? '<p>' + c.sw + '</p>' : '') + c.range +
-    historyChart(j) +
-    (d.key === 'light' ? '<div class="tones" role="group" aria-label="Light colour">' + LIGHT_TONES.map(([name, col]) =>
-      '<button type="button" class="tone" data-tone="' + j + '" data-color="' + col + '" aria-pressed="' + (devState[j].color === col) +
-      '"><span style="background:' + col + '"></span>' + name + '</button>').join('') +
-      '<label class="tone tone-custom" title="Pick any colour"><input type="color" data-tone-custom="' + j + '" value="' + devState[j].color + '" aria-label="Light colour: pick any colour">Custom…</label></div>' : '');
+  // Its controls are in its row in the Devices tab; the card says what and where.
+  return selHead(d.label, esc(DEVICE_WORDS[d.key]) + ' · <span data-dev-state="' + j + '">' + esc(deviceText(d, devState[j])) + '</span>') +
+    '<p>' + esc(where) + '</p>';
 }
 const LIGHT_TONES = [['Warm', '#ffd9a0'], ['Neutral', '#fff1dc'], ['Cool', '#dce8ff']];
 // Routines (SPEC §7): each is a list of [device key, state patch]; shown only when it changes something here.
@@ -2072,9 +2158,10 @@ function logActivity(text) {
   renderActivity();
 }
 function renderActivity() {
-  $('#activity').innerHTML = activity.length
-    ? activity.map((a) => '<li><time>' + a.time + '</time>' + esc(a.text) + '</li>').join('')
-    : '<li>Nothing yet.</li>';
+  // Folded and hidden until something happens (SPEC §7 Activity).
+  $('#activity-fold').hidden = !activity.length;
+  $('#activity-count').textContent = activity.length ? '(' + activity.length + ')' : '';
+  $('#activity').innerHTML = activity.map((a) => '<li><time>' + a.time + '</time>' + esc(a.text) + '</li>').join('');
 }
 // how: 'user' (a finished change: saved, listed, announced), 'routine' (saved, announced; the routine is listed once),
 // 'drag' (slider moving: saved only), 'sim' (pretend world)
@@ -2142,6 +2229,8 @@ function showDeviceRow(j) {
   const row = rowOf(j);
   if (!row) return true;
   if (currentTab() !== 'devices') showTab('devices');
+  openRow = j;
+  markOpenRow();
   for (const r of document.querySelectorAll('#device-list .flash')) r.classList.remove('flash');
   void row.offsetWidth; // restart the highlight
   row.classList.add('flash');
@@ -2213,6 +2302,7 @@ function renderPlantNote() {
 
 function selectDevice(j) {
   selectedDevice = j;
+  openRow = j;
   selectedIndex = -1;
   selectedOpening = -1;
   if (select.render) select.render(-1);

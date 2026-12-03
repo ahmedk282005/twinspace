@@ -48,7 +48,7 @@ setTimeout(() => {
     const auto = document.getElementById('auto-lights');
     if (auto && !auto.closest('[hidden]')) { auto.click(); auto.click(); }
     document.querySelectorAll('[data-routine]').forEach((b) => b.click());
-    document.querySelectorAll('[data-pick]').forEach((b) => { b.click(); document.querySelectorAll('#selected [data-tone]').forEach((t) => t.click()); b.click(); });
+    document.querySelectorAll('[data-pick]').forEach((b) => { b.click(); document.querySelectorAll('#device-list .dev.open [data-tone]').forEach((t) => t.click()); b.click(); });
     document.querySelectorAll('.dev-badge').forEach((b) => b.click());
     const ev = document.getElementById('evening');
     if (!ev.hidden) { ev.click(); ev.click(); }
@@ -308,7 +308,7 @@ setTimeout(async () => {
     await setType('Lamp (copy)', 'desk');
     R.afterTypes = rows().slice(n0);
     // One undo takes back the last type change and its device.
-    document.getElementById('undo').click(); await sleep(800);
+    document.getElementById('t-undo').click(); await sleep(800);
     R.afterUndo = rows().slice(n0);
     R.changes = [...document.querySelectorAll('#changes li')].map((l) => l.textContent.trim());
   } catch (e) { __errors.push('probe: ' + e.stack); }
@@ -351,9 +351,9 @@ setTimeout(async () => {
     field('#selected [data-f="width"]', '1'); await sleep(600);
     field('#selected [data-f="hinge"]', 'right'); await sleep(600);
     R.beforeUndo = changes();
-    document.getElementById('undo').click(); await sleep(600);
+    document.getElementById('t-undo').click(); await sleep(600);
     R.afterUndo = changes();
-    document.getElementById('redo').click(); await sleep(600);
+    document.getElementById('t-redo').click(); await sleep(600);
     R.afterRedo = changes();
     objButton('Bed').click(); await sleep(100);
     document.activeElement.blur();
@@ -450,6 +450,68 @@ setTimeout(async () => {
     document.getElementById('settings-btn').click();
     document.querySelector('#panel h2').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
     R.settingsOutside = document.getElementById('pane-settings').hidden;
+    R.ready = window.__twinReady === true;
+  } catch (e) { __errors.push('probe: ' + e.stack); }
+  R.errors = __errors;
+  const p = document.createElement('pre'); p.id = 'twin-test'; p.textContent = JSON.stringify(R); document.body.appendChild(p);
+}, 3000);
+</script>"""
+
+
+CALM_PROBE = """<script>
+window.__errors = [];
+addEventListener('error', (e) => __errors.push(String(e.message || e)));
+addEventListener('unhandledrejection', (e) => __errors.push('promise: ' + String(e.reason)));
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+// Words a person sees in the panel; a list's hidden choices don't count (SPEC §7 A calm panel).
+const count = (s) => s.split(/\\s+/).filter(Boolean).length;
+const words = () => {
+  const el = document.getElementById('panel');
+  let n = count(el.innerText);
+  el.querySelectorAll('select').forEach((s) => { if (s.offsetParent) n -= count(s.innerText) - count(s.selectedOptions[0] ? s.selectedOptions[0].text : ''); });
+  return n;
+};
+const pick = (list, text) => [...document.querySelectorAll(list + ' button')].find((b) => b.textContent.startsWith(text));
+setTimeout(async () => {
+  const R = {};
+  try {
+    R.selectedHidden = document.getElementById('selected').hidden;
+    R.words = { room: words() };
+    document.getElementById('tab-devices').click(); await sleep(50);
+    R.words.devices = words();
+    R.activityHidden = document.getElementById('activity-fold').hidden;
+    R.openRows = document.querySelectorAll('#device-list .dev.open').length;
+    // Clicking a device's name opens its row (one at a time); the slider is only visible then.
+    const light = [...document.querySelectorAll('#device-list [data-pick]')].find((b) => b.textContent === 'Ceiling light');
+    const slider = () => light.closest('.dev').querySelector('input[type="range"]');
+    R.sliderBefore = slider().offsetParent !== null;
+    light.click(); await sleep(50);
+    R.sliderAfter = slider().offsetParent !== null;
+    [...document.querySelectorAll('#device-list [data-pick]')].find((b) => b.textContent === 'Window blinds').click(); await sleep(50);
+    R.openRowsAfter = [...document.querySelectorAll('#device-list .dev.open')].map((r) => r.querySelector('.dev-name').textContent);
+    // A switch fills Activity, which then shows folded with its count.
+    document.querySelector('#device-list [role="switch"][data-dev]').click(); await sleep(50);
+    const fold = document.getElementById('activity-fold');
+    R.activity = [fold.hidden, fold.open, document.getElementById('activity-count').textContent];
+    // × clears the selection and hides the card.
+    document.querySelector('#selected [data-unselect]').click(); await sleep(50);
+    R.selectedAfterClose = document.getElementById('selected').hidden;
+    // The list filter.
+    document.getElementById('tab-room').click(); await sleep(50);
+    document.querySelector('#list-filter [data-list="openings"]').click();
+    R.filterOpenings = [document.getElementById('object-list').hidden, document.querySelectorAll('#opening-list li:not([hidden])').length];
+    document.querySelector('#list-filter [data-list="all"]').click();
+    // The Playground: Edit tab within budget; the Selected card folds Size and Position, and remembers an opened fold.
+    document.getElementById('mode-play').click(); await sleep(800);
+    R.words.edit = words();
+    pick('#object-list', 'Desk').click(); await sleep(50);
+    const size = () => document.querySelector('#selected details[data-fold="size"]');
+    R.sizeFolded = !size().open && !!document.querySelector('#selected details[data-fold="position"]');
+    R.iconButtons = [...document.querySelectorAll('#selected .icon-row [data-ed]')].map((b) => b.getAttribute('aria-label'));
+    size().querySelector('summary').click(); await sleep(50);
+    pick('#object-list', 'Bed').click(); await sleep(50);
+    R.sizeRemembered = size().open;
+    R.kept = JSON.parse(localStorage.getItem('twinspace:open-sections'));
     R.ready = window.__twinReady === true;
   } catch (e) { __errors.push('probe: ' + e.stack); }
   R.errors = __errors;
@@ -604,7 +666,7 @@ class ViewerSmoke(unittest.TestCase):
         self.assertFalse(R["bar"])  # wide screen: the row is on screen, so no bar
         self.assertEqual(R["overStage"], 0)
         self.assertIn("Ceiling light: Off", R["activity"])
-        self.assertIn("Click an object", R["selected"])  # a tap doesn't select
+        self.assertEqual(R["selected"], "")  # a tap doesn't select: the Selected card stays empty
         self.assertEqual(R["blinds"], "Closed")
         self.assertEqual(R["flashMoved"], [True, False])
         self.assertFalse(R["flashFaded"])
@@ -693,6 +755,29 @@ class ViewerSmoke(unittest.TestCase):
             self.assertIn("at", next(d for d in mine["devices"] if d["id"] == "monitor-plug"))
 
 
+    def test_calm_panel(self):
+        """Word budget per tab, folding sections remembered, one device row open at a time (SPEC §7 A calm panel)."""
+        sample = json.loads(SAMPLE_PATH.read_text(encoding="utf-8"))
+        R = self.run_page(sample, probe=CALM_PROBE)
+        self.assertEqual(R["errors"], [])
+        self.assertTrue(R["ready"])
+        self.assertTrue(R["selectedHidden"])
+        self.assertLessEqual(R["words"]["room"], 90, R["words"])
+        self.assertLessEqual(R["words"]["devices"], 80, R["words"])
+        self.assertLessEqual(R["words"]["edit"], 40, R["words"])
+        self.assertTrue(R["activityHidden"])
+        self.assertEqual(R["openRows"], 0)
+        self.assertFalse(R["sliderBefore"])
+        self.assertTrue(R["sliderAfter"])
+        self.assertEqual(R["openRowsAfter"], ["Window blinds"])
+        self.assertEqual(R["activity"], [False, False, "(1)"])
+        self.assertTrue(R["selectedAfterClose"])
+        self.assertEqual(R["filterOpenings"], [True, 2])
+        self.assertTrue(R["sizeFolded"])
+        self.assertEqual(R["iconButtons"], ["Turn left (Shift+R)", "Turn right (R)", "Duplicate (Cmd/Ctrl+D)", "Remove (Delete)"])
+        self.assertTrue(R["sizeRemembered"])
+        self.assertIn("size", R["kept"])
+
     def test_settings_and_tools(self):
         """Units, theme, what's shown, shadows, Reset settings; Measure and Picture (SPEC §7 Settings, Toolbar)."""
         sample = json.loads(SAMPLE_PATH.read_text(encoding="utf-8"))
@@ -708,10 +793,10 @@ class ViewerSmoke(unittest.TestCase):
         self.assertTrue(R["viewsLeft"])
         self.assertTrue(R["settingsOutside"])
         self.assertIn("360 × 420 cm, ceiling 260 cm", R["roomCm"])
-        self.assertIn("Size: 140 cm wide, 70 cm deep, 75 cm high", R["deskCm"])
+        self.assertIn("140 × 70 × 75 cm", R["deskCm"])
         self.assertEqual(R["widthField"], ["Width (cm)", "140"])
         self.assertTrue(any(x.startswith("Changed: Desk on the west wall") and "resized" in x for x in R["changes"]), R["changes"])
-        self.assertIn("150 cm wide", R["newWidth"])
+        self.assertIn("150 × 70 × 75 cm", R["newWidth"])
         self.assertIn("11′ 10″ × 13′ 9″", R["roomFt"])
         self.assertIn("sq ft", R["roomFt"])
         self.assertEqual(R["theme"], "dark")

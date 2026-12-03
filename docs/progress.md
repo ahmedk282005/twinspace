@@ -530,3 +530,14 @@ Ahmed's feedback: the Edit tab makes no sense in My room, the view buttons shoul
 - The 3D picture moves 60 px right (wide screens) and 24 px down with a camera view offset, so the buttons and the toolbar don't cover the room or the "N · window wall" label; clicks still hit.
 - Tour: "Ways to look" spotlights the whole button group (mentions Evening only when there's a light); the tabs step no longer mentions Settings; "Tools and settings" spotlights the toolbar and the gear. Help, README and the README pictures updated.
 - Tests: the settings test opens the gear, checks Escape and outside-click close it, Edit hidden in My room / shown and opened in the Playground / gone again with Room open, and the 3D / From above / Inside pressed states. Checked by screenshots at 1280×800 and 500×860, the gear card open, and the Playground.
+
+## Phase 9, round 4: a calm panel
+
+Ahmed: "The panel is overwhelming. Too much text." Plan agreed, then built. Rule in SPEC §7 "A calm panel": the short version first, details when asked.
+- **Selected card** only while something is selected; header with name, type and size on one line ("Desk · 1.4 × 0.7 × 0.75 m") and a × to clear.
+- **Room tab:** the room in three short lines; furniture, doors and windows in one list with a filter (All · Furniture · Doors & windows) and one search; "How sure is this?" folded (it now also says how the twin was made).
+- **Devices tab:** "Pretend" is a badge with a tooltip, the tip line is gone (tour and Help say it). Rows are one line; a row's slider, light colours (now round dots) and the last-hour chart show only when it's open (click the name, or tap the symbol in 3D); one open at a time. Activity is folded with its count and hidden until something happens (Ahmed: "keep it closed originally").
+- **Editing (Playground):** Turn left/right, Duplicate, Remove are icon buttons with names and keys on hover; Name and Type side by side; Colour stays open; Size and Position fold. The panel's Undo/Redo row is gone (the toolbar and keys have them). "+ Add" is one row; Room size and colours fold. The Playground line is shorter and only shows while there are no changes.
+- **Folds remember** whether they're open (`twinspace:open-sections`).
+- **Word budget test** (new `test_calm_panel`): visible words on the sample went from 128 → 75 (Room), 110 → 65 (Devices), 61 → 32 (Edit); the test fails above 90 / 80 / 40. It also checks one-row-open, Activity folding, ×, the filter, the folded Size/Position and that an opened fold is remembered.
+- Checked by screenshots (wide, phone, Devices with a row open, Playground editing, light theme). All 10 browser tests and the tool tests pass.
