@@ -4,6 +4,8 @@ import contextlib
 import copy
 import io
 import json
+import math
+import random
 import re
 import shutil
 import struct
@@ -1238,3 +1240,152 @@ class PlaygroundTests(TempSpaces):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+# ---------------------------------------------------------------------------
+# scan: a phone's 3D scan (SPEC §4 scan)
+# ---------------------------------------------------------------------------
+
+def fake_scan(W=3.5, L=4.2, H=2.5, turn=20, off=(5, -3), step=0.06, z_up=False, scale=1.0, ceiling=True):
+    """An OBJ like a LiDAR scan: floor, walls, ceiling, a bed and a wardrobe, turned and moved, slightly noisy."""
+    rnd = random.Random(1)
+    pts = []
+    def rng(a, b):
+        n = max(1, int((b - a) / step))
+        return [a + (b - a) * i / n for i in range(n + 1)]
+    def box(x0, x1, y0, y1, z0, z1):
+        for x in rng(x0, x1):
+            pts.extend((x, y1, z) for z in rng(z0, z1))
+            for y in rng(y0, y1):
+                pts.extend(((x, y, z0), (x, y, z1)))
+        for z in rng(z0, z1):
+            for y in rng(y0, y1):
+                pts.extend(((x0, y, z), (x1, y, z)))
+    for x in rng(0, W):
+        for z in rng(0, L):
+            pts.append((x, 0, z))
+            if ceiling:
+                pts.append((x, H, z))
+    for y in rng(0, H):
+        for x in rng(0, W):
+            pts.extend(((x, y, 0), (x, y, L)))
+        for z in rng(0, L):
+            pts.extend(((0, y, z), (W, y, z)))
+    box(W - 1.65, W - 0.05, 0, 0.5, L - 2.1, L - 0.05)
+    box(0.05, 0.65, 0, 2.0, 0.3, 1.5)
+    a = math.radians(turn)
+    c, s = math.cos(a), math.sin(a)
+    lines = ["# fake scan", "mtllib room.mtl"]
+    for x, y, z in pts:
+        x, z = x * c - z * s + off[0], x * s + z * c + off[1]
+        x, y, z = [(v + rnd.uniform(-0.005, 0.005)) * scale for v in (x, y, z)]
+        lines.append(f"v {x:.4f} {-z:.4f} {y:.4f}" if z_up else f"v {x:.4f} {y:.4f} {z:.4f}")
+    lines += ["vt 0 0", "vn 0 1 0", "f 1/1/1 2/1/1 3/1/1"]
+    return "\n".join(lines) + "\n"
+
+
+class ScanTests(TempSpaces):
+    def setUp(self):
+        super().setUp()
+        run("new", "room")
+        self.space = self.spaces / "room"
+        self.scan = self.space / "scan"
+
+    def measured(self, out):
+        m = re.search(r"Measured: ([\d.]+) × ([\d.]+) m", out)
+        self.assertIsNotNone(m, out)
+        return sorted((float(m.group(1)), float(m.group(2))))
+
+    def check_png(self):
+        data = (self.space / "work" / "scan" / "top.png").read_bytes()
+        self.assertEqual(data[:8], b"\x89PNG\r\n\x1a\n")
+        w, h = struct.unpack(">II", data[16:24])
+        return w, h
+
+    def test_new_makes_the_scan_folder(self):
+        self.assertTrue(self.scan.is_dir())
+
+    def test_turned_room_is_measured_straight(self):
+        for turn in (20, 37, 0):
+            with self.subTest(turn=turn):
+                (self.scan / "room.obj").write_text(fake_scan(turn=turn))
+                code, out = run("scan", "room")
+                self.assertEqual(code, 0, out)
+                w, l = self.measured(out)
+                self.assertAlmostEqual(w, 3.5, delta=0.04)
+                self.assertAlmostEqual(l, 4.2, delta=0.04)
+                self.assertIn("Ceiling: 2.5", out)
+                self.assertIn("darker = higher", out)
+                self.assertNotIn("warning", out)
+                pw, ph = self.check_png()
+                self.assertTrue(350 < pw < 500 and 350 < ph < 520, (pw, ph))  # 1 px per cm, plus a margin
+
+    def test_z_up(self):
+        (self.scan / "room.obj").write_text(fake_scan(z_up=True))
+        code, out = run("scan", "room")
+        self.assertEqual(code, 0, out)
+        self.assertEqual([round(v, 1) for v in self.measured(out)], [3.5, 4.2])
+        self.assertIn("Ceiling: 2.5", out)
+
+    def test_no_ceiling(self):
+        (self.scan / "room.obj").write_text(fake_scan(ceiling=False))
+        code, out = run("scan", "room")
+        self.assertEqual(code, 0, out)
+        self.assertIn("Ceiling: not in the scan (the highest point is 2.5", out)
+
+    def test_not_in_metres(self):
+        (self.scan / "room.obj").write_text(fake_scan(scale=0.1, step=0.08))
+        code, out = run("scan", "room")
+        self.assertEqual(code, 0, out)
+        self.assertEqual([round(v, 2) for v in self.measured(out)], [0.35, 0.42])
+        self.assertIn("may not be in metres", out)
+
+    def test_other_formats_and_nothing(self):
+        code, out = run("scan", "room")
+        self.assertEqual(code, 1)
+        self.assertIn("No 3D scan in", out)
+        (self.scan / "room.usdz").write_bytes(b"PK")
+        code, out = run("scan", "room")
+        self.assertEqual(code, 1)
+        self.assertIn("room.usdz can't be read here", out)
+        self.assertIn("export the scan as OBJ", out)
+
+    def test_too_few_points(self):
+        (self.scan / "room.obj").write_text("v 0 0 0\nv 1 0 0\nv 0 1 0\n")
+        code, out = run("scan", "room")
+        self.assertEqual(code, 1)
+        self.assertIn("almost no points", out)
+
+    def test_prepare_includes_the_scan(self):
+        make_png(self.space / "photos" / "a.png", 8, 8)
+        (self.scan / "room.obj").write_text(fake_scan())
+        code, out = run("prepare", "room")
+        self.assertEqual(code, 0, out)
+        self.assertIn("3D scan:", out)
+        self.assertIn("Measured:", out)
+        self.check_png()
+
+    def test_prepare_still_works_with_an_unreadable_scan(self):
+        make_png(self.space / "photos" / "a.png", 8, 8)
+        (self.scan / "room.usdz").write_bytes(b"PK")
+        code, out = run("prepare", "room")
+        self.assertEqual(code, 0, out)
+        self.assertIn("warning: room.usdz can't be read here", out)
+        self.assertIn("The photos still work without it.", out)
+
+    def test_prepare_without_a_scan_says_nothing(self):
+        make_png(self.space / "photos" / "a.png", 8, 8)
+        code, out = run("prepare", "room")
+        self.assertEqual(code, 0, out)
+        self.assertNotIn("scan", out.lower())
+
+    def test_big_scans_are_thinned_at_random(self):
+        # The fake lists floor and ceiling points in turn: taking every 2nd point would lose the ceiling.
+        (self.scan / "room.obj").write_text(fake_scan(turn=33))
+        with mock.patch.object(twin, "SCAN_MAX_POINTS", 4000):
+            code, out = run("scan", "room")
+        self.assertEqual(code, 0, out)
+        w, l = self.measured(out)
+        self.assertAlmostEqual(w, 3.5, delta=0.06)
+        self.assertAlmostEqual(l, 4.2, delta=0.06)
+        self.assertIn("Ceiling: 2.5", out)

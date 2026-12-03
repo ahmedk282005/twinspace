@@ -16,11 +16,11 @@
 1. **Download** this folder: on GitHub click **Code → Download ZIP** and unzip it, or run `git clone https://github.com/ahmedk282005/twinspace.git`.
 2. **Open it in Claude Code:** open Terminal, go into the folder (`cd twinspace`) and run `claude`.
 3. **Say "make a twin of my room"** (or "of my office", "of the kitchen"). Claude opens a folder for your photos.
-4. **Add your photos** to that folder (see the tips below) and tell Claude they're in. If you have a floor plan, add it too.
+4. **Add your photos** to that folder (see the tips below) and tell Claude they're in. If you have a floor plan, add it too. With an iPhone Pro you can also [add a 3D scan](#got-an-iphone-pro-scan-the-room).
 5. **Answer one question** about a measurement, if you know one. "I don't know" is fine.
-6. Claude looks at the photos, builds the twin, takes pictures of it to check its own work against your photos, and **opens it in your browser**. Drag to turn the room, pinch or scroll to zoom, click any piece of furniture to see its size and where it is. **From above** shows it like a floor plan, **Inside** shows it as if you're standing in the doorway, and **Sizes** writes each wall's length on the floor, so you can check it with a tape measure.
-7. **Use your room in the twin:** Claude makes every lamp, screen, radiator, fan and speaker it sees usable, smart or not: switch the lights, close the blinds, open the door, turn up the heating, in the **Devices** panel or by clicking a device's badge in 3D. **Evening** turns the sky dark so the lamps light the room. *For now this is pretend: it changes the twin, not your real devices.*
-8. **Try changes in the Playground:** click **Playground** at the top. Move furniture by dragging it, turn it, resize it, add a sofa or a lamp, remove things. Your room stays as it is. Tick the changes you like, press **Copy changes** and paste them to Claude: the ticked ones go into your room.
+6. Claude looks at the photos, builds the twin, takes pictures of it to check its own work against your photos, and **opens it in your browser**. A short tour shows you around (see [How to use your twin](#how-to-use-your-twin)).
+7. **Use your room in the twin:** Claude makes every lamp, screen, radiator, fan and speaker it sees usable, smart or not. **Tap a device's round symbol** in 3D to switch it: the lamp goes on, the TV lights up, the blinds close. *For now this is pretend: it changes the twin, not your real devices.*
+8. **Try changes in the Playground:** click **Playground** at the top. Move, turn, resize, recolour, duplicate, add or remove anything, even doors, windows and the walls' colour. Your room stays as it is. Tick the changes you like, press **Copy changes** and paste them to Claude: the ticked ones go into your room.
 9. **Or ask Claude** in plain words ("the bed is against the other wall", "add a lamp next to the bed"). Claude puts the change into the Playground first, shows you, and only puts it into your room when you say yes.
 10. **Optional:** Claude can put the twin into your Claude account as a private page. Open it in the Claude desktop app, click **Share → Install as app**, and your room opens from the Dock like any app.
 
@@ -30,12 +30,39 @@ Next to it is `floorplan.svg`, a printable floor plan with every wall's length a
 
 <img src="docs/sample-floorplan.png" alt="The sample room's floor plan" width="320">
 
+## How to use your twin
+
+- **Turn** the room by dragging, **zoom** with the scroll wheel or two fingers. **Reset view** brings it back.
+- **Click** furniture, a door or a window to see its size and where it is.
+- **Tap a round symbol** to use a device. A small card opens with more: brightness and colour for a lamp, temperature for a radiator, how far the blinds are down. A thermostat or sensor only shows its card.
+- **From above** shows a floor plan, **Inside** the view from the doorway, **Evening** turns the sky dark so the lamps light the room, and **Sizes** writes each wall's length on the floor, so you can check it with a tape measure.
+- The tabs on the right: **Room** (everything in it, with a search), **Devices**, **Edit** (the Playground tools) and **Settings**: metres, centimetres or feet and inches, light or dark, which labels to show, and soft shadows (turn them off if the twin feels slow).
+- The buttons on the 3D view: **Measure** between any two points, **Picture** saves the view as an image, **Full screen**, and **Help** with the tour and the keyboard shortcuts.
+- **In the Playground:** drag furniture, use the arrow keys (Shift for 1 cm steps), R to turn, Delete to remove, Cmd/Ctrl + D to duplicate and Cmd/Ctrl + Z to undo.
+
+## Got an iPhone Pro? Scan the room
+
+iPhone Pros from the **iPhone 12 Pro** on (not the plain, Plus, Air or SE models) and **iPad Pros from 2020** on have a LiDAR scanner: they can measure a whole room in 3D. Check whether yours is one of them in [Apple's list of models with a LiDAR Scanner](https://support.apple.com/guide/iphone/aside/iphc07537a89/ios).
+
+A scan gives Claude the exact size of the room, the ceiling height, and where the doors and windows are along each wall: better than any estimate from photos. You still take the photos, because Claude needs them to see what each thing is.
+
+1. Install a scanning app. **We recommend [3d Scanner App](https://apps.apple.com/app/id1419913995)**: free, no account, and the scan stays on your phone.
+   - [Scaniverse](https://apps.apple.com/app/id1541433223) works too: free, also on the phone.
+   - [Polycam](https://apps.apple.com/app/id1532482376) makes beautiful scans, but its free version doesn't export OBJ, which TwinSpace needs.
+2. Choose its room or LiDAR mode. Turn the lights on, then walk slowly along the walls, pointing at the floor, the walls and a bit of the ceiling. Get close to the door and the windows.
+3. **Export the scan as OBJ** (Share or Export → OBJ) and send it to your computer (AirDrop, or email it to yourself).
+4. Put the `.obj` file in your room's `scan` folder (Claude tells you where) together with the photos.
+
+TwinSpace reads only the scan's shape, never its colours or photos. It measures the room on your computer and draws a picture of it from above for Claude to look at.
+
+**Android, or an iPhone without "Pro"?** Android phones don't have a LiDAR scanner, and neither do the other iPhones. Apps like Scaniverse can still make a 3D model from photos, but its sizes are often off, so it helps less than one real measurement. Your photos alone work fine. For that one measurement, the iPhone's **Measure** app (on every recent iPhone) is good enough if you have no tape measure.
+
 ## Photo tips
 
 - **4 to 12 photos.** Stand in each corner and photograph the opposite corner, then take one photo of each wall.
 - **Daylight or the lights on.** Make sure the door is in at least one photo.
 - Straight from your phone is fine, including iPhone HEIC photos.
-- **A floor plan helps most.** A drawing, a PDF or a photo of one (for example from your rental contract) gives Claude the exact room size.
+- **A floor plan or a 3D scan helps most.** A drawing, a PDF or a photo of a plan (for example from your rental contract), or a [scan from an iPhone Pro](#got-an-iphone-pro-scan-the-room), gives Claude the exact room size.
 - **One real measurement** ("the room is 3.6 m wide", "my desk is 1.4 m long") makes every size more accurate. Without one, all sizes are estimates, and the twin says so.
 
 ## Which model?
@@ -52,14 +79,15 @@ That's one room so far, so take it as a first impression. In Claude Code you pic
 
 ## Privacy
 
-- Your photos and floor plan stay in your folder. The only place they go is your own Claude conversation, just as when you show Claude any picture. TwinSpace has no server of its own.
+- Your photos, floor plan and scan stay in your folder. The only place they go is your own Claude conversation, just as when you show Claude any picture. TwinSpace has no server of its own.
+- From a 3D scan, Claude only sees a grey picture of the room from above, made on your computer: no colours, no photos.
 - Git ignores your rooms, so they're never committed or pushed.
 - If you choose to make it an app, only the 3D model (room size and furniture) goes into your Claude account, never your photos or plan. It stays private unless you share it.
 
 ## Limits
 
 - **Straight walls only**, one room per twin. L-shaped rooms, niches and chimney breasts work, but angled walls and sloped ceilings (attic rooms) are simplified to the nearest shape with straight walls. A floor plan helps Claude get an unusual shape right.
-- **Sizes are estimates** unless you give a measurement or a floor plan.
+- **Sizes are estimates** unless you give a measurement, a floor plan or a 3D scan.
 - **Smart devices are pretend for now:** switching them in the twin doesn't reach the real ones yet, and the sensor readings are made up. Connecting real devices comes later.
 - **Furniture is drawn simply:** a bed looks like a bed and a wardrobe like a wardrobe, but not like *your* bed. Small things (clothes, cables, things on the desk) are left out.
 

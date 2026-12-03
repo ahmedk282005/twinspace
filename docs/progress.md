@@ -465,3 +465,23 @@ devices by tapping their symbol in 3D, more customisation, a tutorial, and a cri
     no symbol step without devices) and the smoke test checks the tour never starts by itself headless.
     Headless Chrome with `--dump-dom` draws no frames, so CSS transitions never run there: the test reads the
     placed position from the style instead of the animated one.
+- **Steps 6–7, 3D scans from a phone** (SPEC §1 `scan/`, §4 `scan`, §5 steps 3–6):
+  - **Research** (Dec 2026): LiDAR is in iPhone 12 Pro and newer Pros and iPad Pros from 2020 (Apple's own list is
+    linked rather than copied). No current Android phone has LiDAR (a few old Galaxy S10/S20 had ToF sensors);
+    Android apps build meshes from photos, often not to scale. Apps: **3d Scanner App** (recommended: free, no
+    account, processed on the phone, OBJ export), Scaniverse (free, on the phone, OBJ, also Android), Polycam
+    (free plan exports only GLTF, so no use here). RoomPlan JSON was in the first spec draft and was dropped:
+    no common app exports it, and OBJ covers the recommended ones.
+  - **`twin.py scan`** (and part of `prepare`): reads the OBJ's vertices (a random 400 000 at most: every n-th one
+    lost a whole ceiling and a wall on a file that lists points in a pattern, caught by a test), finds up (Y,
+    or Z when the floor is clearly at Z's lowest level), floor and ceiling (a big flat level, so a wardrobe top
+    isn't taken for it), turns the walls straight (the turn that lines up the points at 1.2–1.9 m best on a 2 cm
+    grid), measures between the strongest wall lines, and draws `work/scan/top.png`: up to 1.95 m only, so a
+    door is a gap in the wall line and a window a lighter part (the wall under the sill); 1 m grid with metre
+    numbers; red frame just outside the measured walls (on them it hid the doors). Works in any units; warns
+    when the sizes don't look like metres. 525 000 points in 1.4 s. Pure stdlib (own PNG writer, 3×5 digits).
+  - Tests: synthetic scans turned 0/20/37°, Z up, no ceiling, 1:10 scale, thinning, other formats, prepare.
+  - **Skill/SPEC §5/AGENTS/README:** the photo message mentions the scan in one paragraph with Apple's list;
+    "if they ask" answers (which app, how to scan, Android, the Measure app); how to read the picture; a scan in
+    metres counts as measured; privacy (Claude only sees the grey picture). The skill's show/summary lines now
+    describe the tour and tapping symbols. README: "How to use your twin" and "Got an iPhone Pro? Scan the room".

@@ -7,6 +7,7 @@ Run from the repo root:  python3 tools/twin.py <command> <name>
   prepare <name>  make upright, smaller copies of the photos for Claude to look at
   check <name>    clean and check scene.json
   bundle <name>   check, then write twin.html (the 3D view)
+  scan <name>     measure a phone's 3D scan (scan/*.obj) and draw it from above
 
 Python 3.9+ standard library only. No network.
 """
@@ -14,6 +15,7 @@ Python 3.9+ standard library only. No network.
 import html
 import json
 import math
+import random
 import re
 import shutil
 import struct
@@ -21,6 +23,7 @@ import subprocess
 import sys
 import tempfile
 import unicodedata
+import zlib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -110,10 +113,12 @@ def cmd_new(name):
         return 0
     (space / "photos").mkdir(parents=True)
     (space / "plan").mkdir()
+    (space / "scan").mkdir()
     (space / "notes.txt").write_text(NOTES_TEMPLATE, encoding="utf-8")
     say(f"Created the space '{name}'.")
     say(f"Photos folder: {space / 'photos'}")
     say(f"Floor plan folder (optional): {space / 'plan'}")
+    say(f"3D scan folder (optional, from a phone app): {space / 'scan'}")
     say(f"Next: put the photos in, then run: python3 tools/twin.py prepare {name}")
     return 0
 
@@ -291,6 +296,259 @@ def cmd_prepare(name):
             say(rel(p))
     if not use_sips:
         say("note: photos were copied as they are (no resizing or turning upright on this computer).")
+    if scan_files(space):
+        say("3D scan:")
+        try:
+            scan_report(space)
+        except Fail as e:
+            say(f"warning: {e} The photos still work without it.")
+    return 0
+
+
+# ---------------------------------------------------------------------------
+# scan: a phone's 3D scan, measured and drawn from above (SPEC §4 scan)
+# ---------------------------------------------------------------------------
+
+OTHER_3D = {".usdz", ".ply", ".glb", ".gltf", ".fbx", ".stl", ".dae", ".zip", ".e57", ".las", ".pts", ".xyz"}
+SCAN_MAX_BYTES = 300 * 1024 * 1024
+SCAN_MAX_POINTS = 400_000
+DIGITS = {  # 3 x 5 pixel digits for the metre numbers
+    "0": "111101101101111", "1": "010110010010111", "2": "111001111100111", "3": "111001111001111",
+    "4": "101101111001001", "5": "111100111001111", "6": "111100111101111", "7": "111001001001001",
+    "8": "111101111101111", "9": "111101111001111", "-": "000000111000000"}
+
+
+def scan_files(space):
+    folder = space / "scan"
+    if not folder.is_dir():
+        return []
+    return sorted(p for p in folder.iterdir() if p.is_file() and not p.name.startswith(".")
+                  and p.suffix.lower() in OTHER_3D | {".obj"})
+
+
+def read_obj_points(path):
+    """The vertices of an OBJ file, as a flat list [x, y, z, x, y, z, ...] (a random part of them for big files)."""
+    count = 0
+    with open(path, "rb") as f:
+        for line in f:
+            if line.startswith(b"v "):
+                count += 1
+    # At random, not every n-th one: files often list points in a pattern (floor, ceiling, floor, ...).
+    keep = min(1.0, SCAN_MAX_POINTS / max(count, 1))
+    pick = random.Random(0).random
+    pts = []
+    with open(path, "rb") as f:
+        for line in f:
+            if not line.startswith(b"v ") or (keep < 1 and pick() >= keep):
+                continue
+            parts = line.split()
+            try:
+                x, y, z = float(parts[1]), float(parts[2]), float(parts[3])
+            except (IndexError, ValueError):
+                continue
+            if math.isfinite(x) and math.isfinite(y) and math.isfinite(z):
+                pts.extend((x, y, z))
+    return pts
+
+
+def _levels(values, size):
+    """Histogram of values in bins of `size`: {bin index: count}."""
+    h = {}
+    for v in values:
+        b = math.floor(v / size)
+        h[b] = h.get(b, 0) + 1
+    return h
+
+
+def _best_turn(xs, zs, cell):
+    """The turn (degrees, 0-90 in 0.5 steps) that lines the wall points up best on a grid of `cell`."""
+    n = len(xs)
+    step = max(1, n // 20000)
+    xs, zs = xs[::step], zs[::step]
+    best, best_score = 0.0, -1
+    for k in range(181):
+        a = math.radians(k * 0.5)
+        c, s = math.cos(a), math.sin(a)
+        hu, hv = {}, {}
+        for x, z in zip(xs, zs):
+            u = math.floor((x * c + z * s) / cell)
+            v = math.floor((z * c - x * s) / cell)
+            hu[u] = hu.get(u, 0) + 1
+            hv[v] = hv.get(v, 0) + 1
+        score = sum(q * q for q in hu.values()) + sum(q * q for q in hv.values())
+        if score > best_score:
+            best, best_score = k * 0.5, score
+    return best
+
+
+def _wall_at(values, lo, hi, cell, low_side):
+    """The strongest line of points in the outer third on one side."""
+    third = (hi - lo) / 3
+    h = _levels([v for v in values if (v <= lo + third if low_side else v >= hi - third)], cell)
+    if not h:
+        return lo if low_side else hi
+    b = max(h, key=lambda i: (h[i], -i if low_side else i))
+    return (b + 0.5) * cell
+
+
+def measure_scan(pts):
+    """Measures a room from its points. Returns a dict with the turned points and the sizes found."""
+    n = len(pts) // 3
+    if n < 100:
+        raise Fail("The scan has almost no points in it. Export it again as OBJ, with the whole room.")
+    xs, ys, zs = pts[0::3], pts[1::3], pts[2::3]
+    ext = lambda a: max(a) - min(a)
+    # Up is Y (what scanning apps export) unless Z looks more like it: the floor is a big flat area at the lowest
+    # level, so the lowest 5 cm along the up axis hold many points; along a turned room's side only a corner does.
+    tol = 0.01 * max(ext(xs), ext(ys), ext(zs))  # about 5 cm in a room, whatever units the scan is in
+    def low(a):
+        m = min(a)
+        return sum(1 for v in a if v - m <= tol)
+    up_y = low(zs) <= 1.3 * low(ys)
+    if up_y:
+        hs, ax, az = ys, xs, zs        # Y up: from above, x to the right and z down the picture
+    else:
+        hs, ax, az = zs, xs, [-y for y in ys]  # Z up: y points up the picture
+    # Sizes are measured in the scan's own units; the bins assume metres unless the scan is clearly not in metres.
+    k = 1.0 if 1.5 <= ext(hs) <= 8 else ext(hs) / 2.6
+    lv = _levels(hs, 0.05 * k)
+    peak = max(lv.values())
+    floor_bin = min(b for b, c in lv.items() if c >= 0.3 * peak)
+    def level(b):  # the average height of the points within 4 cm of a bin's middle
+        mid = (b + 0.5) * 0.05 * k
+        near = [h for h in hs if abs(h - mid) <= 0.04 * k]
+        return sum(near) / len(near)
+    floor = level(floor_bin)
+    tops = [b for b, c in lv.items() if c >= 0.25 * peak and (b + 0.5) * 0.05 * k - floor >= 1.8 * k]
+    ceiling = level(max(tops)) - floor if tops else None
+    band = [(x, z) for x, z, h in zip(ax, az, hs) if 1.2 * k <= h - floor <= 1.9 * k]
+    if len(band) < 50:
+        band = [(x, z) for x, z, h in zip(ax, az, hs) if h - floor > 0.3 * ext(hs)]
+    turn = _best_turn([b[0] for b in band], [b[1] for b in band], 0.02 * k)
+    a = math.radians(turn)
+    c, s = math.cos(a), math.sin(a)
+    us = [x * c + z * s for x, z in zip(ax, az)]
+    vs = [z * c - x * s for x, z in zip(ax, az)]
+    bu = [x * c + z * s for x, z in band]
+    bv = [z * c - x * s for x, z in band]
+    west, east = _wall_at(bu, min(bu), max(bu), 0.02 * k, True), _wall_at(bu, min(bu), max(bu), 0.02 * k, False)
+    north, south = _wall_at(bv, min(bv), max(bv), 0.02 * k, True), _wall_at(bv, min(bv), max(bv), 0.02 * k, False)
+    return {"us": us, "vs": vs, "hs": [h - floor for h in hs], "walls": (west, north, east, south), "ceiling": ceiling,
+            "top": max(hs) - floor, "z_up": not up_y, "k": k}
+
+
+def write_png(path, width, height, rows):
+    """rows: a list of `height` bytearrays of width*3 RGB bytes."""
+    raw = b"".join(b"\x00" + bytes(r) for r in rows)
+    chunk = lambda tag, data: struct.pack(">I", len(data)) + tag + data + struct.pack(">I", zlib.crc32(tag + data) & 0xFFFFFFFF)
+    png = (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0))
+           + chunk(b"IDAT", zlib.compress(raw, 6)) + chunk(b"IEND", b""))
+    Path(path).write_bytes(png)
+
+
+def draw_scan(m, path):
+    """The room from above: points shaded by height, the measured walls in red, a 1 m grid from the top-left corner."""
+    k = m["k"]
+    west, north, east, south = m["walls"]
+    lo_u, hi_u = min(min(m["us"]), west), max(max(m["us"]), east)
+    lo_v, hi_v = min(min(m["vs"]), north), max(max(m["vs"]), south)
+    margin = 0.4 * k
+    lo_u, lo_v, hi_u, hi_v = lo_u - margin, lo_v - margin, hi_u + 0.15 * k, hi_v + 0.15 * k
+    px = min(100 / k, 2000 / max(hi_u - lo_u, hi_v - lo_v))  # pixels per scan unit: 1 px per cm, at most 2000 px
+    W, H = max(1, int((hi_u - lo_u) * px)), max(1, int((hi_v - lo_v) * px))
+    top = {}
+    # Only what's lower than 1.95 m: then a door is a gap in the wall line and a window a lighter part of it
+    # (only the wall under the sill is left), and the ceiling doesn't cover everything.
+    for u, v, h in zip(m["us"], m["vs"], m["hs"]):
+        if h > 1.95 * k:
+            continue
+        key = (int((v - lo_v) * px), int((u - lo_u) * px))
+        if h > top.get(key, -1e9):
+            top[key] = h
+    rows = [bytearray(b"\xff" * (W * 3)) for _ in range(H)]
+    def dot(x, y, rgb):
+        if 0 <= x < W and 0 <= y < H:
+            rows[y][x * 3:x * 3 + 3] = bytes(rgb)
+    # Points as 3 cm blocks, lowest first so the highest shows: floor light grey, then darker the higher they are.
+    span, r = 2.2 * k, max(1, round(0.015 * k * px))
+    for (y, x), h in sorted(top.items(), key=lambda e: e[1]):
+        g = int(215 - 185 * clamp(h / span, 0, 1))
+        for dy in range(-r, r + 1):
+            for dx in range(-r, r + 1):
+                dot(x + dx, y + dy, (g, g, g))
+    # Grid every metre, starting at the top-left inside corner, with the metres written along the top and left.
+    for i in range(-1, int((hi_u - west) / k) + 2):
+        x = int((west + i * k - lo_u) * px)
+        for y in range(H):
+            dot(x, y, (120, 160, 215))
+    for j in range(-1, int((hi_v - north) / k) + 2):
+        y = int((north + j * k - lo_v) * px)
+        for x in range(W):
+            dot(x, y, (120, 160, 215))
+    def text(s, x0, y0, size=3):
+        for n, ch in enumerate(s):
+            bits = DIGITS.get(ch)
+            if not bits:
+                continue
+            for r in range(5):
+                for c in range(3):
+                    if bits[r * 3 + c] == "1":
+                        for dy in range(size):
+                            for dx in range(size):
+                                dot(x0 + n * 4 * size + c * size + dx, y0 + r * size + dy, (60, 90, 140))
+    for i in range(0, int((hi_u - west) / k) + 1):
+        text(str(i), int((west + i * k - lo_u) * px) + 4, 4)
+    for j in range(1, int((hi_v - north) / k) + 1):
+        text(str(j), 4, int((north + j * k - lo_v) * px) + 4)
+    # The measured walls, as a thin red frame just outside them (so it doesn't cover doors and windows).
+    gap = max(4, round(0.06 * k * px))
+    x0, x1 = int((west - lo_u) * px) - gap, int((east - lo_u) * px) + gap
+    y0, y1 = int((north - lo_v) * px) - gap, int((south - lo_v) * px) + gap
+    for x in range(x0, x1 + 1):
+        dot(x, y0, (210, 50, 40)); dot(x, y1, (210, 50, 40))
+    for y in range(y0, y1 + 1):
+        dot(x0, y, (210, 50, 40)); dot(x1, y, (210, 50, 40))
+    Path(path).parent.mkdir(parents=True, exist_ok=True)
+    write_png(path, W, H, rows)
+
+
+def scan_report(space):
+    """Measures the scan in space/scan, draws work/scan/top.png and prints what Claude needs. Raises Fail."""
+    files = scan_files(space)
+    objs = [p for p in files if p.suffix.lower() == ".obj"]
+    if not objs:
+        if files:
+            raise Fail(f"{files[0].name} can't be read here. In the scanning app, export the scan as OBJ "
+                       f"and put the .obj file in {space / 'scan'}.")
+        raise Fail(f"No 3D scan in {space / 'scan'}. Export the scan from the phone app as OBJ and put it there.")
+    obj = max(objs, key=lambda p: p.stat().st_size)
+    if obj.stat().st_size > SCAN_MAX_BYTES:
+        raise Fail(f"{obj.name} is too big: export a smaller scan, or only the room.")
+    m = measure_scan(read_obj_points(obj))
+    west, north, east, south = m["walls"]
+    out = space / "work" / "scan" / "top.png"
+    draw_scan(m, out)
+    width, length = east - west, south - north
+    say(f"Scan: {rel(obj)}")
+    say(f"Picture from above: {rel(out)}")
+    say(f"Measured: {width:.2f} × {length:.2f} m (top side × left side of the picture: the walls inside the red frame).")
+    if m["ceiling"] is not None:
+        say(f"Ceiling: {m['ceiling']:.2f} m.")
+    else:
+        say(f"Ceiling: not in the scan (the highest point is {m['top']:.2f} m above the floor).")
+    say("In the picture: the room from above on a 1 m grid, everything up to 1.95 m high; darker = higher. "
+        "The walls are dark lines: a gap in one is a door, a lighter part a window (you see the wall under its sill). "
+        "Tall cupboards show as dark outlines. The top of the picture is not necessarily the window wall: "
+        "match the sides with the photos.")
+    k = m["k"]
+    if k != 1 or not (1.2 <= width <= 30 and 1.2 <= length <= 30) or (m["ceiling"] is not None and not 1.8 <= m["ceiling"] <= 6):
+        say("warning: these sizes don't look like metres, so the scan may not be in metres (scans made from photos "
+            "often aren't). Use it for the shape and proportions, and ask for one measurement.")
+    return m
+
+
+def cmd_scan(name):
+    scan_report(space_dir(name))
     return 0
 
 
@@ -1796,7 +2054,7 @@ def cmd_edits(name, file=None):
     return cmd_bundle(name)
 
 
-COMMANDS = {"new": cmd_new, "prepare": cmd_prepare, "check": cmd_check, "bundle": cmd_bundle, "floorplan": cmd_floorplan, "look": cmd_look,
+COMMANDS = {"new": cmd_new, "prepare": cmd_prepare, "scan": cmd_scan, "check": cmd_check, "bundle": cmd_bundle, "floorplan": cmd_floorplan, "look": cmd_look,
             "playground": cmd_playground, "changes": cmd_changes, "accept": cmd_accept, "edits": cmd_edits}
 EXTRA_ARGS = {"playground", "accept", "edits"}  # commands that take more than the name
 
@@ -1805,7 +2063,7 @@ def main(argv=None):
     argv = sys.argv[1:] if argv is None else argv
     if len(argv) < 2 or argv[0] not in COMMANDS or (len(argv) > 2 and argv[0] not in EXTRA_ARGS):
         say("Usage: python3 tools/twin.py <command> <name>")
-        say("Commands: new, prepare, check, bundle, floorplan, look, playground, changes, accept, edits")
+        say("Commands: new, prepare, scan, check, bundle, floorplan, look, playground, changes, accept, edits")
         return 1
     try:
         return COMMANDS[argv[0]](*argv[1:])

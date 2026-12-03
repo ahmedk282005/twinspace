@@ -9,7 +9,8 @@ TwinSpace turns photos of a room into an interactive 3D twin: one `twin.html` fi
 Rules while making a twin:
 - Only create or change files in `spaces/`. Don't edit `tools/`, `viewer/` or the docs. If a tool is broken, say so plainly instead of working around it.
 - The person may not be a developer: short messages in plain language, no jargon.
-- Never commit or upload a person's photos, floor plan or room. They stay in `spaces/<name>/`.
+- Never commit or upload a person's photos, floor plan, 3D scan or room. They stay in `spaces/<name>/`.
+- A 3D scan from a phone (`spaces/<name>/scan/*.obj`) is measured by `python3 tools/twin.py scan <name>` (also part of `prepare`); you look at the picture it draws, never at the raw file.
 - The "make it an app" step needs Claude's Artifact tool. Other agents skip that step and say `twin.html` works with a double-click.
 
 **To work on TwinSpace itself**, read `CLAUDE.md` and `SPEC.md` (the contract). Tests: `python3 -m unittest`; after viewer changes also `TWIN_VIEWER_TESTS=1 python3 -m unittest tests.test_viewer` (needs Chrome).

@@ -28,7 +28,7 @@ If `spaces/<name>/scene.json` already exists, ask: "You already have a twin of t
 
 Run `python3 tools/twin.py new <name>`.
 
-## 3. Photos (and a floor plan, if they have one)
+## 3. Photos (and a floor plan or 3D scan, if they have one)
 
 Run `python3 tools/twin.py prepare <name>`. If it lists prepared photos, the photos are already there: skip to step 5. If it says there are no photos, send **one** short message like this (use the real full paths that `new` printed):
 
@@ -40,11 +40,19 @@ Run `python3 tools/twin.py prepare <name>`. If it lists prepared photos, the pho
 >
 > If you have a floor plan of the room or your home (a drawing, a PDF, or a photo of one, for example from your rental contract or estate agent), put it in `/full/path/to/spaces/<name>/plan` too. It gives me the exact measurements. That part is optional.
 >
+> **Got an iPhone Pro or iPad Pro?** (iPhone 12 Pro or newer Pro, or an iPad Pro from 2020 on: [Apple's list](https://support.apple.com/guide/iphone/aside/iphc07537a89/ios).) It has a 3D scanner built in. With the free app **3d Scanner App**, walk slowly around the room once, then export the scan as **OBJ** and put the file in `/full/path/to/spaces/<name>/scan`. That gives me the exact size of the room and where the door and windows are. Optional too.
+>
 > Tell me when they're in.
 
 On macOS, also run `open spaces/<name>/photos` so the folder opens in Finder and they can drag the photos in. On Linux use `xdg-open`.
 
-Then **wait**. Don't continue without photos. Don't wait for a floor plan.
+Then **wait**. Don't continue without photos. Don't wait for a floor plan or a scan.
+
+**If they ask about scanning:**
+- **Which app:** 3d Scanner App is free, needs no account and keeps the scan on the phone. Scaniverse (free, also on the phone) works too. Polycam is good but its free version doesn't export OBJ.
+- **How:** Room or LiDAR mode, lights on, walk slowly along the walls, point the phone at the floor, walls and ceiling, and get close to the door and the windows. Then Share/Export → OBJ, and send the file to the computer (AirDrop, email to themselves, or a cloud folder they already use).
+- **Android or an older iPhone:** these have no LiDAR scanner. Scaniverse can still make a scan from photos, but its sizes may be off, so it helps less than one tape-measure measurement. Photos alone are fine too.
+- **No tape measure:** the iPhone's **Measure** app (on every recent iPhone) measures a wall or a bed well enough.
 
 **Ask for a floor plan whenever it would help**, not only here: when you're unsure about sizes, when the room isn't a simple rectangle, or when they tell you sizes look wrong. Ask at most once per reason, and never insist.
 
@@ -53,16 +61,18 @@ Then **wait**. Don't continue without photos. Don't wait for a floor plan.
 When they say the photos are in, run `python3 tools/twin.py prepare <name>` again.
 - If it asks for JPG versions or fewer photos, pass that on in plain words ("Two of the photos are in a format I can't read here. Could you export them as JPG?") and wait.
 - Otherwise it prints a list of files. Those are the only files you look at in step 6.
+- If it printed a **3D scan** part, also look at the picture it names (`work/scan/top.png`) in step 6, and keep the measured sizes it printed.
+- If it warned that the scan can't be read (another 3D format), ask once: "Could you export the scan as OBJ instead? In the scanning app: Share or Export, then OBJ." Carry on with the photos meanwhile.
 
 ## 5. One measurement (optional)
 
-Skip this if a floor plan was listed and shows the room's size.
+Skip this if a floor plan was listed and shows the room's size, or if a 3D scan was measured without a warning that it "may not be in metres".
 
 Otherwise read `spaces/<name>/notes.txt`. Lines starting with `#` don't count. If there are no other lines, ask once:
 
 > Do you know one measurement? For example the room's width, or how long your bed or desk is. "Skip" is fine.
 
-Write their answer into `notes.txt` as a normal line (for example `The desk is 1.4 m long.`). One real measurement makes every size better, so it's worth asking, but accept "skip" happily.
+If they have no tape measure, mention the iPhone's **Measure** app. Write their answer into `notes.txt` as a normal line (for example `The desk is 1.4 m long.`). One real measurement makes every size better, so it's worth asking, but accept "skip" happily.
 
 ## 6. Look
 
@@ -76,6 +86,14 @@ View **every** file that `prepare` listed, including the floor plan files. Then,
 4. **Furniture** along each wall and in the middle, **counted once across all photos**. The same wardrobe seen in three photos is one wardrobe. Use fixed things (window, door, radiator, corners) to match photos to each other.
 5. **Sizes.** Start from a measurement or floor plan if there is one. Otherwise use known sizes: a door is about 0.9 × 2.05 m, a single bed about 0.9 × 2.0 m, a double bed about 1.4–1.6 × 2.0 m, a desk is 0.75 m high, a ceiling about 2.5 m, a light switch about 1.05 m high, a kitchen counter 0.9 m high and 0.6 m deep. Make sizes agree across photos: if the bed fills the wall under the window, the wall can't be shorter than the bed.
 6. **What you couldn't see** and had to guess.
+
+**With a 3D scan:** the picture from above (`work/scan/top.png`) is measured, the photos are not. It shows the room up to 1.95 m high on a 1 m grid, with the measured walls inside a red frame:
+- The room's width × length and the ceiling height are the numbers `prepare` printed. Use them.
+- Walls are dark lines. A **gap** in a wall line is a **door**; a **lighter part** of a wall line is a **window** (only the wall under the sill is in the picture). Read where each one starts and ends along its wall off the grid.
+- Furniture shows as grey shapes: darker = higher. Tall cupboards are dark outlines. Read each piece's footprint and position off the grid; the photos tell you what each one is.
+- The top of the picture is **not** necessarily north. Find the window wall in the picture (the lighter parts), then turn your reading so that wall is north. Check that the door and the big furniture match the photos.
+- If `prepare` warned the scan "may not be in metres", use the picture only for the shape and proportions, and ask for one measurement (step 5).
+- A scan beats estimates from photos. If a floor plan disagrees with the scan about this room, trust the scan.
 
 **With a floor plan:** find this room on it. A plan of a whole home shows many rooms, so ask if it's unclear which one is theirs. Take the room's width and length and the positions of doors and windows from the plan: they beat any estimate from photos. Read the printed measurements carefully. Plans often give them in cm or as "3,62". Then scale the furniture from those walls. Furniture still comes from the photos, because plans often show none or show old furniture. If the plan and the photos disagree (a door missing, a wall moved), trust the photos for what exists and say so in the notes. A north arrow on the plan doesn't change which wall is "north" here: it's still the window wall.
 
@@ -168,9 +186,9 @@ A window niche 0.3 m deep in the west wall, between z = 0.3 and z = 0.9: the mai
 - Furniture that stands against a wall goes **against** that wall, not 20 cm away from it. Something **in a corner** touches both walls: check both coordinates (e.g. a wardrobe in the south-west corner facing north: `x = w / 2`, `z = length − d / 2`). If a corner piece and the furniture beside it don't fit along a wall, the room size is wrong, not the corner: fix the room size.
 - **Which way does it face?** For every shelf, wardrobe, cabinet, desk and bed, find a photo where you see its front (books, doors, the seat, the foot end), then decide which wall its back touches. A bookcase whose shelves face across the room stands against a **side** wall, even if it's next to the window. A piece you see side-on in a photo taken along a wall usually stands against that wall. If two pieces seem to fight for the same spot ("how much they overlap is a guess"), you've most likely turned one of them the wrong way.
 - `fitness` is drawn from its shape: tall and compact (h ≥ 1.5, w and d ≤ 1.3) → a pull-up/dip tower; lower than 0.8 → a bench; long (d ≥ 1.3) and lower than 1.6 → a treadmill; anything else → a rack with a barbell. Give the real size and the right look follows.
-- `confidence.room_size` is `measured` only if a real measurement or a readable floor plan set the sizes. Otherwise it's `estimated`.
+- `confidence.room_size` is `measured` only if a real measurement, a readable floor plan or a 3D scan in metres set the sizes. Otherwise it's `estimated`.
 - `confidence.notes`: up to 12 short, honest sentences about what is certain and what was guessed.
-- `source`: the photo file names you used, `plan` (the plan files, if any), `measurements` (what the person told you, the plan's room size such as `"floor plan: 3.62 × 4.18 m"`, or `"none"`), `made_by` (your model name, if you know it) and `made_at` (now, with time zone).
+- `source`: the photo file names you used, `plan` (the plan files, if any), `measurements` (what the person told you, the plan's room size such as `"floor plan: 3.62 × 4.18 m"`, the scan's such as `"3D scan: 3.50 × 4.20 m, ceiling 2.50 m"`, or `"none"`), `made_by` (your model name, if you know it) and `made_at` (now, with time zone).
 
 ## 8. Bundle
 
@@ -199,15 +217,15 @@ Fix what's wrong in `scene.json` and run `look` again. Stop after three rounds; 
 
 Open the twin: `open spaces/<name>/twin.html` on macOS, `xdg-open spaces/<name>/twin.html` on Linux, `start "" spaces\<name>\twin.html` on Windows. If that fails, give the full path to `twin.html` and tell them to double-click it.
 
-Tell them how to use it in one line: "Drag to turn the room, scroll or pinch to zoom, and click any piece of furniture to see its size and position. **From above** shows it like a floor plan, **Inside** as if you're standing in the doorway, and **Sizes** shows each wall's length." Also mention, in one line, that there is a printable floor plan next to it: `spaces/<name>/floorplan.svg` (opens in any browser).
+Tell them how to use it in one line: "A short tour shows you around the first time it opens (the **Help** button brings it back). Drag to turn the room, click furniture to see its size, and tap a round symbol to switch a lamp or the TV." Also mention, in one line, that there is a printable floor plan next to it: `spaces/<name>/floorplan.svg` (opens in any browser).
 
 ## 11. Summary and fix loop
 
-Give a summary in three to five short lines: the room size (and whether it's measured or estimated), what's in the twin, and what you were unsure about. Then one line about the devices: "You can use the lamps, the monitor and the radiator in the twin: switch them in the Devices panel or click their little badges. For now that's pretend: it doesn't change your real devices. Did I miss any devices?" (name the real ones). Then ask:
+Give a summary in three to five short lines: the room size (and whether it's measured or estimated), what's in the twin, and what you were unsure about. Then one line about the devices: "You can use the lamps, the monitor and the radiator in the twin: tap their round symbols in the 3D view, or use the Devices tab. For now that's pretend: it doesn't change your real devices. Did I miss any devices?" (name the real ones). Then ask:
 
 > Does anything look wrong? Tell me like "the bed is against the other wall" and I'll fix it.
 
-Then, in one line: "There's also a **Playground** (top of the page): try changes there yourself, like moving the bed or adding a lamp, without changing your room."
+Then, in one line: "There's also a **Playground** (top of the page): try changes there yourself, like moving the bed, recolouring the walls or adding a lamp, without changing your room."
 
 ### The fix loop: everything goes through the Playground
 
@@ -248,6 +266,6 @@ If you don't have an Artifact tool (another agent, an older Claude Code, or Arti
 
 Tell them, briefly:
 - `twin.html` is one file they can keep or send to a friend, and it works without internet.
-- Their photos and floor plan stay in their folder. Apart from this Claude conversation looking at them, TwinSpace sends them nowhere.
+- Their photos, floor plan and scan stay in their folder. Apart from this Claude conversation looking at them (for a scan, only the picture from above, without colours), TwinSpace sends them nowhere.
 - If they made the app: only the 3D model is in their Claude account, as a private page.
 - They can come back any time and say "improve my twin" to fix things.
