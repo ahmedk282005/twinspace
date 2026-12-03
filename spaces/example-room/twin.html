@@ -48,7 +48,8 @@
   main { flex: 1; display: flex; min-height: 0; }
   #stage { flex: 1; position: relative; min-width: 0; overflow: hidden; touch-action: none; }
   #stage canvas { display: block; }
-  #labels { position: absolute; inset: 0; pointer-events: none; }
+  /* z-index makes the 3D labels one layer: their own depth order stays inside it, under the toolbar and cards. */
+  #labels { position: absolute; inset: 0; pointer-events: none; z-index: 1; }
   .size-label {
     font-size: 11px; font-weight: 600; padding: 1px 6px; border-radius: 6px; white-space: nowrap;
     background: var(--label-bg); color: var(--text);
@@ -197,6 +198,19 @@
   button:disabled { opacity: 0.45; cursor: default; }
   .tone-custom { cursor: pointer; position: relative; }
   .tone-custom input { width: 16px; height: 14px; padding: 0; border: 0; background: none; cursor: pointer; }
+  /* Help and tour (SPEC §7) */
+  .overlay-card h3, #tour-card h3 { margin: 0; font-size: 15px; }
+  .help { max-height: calc(100% - 32px); overflow-y: auto; width: min(520px, calc(100% - 32px)); }
+  .help-list { margin: 0; padding-left: 18px; display: grid; gap: 4px; font-size: 13px; }
+  .keys { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; margin: 0; font-size: 13px; }
+  .keys dt { font: 12px ui-monospace, Menlo, monospace; background: var(--card); border: 1px solid var(--line); border-radius: 5px; padding: 0 6px; justify-self: start; }
+  .keys dd { margin: 0; color: var(--muted); }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  #tour { position: fixed; inset: 0; z-index: 50; }
+  #tour-spot { position: fixed; border-radius: 10px; box-shadow: 0 0 0 9999px rgba(12, 11, 10, 0.55); outline: 2px solid var(--accent); transition: all 0.25s; pointer-events: none; }
+  #tour-card { position: fixed; width: min(330px, calc(100vw - 24px)); background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; box-shadow: var(--shadow); display: grid; gap: 8px; transition: top 0.25s, left 0.25s; }
+  #tour-card p { margin: 0; }
+  .tour-buttons { display: flex; justify-content: space-between; align-items: center; margin-top: 4px; }
   .danger { color: #e0785c; }
   /* Settings (SPEC §7) */
   .seg { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -274,6 +288,7 @@
       <button type="button" id="t-measure" aria-pressed="false" title="Measure between two points"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17 17 3l4 4L7 21z"/><path d="m7 13 2 2M10 10l2 2M13 7l2 2"/></svg><span>Measure</span></button>
       <button type="button" id="t-picture" title="Save a picture of this view"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h3l2-3h6l2 3h3a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="4"/></svg><span>Picture</span></button>
       <button type="button" id="t-full" aria-pressed="false" title="Full screen" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg><span>Full screen</span></button>
+      <button type="button" id="t-help" title="Help (?)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17h.01"/></svg><span>Help</span></button>
     </div>
     <div id="measure-hint" class="stage-hint" role="status" hidden>Click two points to measure. Press Escape to stop.</div>
     <div id="picture-card" class="overlay-card" role="dialog" aria-label="Picture of your twin" hidden>
@@ -282,7 +297,39 @@
       <div class="change-buttons"><a id="picture-link" class="button-link" download>Download</a><button type="button" id="picture-close">Close</button></div>
       <p class="small">Or right-click the picture (on a phone: press and hold) to save it.</p>
     </div>
+    <div id="help-card" class="overlay-card help" role="dialog" aria-labelledby="help-title" hidden>
+      <h3 id="help-title">How to use your twin</h3>
+      <ul class="help-list">
+        <li><b>Turn</b> the room by dragging, <b>zoom</b> with the scroll wheel or two fingers.</li>
+        <li><b>Click</b> any piece of furniture, door or window to see its size and where it is.</li>
+        <li><b>Tap a symbol</b> to use a device: lights, screens, blinds, the door. Pretend for now.</li>
+        <li><b>From above</b> shows a floor plan, <b>Inside</b> the view from the door, <b>Sizes</b> every wall's length.</li>
+        <li>In the <b>Playground</b>, move, recolour, add or remove anything. Your room stays as it is until you keep it.</li>
+        <li><b>Measure</b> between any two points; <b>Settings</b> has units (also feet and inches) and the theme.</li>
+      </ul>
+      <h3>Keys</h3>
+      <dl class="keys">
+        <dt>Esc</dt><dd>Clear the selection, close a card</dd>
+        <dt>?</dt><dd>This help</dd>
+        <dt>Arrows</dt><dd>Playground: move the selected furniture 5 cm (with Shift 1 cm)</dd>
+        <dt>R</dt><dd>Playground: turn it (Shift+R the other way)</dd>
+        <dt>Delete</dt><dd>Playground: remove what's selected</dd>
+        <dt>⌘/Ctrl D</dt><dd>Playground: duplicate it</dd>
+        <dt>⌘/Ctrl Z</dt><dd>Undo (with Shift: Redo)</dd>
+      </dl>
+      <p class="small">To change your real twin, tell Claude in plain words, like "the bed is against the other wall".</p>
+      <div class="change-buttons"><button type="button" id="help-tour" class="primary">Take the tour</button><button type="button" id="help-close">Close</button></div>
+    </div>
     <div id="msg" role="status" hidden></div>
+  </div>
+  <div id="tour" hidden>
+    <div id="tour-spot"></div>
+    <div id="tour-card" role="dialog" aria-live="polite" aria-labelledby="tour-title">
+      <p class="small" id="tour-count"></p>
+      <h3 id="tour-title"></h3>
+      <p id="tour-text"></p>
+      <div class="tour-buttons"><button type="button" id="tour-skip" class="linkish">Skip tour</button><span><button type="button" id="tour-back">Back</button> <button type="button" id="tour-next" class="primary">Next</button></span></div>
+    </div>
   </div>
   <aside id="panel" aria-label="About this twin">
     <div class="tabs" role="tablist" aria-label="Panels">
@@ -2700,6 +2747,106 @@ if (document.fullscreenEnabled) {
     } catch (e) { $('#t-full').hidden = true; }
   });
   document.addEventListener('fullscreenchange', () => $('#t-full').setAttribute('aria-pressed', String(!!document.fullscreenElement)));
+}
+
+// ---- Help and tour (SPEC §7) ----
+const headless = navigator.webdriver || /HeadlessChrome/.test(navigator.userAgent);
+const typing = () => { const el = document.activeElement; return !!el && (/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) || el.isContentEditable); };
+function openHelp() { closeQuick(); $('#help-card').hidden = false; $('#help-close').focus(); }
+function closeHelp() { $('#help-card').hidden = true; }
+$('#t-help').addEventListener('click', () => ($('#help-card').hidden ? openHelp() : closeHelp()));
+$('#help-close').addEventListener('click', () => { closeHelp(); $('#t-help').focus(); });
+$('#help-tour').addEventListener('click', () => startTour());
+const shownEl = (el) => !!el && !el.hidden && el.getClientRects().length > 0;
+const TOUR = [
+  { target: () => [$('#stage')], title: 'This is your room in 3D',
+    text: 'Drag to turn it, scroll or pinch to zoom. Click any piece of furniture, door or window to see its size and where it is.' },
+  { target: () => { const b = [...document.querySelectorAll('.dev-badge')].find(shownEl); return b ? [b] : []; }, title: 'Tap a symbol to use it',
+    text: "Each round symbol is a device: a light, a screen, the blinds, the door. Tap it to switch it; a small card gives you more, like brightness. It's pretend for now: your real devices don't change." },
+  { target: () => ['#plan', '#inside', '#sizes'].map((s) => $(s)).filter(shownEl), title: 'Three ways to look',
+    text: "From above shows the room like a floor plan. Inside shows it as if you stood in the doorway. Sizes writes each wall's length on the floor." },
+  { target: () => [$('#panel .tabs')], title: 'Everything about the room',
+    text: 'Room lists the furniture (with a search), Devices has your lights and heating, Edit has the Playground tools, and Settings the units (also feet and inches) and the theme.' },
+  { target: () => [$('#mode-play')], title: 'Try changes in the Playground',
+    text: 'Move, turn, recolour, add or remove anything, even doors and windows. Your room stays as it is until you keep the changes.' },
+  { target: () => [$('#tools')].filter(shownEl), title: 'Tools',
+    text: 'Measure between any two points, save a picture of the view, or open Help to see this tour again.' },
+  { final: true, title: 'Your room, your words',
+    text: "Want a change in your real twin? Tell Claude in plain words, like 'the bed is against the other wall'." },
+];
+let tourSteps = [], tourAt = 0;
+const tourOpen = () => !$('#tour').hidden;
+function startTour() {
+  closeQuick();
+  closeHelp();
+  tourSteps = TOUR.filter((s) => s.final || s.target().length);
+  tourAt = 0;
+  $('#tour').hidden = false;
+  showTourStep();
+}
+function endTour() {
+  $('#tour').hidden = true;
+  try { localStorage.setItem('twinspace:tour-done', '1'); } catch (e) { /* asked again next time */ }
+}
+function tourGo(step) {
+  if (step >= tourSteps.length) { endTour(); return; }
+  tourAt = Math.max(0, step);
+  showTourStep();
+}
+function showTourStep() {
+  const st = tourSteps[tourAt];
+  $('#tour-count').textContent = (tourAt + 1) + ' of ' + tourSteps.length;
+  $('#tour-title').textContent = st.title;
+  $('#tour-text').textContent = st.text;
+  $('#tour-back').hidden = tourAt === 0;
+  $('#tour-next').textContent = tourAt === tourSteps.length - 1 ? 'Done' : 'Next';
+  const els = st.final ? [] : st.target();
+  if (els[0] && els[0] !== $('#stage')) els[0].scrollIntoView({ block: 'nearest' });
+  placeTour(els);
+  $('#tour-next').focus();
+}
+// The spotlight around the step's elements, and the card beside it (below, above, or inside a big target).
+function placeTour(els) {
+  const spot = $('#tour-spot'), card = $('#tour-card'), vw = innerWidth, vh = innerHeight;
+  const cw = card.offsetWidth, ch = card.offsetHeight;
+  if (!els.length) {
+    Object.assign(spot.style, { left: vw / 2 + 'px', top: vh / 2 + 'px', width: '0px', height: '0px' });
+    Object.assign(card.style, { left: Math.max(8, (vw - cw) / 2) + 'px', top: Math.max(8, (vh - ch) / 2) + 'px' });
+    return;
+  }
+  const rs = els.map((e) => e.getBoundingClientRect()), pad = 6;
+  const r = { l: Math.max(4, Math.min(...rs.map((x) => x.left)) - pad), t: Math.max(4, Math.min(...rs.map((x) => x.top)) - pad),
+    r: Math.min(vw - 4, Math.max(...rs.map((x) => x.right)) + pad), b: Math.min(vh - 4, Math.max(...rs.map((x) => x.bottom)) + pad) };
+  Object.assign(spot.style, { left: r.l + 'px', top: r.t + 'px', width: r.r - r.l + 'px', height: r.b - r.t + 'px' });
+  let top;
+  if (r.b + 12 + ch <= vh - 8) top = r.b + 12;
+  else if (r.t - 12 - ch >= 8) top = r.t - 12 - ch;
+  else top = Math.min(r.b - ch - 16, vh - ch - 8);
+  const left = Math.min(Math.max(8, (r.l + r.r) / 2 - cw / 2), vw - cw - 8);
+  Object.assign(card.style, { left: left + 'px', top: Math.max(8, top) + 'px' });
+}
+$('#tour-next').addEventListener('click', () => tourGo(tourAt + 1));
+$('#tour-back').addEventListener('click', () => tourGo(tourAt - 1));
+$('#tour-skip').addEventListener('click', endTour);
+addEventListener('resize', () => { if (tourOpen()) placeTour(tourSteps[tourAt].final ? [] : tourSteps[tourAt].target()); });
+addEventListener('keydown', (ev) => {
+  if (tourOpen()) {
+    const act = { Escape: endTour, ArrowRight: () => tourGo(tourAt + 1), ArrowLeft: () => tourGo(tourAt - 1) }[ev.key];
+    if (act) { ev.preventDefault(); ev.stopPropagation(); act(); }
+    return;
+  }
+  if (ev.key === 'Escape' && !$('#help-card').hidden) { closeHelp(); ev.stopPropagation(); return; }
+  if (ev.key === '?' && !typing() && !ev.metaKey && !ev.ctrlKey) { ev.preventDefault(); openHelp(); }
+}, true);
+addEventListener('hashchange', () => { if (location.hash === '#tour') startTour(); });
+// Once, when the 3D view is first ready: the tour on a first visit (never in a headless browser), or with #tour.
+let tourChecked = false;
+function maybeStartTour() {
+  if (tourChecked) return;
+  tourChecked = true;
+  let done = false;
+  try { done = localStorage.getItem('twinspace:tour-done') === '1'; } catch (e) { done = true; /* can't remember: don't nag */ }
+  if (location.hash === '#tour' || (!done && !headless)) setTimeout(startTour, 700);
 }
 
 function select(i) {
@@ -5141,6 +5288,7 @@ async function start3D(s, keep) {
     return state;
   };
   window.__twinReady = true;
+  maybeStartTour();
 }
 
 // ---------------------------------------------------------------------------

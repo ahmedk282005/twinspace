@@ -474,6 +474,10 @@ One file: HTML, inline CSS, one inline `<script type="module">`. Three.js 0.160.
 - **Picture**: saves the 3D view as it is now as a PNG ("<room name> twin.png"). A card shows the picture with a **Download** link and "Or right-click the picture (on a phone: press and hold) to save it.", because some places don't allow downloads. Labels and symbols drawn over the view are not in the picture.
 - **Full screen**: the whole twin fills the screen; again (or Escape) leaves.
 
+**Help and tour**
+- **Tour:** the first time a twin opens in a browser, a short tour starts after the 3D view is ready: each step dims the page except the thing it explains, with a card beside it ("2 of 7", **Back**, **Next**, **Skip tour**; arrow keys and Escape work). Steps: the 3D view (turn, zoom, click furniture); a device symbol (tap to use; skipped without devices); From above / Inside / Sizes; the tabs; the Playground switch; the toolbar (Measure, Picture, Help); and a last card: "Want a change in your real twin? Tell Claude in plain words, like 'the bed is against the other wall'." Finishing or skipping marks it done for every twin in this browser (`twinspace:tour-done`). It never starts on its own in a headless browser (`twin.py look`, the tests); `twin.html#tour` starts it any time.
+- **Help** (toolbar, or the `?` key): a card with **Take the tour**, how to use the twin in six short lines, the keyboard shortcuts (Escape; in the Playground: arrows, Shift+arrows, R, Shift+R, Delete, Cmd/Ctrl+D, Cmd/Ctrl+Z, Shift+Cmd/Ctrl+Z) and "To change your real twin, tell Claude in plain words." Escape or **Close** closes it.
+
 **Settings** (Settings tab; remembered in the browser for every twin, key `twinspace:settings`, wrapped in try/catch):
 - **Units:** metres (default), centimetres, or feet and inches. Every length the twin shows follows: panels, wall sizes, gaps, the ceiling height, measurements and the edit fields (metres, centimetres, or inches). Areas are m², or square feet with feet and inches.
 - **Theme:** Automatic (the computer's setting, default), Light, Dark (sets `data-theme` on `<html>`).

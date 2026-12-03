@@ -75,7 +75,8 @@ setTimeout(() => {
   pre.textContent = JSON.stringify({ ready: !!window.__twinReady, errors: __errors,
     selected: document.querySelector('#selected') ? document.querySelector('#selected').textContent.length : -1,
     room: document.querySelector('#room-info').textContent, deviceEvents: __deviceEvents,
-    devices: document.querySelectorAll('#device-list .dev').length, searchNone: window.__searchNone });
+    devices: document.querySelectorAll('#device-list .dev').length, searchNone: window.__searchNone,
+    tourShown: !document.getElementById('tour').hidden });
   document.body.appendChild(pre);
 }, 4000);
 </script>"""
@@ -370,6 +371,39 @@ setTimeout(async () => {
 </script>"""
 
 
+TOUR_PROBE = """<script>
+window.__errors = [];
+addEventListener('error', (e) => __errors.push(String(e.message || e)));
+addEventListener('unhandledrejection', (e) => __errors.push('promise: ' + String(e.reason)));
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+setTimeout(async () => {
+  const R = { steps: [] };
+  try {
+    R.open = !document.getElementById('tour').hidden;
+    for (let k = 0; k < 10 && !document.getElementById('tour').hidden; k++) {
+      // Where the card and the spotlight are placed (headless Chrome draws no frames, so their slide never runs).
+      const spot = document.getElementById('tour-spot'), card = document.getElementById('tour-card');
+      const cl = parseFloat(card.style.left), ct = parseFloat(card.style.top);
+      R.steps.push([document.getElementById('tour-count').textContent, document.getElementById('tour-title').textContent,
+                    parseFloat(spot.style.width) > 0, cl >= 0 && ct >= 0 && cl + card.offsetWidth <= innerWidth && ct + card.offsetHeight <= innerHeight]);
+      if (k === 1) { dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft' })); R.back = document.getElementById('tour-count').textContent;
+                     dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight' })); }
+      document.getElementById('tour-next').click();
+    }
+    R.done = localStorage.getItem('twinspace:tour-done');
+    dispatchEvent(new KeyboardEvent('keydown', { key: '?' }));
+    R.help = !document.getElementById('help-card').hidden;
+    document.getElementById('help-tour').click();
+    R.again = [!document.getElementById('tour').hidden, document.getElementById('help-card').hidden];
+    dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    R.skipped = document.getElementById('tour').hidden;
+  } catch (e) { __errors.push('probe: ' + e.stack); }
+  R.errors = __errors;
+  const p = document.createElement('pre'); p.id = 'twin-test'; p.textContent = JSON.stringify(R); document.body.appendChild(p);
+}, 4000);
+</script>"""
+
+
 @unittest.skipUnless(ENABLED, "set TWIN_VIEWER_TESTS=1 (needs Google Chrome)")
 
 class ViewerSmoke(unittest.TestCase):
@@ -399,6 +433,7 @@ class ViewerSmoke(unittest.TestCase):
                 cleaned, _ = twin.clean_scene(scene)
                 area, free = twin.floor_area(cleaned["room"], cleaned["objects"])
                 self.assertIn(f"Floor {twin.fmt(area)} m², about {twin.fmt(free)} m² free", report["room"])
+                self.assertFalse(report["tourShown"], "the tour started by itself in a headless browser")
                 if cleaned["objects"]:
                     self.assertTrue(report["searchNone"], "search didn't say nothing matches")
                 n = len(cleaned.get("devices", []))
@@ -545,6 +580,29 @@ class ViewerSmoke(unittest.TestCase):
         self.assertEqual(R["measureOff"], ["false", 0])
         self.assertEqual(R["picture"], [True, "data:image/png;base64,", "Sample room twin.png"])
         self.assertTrue(R["pictureClosed"])
+
+
+    def test_tour_and_help(self):
+        """#tour starts the tour; it walks through every step and is remembered; ? opens Help (SPEC §7 Help and tour)."""
+        sample = json.loads(SAMPLE_PATH.read_text(encoding="utf-8"))
+        R = self.run_page(sample, hash="#tour", probe=TOUR_PROBE)
+        self.assertEqual(R["errors"], [])
+        self.assertTrue(R["open"])
+        titles = [s[1] for s in R["steps"]]
+        self.assertEqual(titles, ["This is your room in 3D", "Tap a symbol to use it", "Three ways to look", "Everything about the room",
+                                  "Try changes in the Playground", "Tools", "Your room, your words"])
+        self.assertEqual([s[0] for s in R["steps"]], [f"{k} of 7" for k in range(1, 8)])
+        self.assertTrue(all(s[2] for s in R["steps"][:-1]), "a step had no spotlight")
+        self.assertTrue(all(s[3] for s in R["steps"]), "a tour card was off screen")
+        self.assertEqual(R["back"], "1 of 7")
+        self.assertEqual(R["done"], "1")
+        self.assertTrue(R["help"])
+        self.assertEqual(R["again"], [True, True])
+        self.assertTrue(R["skipped"])
+        # Without devices the symbol step is left out.
+        R = self.run_page({"name": "Plain", "room": {"width": 3, "length": 3}, "objects": [obj()]}, hash="#tour", probe=TOUR_PROBE)
+        self.assertEqual(R["errors"], [])
+        self.assertNotIn("Tap a symbol to use it", [s[1] for s in R["steps"]])
 
 
     def test_link_opens_a_view(self):

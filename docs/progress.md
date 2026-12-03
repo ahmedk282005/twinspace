@@ -453,3 +453,15 @@ devices by tapping their symbol in 3D, more customisation, a tutorial, and a cri
     "right-click to save" for places that block downloads), **Full screen** (where allowed). Icons only on phones.
   - Tests: the viewer tests now use a fresh browser profile per page (saved settings and edits can't leak
     between tests); new `test_settings_and_tools`.
+- **Step 5, tour and Help** (SPEC §7 Help and tour):
+  - **Tour** on first open (after the 3D view is ready): spotlight + card, 7 steps (3D view, a device symbol,
+    the three views, the tabs, the Playground, the toolbar, "tell Claude in plain words"); Back/Next/Skip, arrow
+    keys, Escape. Steps without a target (no devices) are left out. Remembered for all twins; never starts by itself
+    in headless Chrome (so `look` pictures and tests stay clean); `#tour` starts it.
+  - **Help** (toolbar or `?`): how to use the twin in six lines, the keys, "tell Claude", Take the tour.
+  - **Fixed along the way:** the 3D labels (CSS2D sets its own z-index per label) drew over the toolbar, the quick
+    card and Help; `#labels` now has `z-index: 1`, so they stay one layer below.
+  - Test `test_tour_and_help` (all steps, positions on screen, Back, remembered, `?`, tour again from Help,
+    no symbol step without devices) and the smoke test checks the tour never starts by itself headless.
+    Headless Chrome with `--dump-dom` draws no frames, so CSS transitions never run there: the test reads the
+    placed position from the style instead of the animated one.
