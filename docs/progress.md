@@ -485,3 +485,14 @@ devices by tapping their symbol in 3D, more customisation, a tutorial, and a cri
     "if they ask" answers (which app, how to scan, Android, the Measure app); how to read the picture; a scan in
     metres counts as measured; privacy (Claude only sees the grey picture). The skill's show/summary lines now
     describe the tour and tapping symbols. README: "How to use your twin" and "Got an iPhone Pro? Scan the room".
+- **Step 8, review and docs:**
+  - **Fixed:** the Escape listeners all sit on `window` (capture), where `stopPropagation` doesn't stop the others,
+    so one Escape could close the picture card and the quick card together: now `stopImmediatePropagation`, one
+    Escape closes one thing. The tour now stops Measure and closes the picture card when it starts. Disabled
+    toolbar buttons were see-through in the light theme (wall labels showed through): now solid.
+  - Phone (500 px) and light theme checked with screenshots: tour card, highlighted tabs, toolbar as icons.
+  - Docs: README (new pictures: evening with a tapped lamp; the Playground in the light theme), SPEC §9 (new
+    tests), CLAUDE.md (Phase 9, `scan/`, all commands), docs/ideas.md (Phase 9 table with follow-ups).
+  - All tests: 127 unit tests, 8 viewer tests (headless Chrome).
+  - **Open:** a real iPhone Pro scan to tune `scan` against (Ahmed, if he has one); Ahmed's own twin predates
+    Phase 8–9 and gets the new viewer with `bundle` (or "improve my twin" in a twin session).

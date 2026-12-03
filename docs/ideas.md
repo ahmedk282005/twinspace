@@ -40,3 +40,20 @@ The running list from the improvement loop. **Done** items say where they're log
 | 28 | More kinds: fan, lock, speaker, window opener | More real setups fit | Done: fan and lock (speaker and window opener later) |
 | 29 | Connect real devices (for example Home Assistant through the `twin:device` event) | The goal behind Phase 7 | Needs Ahmed (how and where the connection runs; it needs the network) |
 | 30 | Claude suggests devices for the room (placed in 3D, with reasons) | From PROMPTS.md "Later" | Later |
+
+### Phase 9 (phone scans, tap-to-use, customise everything, tour)
+
+| # | Idea | Why | Status |
+|---|---|---|---|
+| 31 | Tap a device's symbol in 3D to use it, with a quick card | The panel was the only way to switch things | Done |
+| 32 | Panel tabs (Room, Devices, Edit, Settings) and a furniture search | The panel had grown into one long scroll | Done |
+| 33 | Customise everything in the Playground: colours, type, duplicate, room size and colours, doors and windows, undo/redo, keys | "Find everything they need and make all the edits they want" | Done |
+| 34 | Settings: units (m, cm, ft-in), theme, what's shown, shadows | People outside metric countries; slow laptops | Done |
+| 35 | Measure tool and Save picture | Check a gap ("does the sofa fit?") and share a view | Done |
+| 36 | First-visit tour and Help card | The twin has many features; nobody reads a README | Done |
+| 37 | 3D scans from an iPhone Pro (`twin.py scan`) | Exact sizes and door/window positions instead of estimates | Done (needs a real scan to tune: **Ahmed**, if he has an iPhone Pro) |
+| 38 | Doors and windows found in the scan as text (gaps in the wall lines), not only in the picture | Even less for Claude to read off a picture | Later, after a real scan |
+| 39 | Walk with W/A/S/D in the Inside view | Feels like being in the room | Later |
+| 40 | Snap furniture to walls and to each other when dragging | Fewer "20 cm off the wall" placements by hand | Later |
+| 41 | Ask Claude from inside the twin (a "Copy question for Claude" button with the selected thing) | Shorter path from "that's wrong" to a fix | Later |
+

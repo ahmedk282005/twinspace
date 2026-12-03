@@ -4,7 +4,7 @@
 
 ![The sample room in TwinSpace, in the evening with its smart devices](docs/sample-room.png)
 
-*The sample room that comes with TwinSpace, with **Sizes** on and the bed selected. Your twin looks like this, but it's your room.*
+*The sample room that comes with TwinSpace, in the evening, after tapping the ceiling light's symbol. Your twin looks like this, but it's your room.*
 
 ## What you need
 
@@ -39,6 +39,8 @@ Next to it is `floorplan.svg`, a printable floor plan with every wall's length a
 - The tabs on the right: **Room** (everything in it, with a search), **Devices**, **Edit** (the Playground tools) and **Settings**: metres, centimetres or feet and inches, light or dark, which labels to show, and soft shadows (turn them off if the twin feels slow).
 - The buttons on the 3D view: **Measure** between any two points, **Picture** saves the view as an image, **Full screen**, and **Help** with the tour and the keyboard shortcuts.
 - **In the Playground:** drag furniture, use the arrow keys (Shift for 1 cm steps), R to turn, Delete to remove, Cmd/Ctrl + D to duplicate and Cmd/Ctrl + Z to undo.
+
+![The Playground in the light theme, with the desk selected and its colours, type and sizes to edit](docs/sample-playground.png)
 
 ## Got an iPhone Pro? Scan the room
 

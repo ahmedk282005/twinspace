@@ -227,6 +227,8 @@
   .tools-group { display: inline-flex; gap: 6px; }
   .tools button { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; padding: 5px 9px; background: var(--panel); box-shadow: 0 1px 4px rgba(0, 0, 0, 0.12); }
   .tools svg { width: 15px; height: 15px; }
+  .tools button:disabled { opacity: 1; color: var(--muted); box-shadow: none; } /* solid, so 3D labels don't show through */
+  .tools button:disabled svg { opacity: 0.5; }
   .stage-hint { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 4; background: var(--panel); border: 1px solid var(--accent); border-radius: 18px; padding: 6px 14px; font-size: 13px; box-shadow: var(--shadow); white-space: nowrap; max-width: calc(100% - 24px); overflow: hidden; text-overflow: ellipsis; }
   .overlay-card { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 6; width: min(460px, calc(100% - 32px)); background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px; box-shadow: var(--shadow); display: grid; gap: 10px; }
   .overlay-card img { width: 100%; border-radius: 8px; border: 1px solid var(--line); }
@@ -2721,8 +2723,9 @@ $('#t-undo').addEventListener('click', () => undo());
 $('#t-redo').addEventListener('click', () => redo());
 addEventListener('keydown', (ev) => {
   if (ev.key !== 'Escape') return;
-  if (!$('#picture-card').hidden) { $('#picture-card').hidden = true; ev.stopPropagation(); return; }
-  if (measureOn) { setMeasure(false); ev.stopPropagation(); }
+  // stopImmediatePropagation: the other Escape listeners are on window too, and one Escape closes one thing.
+  if (!$('#picture-card').hidden) { $('#picture-card').hidden = true; ev.stopImmediatePropagation(); return; }
+  if (measureOn) { setMeasure(false); ev.stopImmediatePropagation(); }
 }, true);
 $('#t-picture').addEventListener('click', () => {
   const url = takePicture3D();
@@ -2779,6 +2782,8 @@ const tourOpen = () => !$('#tour').hidden;
 function startTour() {
   closeQuick();
   closeHelp();
+  setMeasure(false);
+  $('#picture-card').hidden = true;
   tourSteps = TOUR.filter((s) => s.final || s.target().length);
   tourAt = 0;
   $('#tour').hidden = false;
@@ -2832,10 +2837,10 @@ addEventListener('resize', () => { if (tourOpen()) placeTour(tourSteps[tourAt].f
 addEventListener('keydown', (ev) => {
   if (tourOpen()) {
     const act = { Escape: endTour, ArrowRight: () => tourGo(tourAt + 1), ArrowLeft: () => tourGo(tourAt - 1) }[ev.key];
-    if (act) { ev.preventDefault(); ev.stopPropagation(); act(); }
+    if (act) { ev.preventDefault(); ev.stopImmediatePropagation(); act(); }
     return;
   }
-  if (ev.key === 'Escape' && !$('#help-card').hidden) { closeHelp(); ev.stopPropagation(); return; }
+  if (ev.key === 'Escape' && !$('#help-card').hidden) { closeHelp(); ev.stopImmediatePropagation(); return; }
   if (ev.key === '?' && !typing() && !ev.metaKey && !ev.ctrlKey) { ev.preventDefault(); openHelp(); }
 }, true);
 addEventListener('hashchange', () => { if (location.hash === '#tour') startTour(); });
@@ -3851,7 +3856,7 @@ addEventListener('keydown', (ev) => {
   if (ev.key !== 'Escape' || !quick) return;
   const back = quick.el;
   closeQuick();
-  ev.stopPropagation(); // Escape closes only the card, not the selection too
+  ev.stopImmediatePropagation(); // Escape closes only the card, not the selection too
   if (back && back.isConnected) back.focus();
 }, true);
 

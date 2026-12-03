@@ -29,6 +29,8 @@ One sentence for the README: *"Drop photos of your room into a folder, ask Claud
 
 7. **Every device interactive, and a Playground** (Phase 8): every light, screen, radiator, fan and speaker in the room is usable right away. A Playground (`playground.json`) lets the person try changes in 3D or through Claude, and nothing reaches My room (`scene.json`) until they confirm it.
 
+8. **Easy to use and customise, and phone scans** (Phase 9): tap a device's symbol in 3D to use it; tabs, Settings, Measure, Picture and a first-visit tour; customise everything in the Playground; a 3D scan from an iPhone Pro (`scan/*.obj`) gives measured sizes.
+
 Later, not now: a hosted upload website, smart-home suggestions, connecting the twin to real devices.
 
 Don't start on a numbered item before the one above it works end to end.
@@ -54,14 +56,14 @@ twinspace/
     settings.json                 # narrow permission allowlist for the skill (SPEC §6)
     skills/build-twin/SKILL.md    # the steps the person's Claude follows (SPEC §5)
   tools/
-    twin.py                       # new, prepare, check, bundle, floorplan, look (SPEC §4)
+    twin.py                       # new, prepare, scan, check, bundle, floorplan, look, playground, changes, accept, edits (SPEC §4)
   viewer/
     template.html                 # the 3D viewer; bundle inserts the scene and the library (SPEC §7)
     vendor/                       # Three.js 0.160.0, unchanged, MIT (put into twin.html by bundle)
   spaces/
     example-room/scene.json       # hand-written sample (committed)
     example-room/twin.html        # generated from it (committed, so the sample works right away)
-    <name>/photos/ plan/ notes.txt scene.json playground.json twin.html app.txt    # a person's own room (never committed)
+    <name>/photos/ plan/ scan/ notes.txt scene.json playground.json twin.html app.txt    # a person's own room (never committed)
   tests/
     test_twin.py                  # unittest, standard library only
   docs/
@@ -96,3 +98,4 @@ twinspace/
 - [x] Offline twins and `twin.py look` (see docs/progress.md)
 - [x] Phase 7 – smart devices you can use in the twin (pretend for now; see docs/progress.md)
 - [x] Phase 8 – every device interactive, and a Playground (see docs/progress.md)
+- [x] Phase 9 – tap symbols to use devices, tabs, Settings, Measure, Picture, tour, customise everything, iPhone Pro scans (see docs/progress.md; a real scan still to test)
