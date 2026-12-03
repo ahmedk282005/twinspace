@@ -251,6 +251,68 @@ setTimeout(async () => {
 </script>"""
 
 
+CUSTOM_PROBE = """<script>
+window.__errors = [];
+addEventListener('error', (e) => __errors.push(String(e.message || e)));
+addEventListener('unhandledrejection', (e) => __errors.push('promise: ' + String(e.reason)));
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+try { Object.defineProperty(navigator, 'clipboard', { value: { writeText: (t) => { window.__copied = t; return Promise.resolve(); } } }); } catch (e) { /* box instead */ }
+const objButton = (text) => [...document.querySelectorAll('#object-list button')].find((b) => b.textContent.includes(text));
+const opButton = (text) => [...document.querySelectorAll('#opening-list button')].find((b) => b.textContent.startsWith(text));
+const field = (sel, v) => { const f = document.querySelector(sel); f.value = v; f.dispatchEvent(new Event('change', { bubbles: true })); };
+const key = (k, o = {}) => dispatchEvent(new KeyboardEvent('keydown', Object.assign({ key: k, bubbles: true }, o)));
+const changes = () => [...document.querySelectorAll('#changes li')].map((l) => l.textContent.trim());
+setTimeout(async () => {
+  const R = {};
+  try {
+    document.getElementById('mode-play').click(); await sleep(600);
+    R.editTab = document.getElementById('tab-edit').getAttribute('aria-selected');
+    objButton('Desk on').click(); await sleep(100);
+    document.querySelector('#selected .swatch[aria-label="Colour: Navy"]').click(); await sleep(600);
+    objButton('Plant').click(); await sleep(100);
+    field('#selected [data-f="type"]', 'box'); await sleep(600);
+    objButton('Nightstand').click(); await sleep(100);
+    document.querySelector('[data-ed="duplicate"]').click(); await sleep(600);
+    R.duplicate = document.querySelector('#selected .sel-label').textContent;
+    field('#room-editor [data-f="width"]', '4'); await sleep(600);
+    document.querySelector('#room-editor .swatch[aria-label="Wall colour: Sage"]').click(); await sleep(600);
+    const add = document.getElementById('add-what');
+    add.value = 'op:window'; document.getElementById('add-btn').click(); await sleep(600);
+    R.addedWindow = document.querySelector('#selected .sel-label').textContent;
+    opButton('Door').click(); await sleep(100);
+    R.doorCard = document.querySelector('#selected').textContent;
+    field('#selected [data-f="width"]', '1'); await sleep(600);
+    field('#selected [data-f="hinge"]', 'right'); await sleep(600);
+    R.beforeUndo = changes();
+    document.getElementById('undo').click(); await sleep(600);
+    R.afterUndo = changes();
+    document.getElementById('redo').click(); await sleep(600);
+    R.afterRedo = changes();
+    objButton('Bed').click(); await sleep(100);
+    document.activeElement.blur();
+    key('ArrowRight'); key('ArrowRight'); await sleep(1100);
+    R.bedSelected = document.querySelector('#selected .sel-label').textContent;
+    key('Delete'); await sleep(600);
+    R.bedGone = !objButton('Bed');
+    key('z', { ctrlKey: true }); await sleep(600);
+    R.bedBack = !!objButton('Bed');
+    opButton('Window 1').click(); await sleep(100);
+    key('Backspace'); await sleep(600);
+    [...document.querySelectorAll('#device-list [data-pick]')].find((b) => b.textContent === 'Desk plug').click(); await sleep(100);
+    field('#selected [data-f="attach"]', ''); await sleep(600);
+    R.plugCard = document.querySelector('#selected').textContent;
+    R.changes = changes();
+    document.querySelectorAll('#changes [data-change]').forEach((b) => b.click());
+    document.getElementById('copy-changes').click(); await sleep(300);
+    R.copyText = window.__copied || document.getElementById('copy-box').value;
+    R.ready = window.__twinReady === true;
+  } catch (e) { __errors.push('probe: ' + e.stack); }
+  R.errors = __errors;
+  const p = document.createElement('pre'); p.id = 'twin-test'; p.textContent = JSON.stringify(R); document.body.appendChild(p);
+}, 3000);
+</script>"""
+
+
 @unittest.skipUnless(ENABLED, "set TWIN_VIEWER_TESTS=1 (needs Google Chrome)")
 
 class ViewerSmoke(unittest.TestCase):
@@ -349,6 +411,52 @@ class ViewerSmoke(unittest.TestCase):
         self.assertTrue(R["thermoRange"])
         self.assertEqual(R["details"], "Radiator thermostat")
         self.assertEqual(R["door"], "Open")
+
+
+    def test_customise(self):
+        """Colour, type, duplicate, room, doors and windows, attach, undo/redo, keys; then into My room (SPEC §7)."""
+        sample = json.loads(SAMPLE_PATH.read_text(encoding="utf-8"))
+        R = self.run_page(sample, probe=CUSTOM_PROBE)
+        self.assertEqual(R["errors"], [])
+        self.assertEqual(R["editTab"], "true")
+        self.assertEqual(R["duplicate"], "Nightstand (copy)")
+        self.assertEqual(R["addedWindow"], "Window 2")
+        self.assertIn("In the south wall (door wall)", R["doorCard"])
+        self.assertIn("Changed: Door door-1 (moved, hinge)", R["beforeUndo"])
+        self.assertIn("Changed: Door door-1 (moved)", R["afterUndo"])
+        self.assertEqual(R["afterRedo"], R["beforeUndo"])
+        self.assertTrue(R["bedSelected"].startswith("Bed"))
+        self.assertTrue(R["bedGone"])
+        self.assertTrue(R["bedBack"])
+        self.assertIn("Nothing, it stands on its own", R["plugCard"])
+        c = R["changes"]
+        for line in ("Changed: the room (size, wall colour)", "Removed: Window window-1", "Added: Window window-2",
+                     "Changed: Plant in the corner (type)", "Added: Nightstand (copy)", "Removed: Window blinds (blinds)",
+                     "Changed: Desk plug (smart plug) (moved)"):
+            self.assertIn(line, c)
+        self.assertTrue(any(x.startswith("Changed: Desk on the west wall") and "recoloured" in x for x in c), c)
+        self.assertTrue(any(x.startswith("Changed: Bed") and "moved" in x for x in c), c)
+        text = R["copyText"]
+        if not text:
+            self.skipTest("the clipboard took the text")
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(twin, "SPACES", Path(tmp)):
+            (Path(tmp) / "room").mkdir()
+            (Path(tmp) / "room" / "scene.json").write_text(json.dumps(sample), encoding="utf-8")
+            (Path(tmp) / "edits.txt").write_text(text, encoding="utf-8")
+            with contextlib.redirect_stdout(io.StringIO()) as out:
+                code = twin.main(["edits", "room", str(Path(tmp) / "edits.txt")])
+            self.assertEqual(code, 0, out.getvalue())
+            self.assertIn("My room and the Playground are the same now.", out.getvalue())
+            mine = json.loads((Path(tmp) / "room" / "scene.json").read_text(encoding="utf-8"))
+            self.assertEqual((mine["room"]["width"], mine["room"]["wall"]), (4, "#c9d3c0"))
+            door = next(o for o in mine["openings"] if o["id"] == "door-1")
+            self.assertEqual((round(door["to"] - door["from"], 3), door["hinge"]), (1, "right"))
+            self.assertEqual([o["id"] for o in mine["openings"] if o["kind"] == "window"], ["window-2"])
+            self.assertEqual(next(o for o in mine["objects"] if o["id"] == "plant")["type"], "box")
+            self.assertEqual(next(o for o in mine["objects"] if o["id"] == "desk")["color"], "#2f3e5c")
+            self.assertIn("Nightstand (copy)", [o["label"] for o in mine["objects"]])
+            self.assertNotIn("blinds", [d["id"] for d in mine["devices"]])
+            self.assertIn("at", next(d for d in mine["devices"] if d["id"] == "monitor-plug"))
 
 
     def test_link_opens_a_view(self):

@@ -67,7 +67,7 @@
   #msg small { color: var(--muted); display: block; margin-top: 6px; word-break: break-word; }
   code { font: 12.5px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; background: var(--card); padding: 1px 5px; border-radius: 4px; }
   aside {
-    width: 300px; flex: none; overflow-y: auto; padding: 4px 16px 24px;
+    width: 300px; flex: none; overflow-y: auto; padding: 0 16px 24px;
     background: var(--panel); border-left: 1px solid var(--line);
   }
   h2 {
@@ -185,6 +185,18 @@
   .ed-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 10px; }
   .editor label { display: grid; gap: 2px; font-size: 12px; color: var(--muted); }
   .editor input { font: inherit; font-size: 13px; color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 4px 6px; min-width: 0; }
+  .editor select { font: inherit; font-size: 13px; color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 4px 4px; min-width: 0; }
+  .ed-label { font-size: 12px; color: var(--muted); margin-bottom: -4px; }
+  .colors { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
+  .colors input[type="color"] { width: 30px; height: 24px; padding: 0 2px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); cursor: pointer; }
+  .swatch { width: 20px; height: 20px; padding: 0; border-radius: 50%; border: 1px solid rgba(0, 0, 0, 0.25); }
+  .swatch[aria-pressed="true"] { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .colors .linkish { font-size: 12px; margin-left: 2px; }
+  .undo-row { margin-top: 14px; }
+  .undo-row button { font-size: 12px; padding: 4px 12px; }
+  button:disabled { opacity: 0.45; cursor: default; }
+  .tone-custom { cursor: pointer; position: relative; }
+  .tone-custom input { width: 16px; height: 14px; padding: 0; border: 0; background: none; cursor: pointer; }
   .danger { color: #e0785c; }
   .hist { margin-top: 8px; color: var(--accent); }
   .hist svg { width: 100%; height: 44px; display: block; border: 1px solid var(--line); border-radius: 6px; box-sizing: border-box; }
@@ -250,6 +262,8 @@
     <input type="search" id="object-search" class="search" placeholder="Find furniture…" aria-label="Find furniture by name or type">
     <ul id="object-list" class="objects"></ul>
     <p id="object-none" class="small" hidden>Nothing matches.</p>
+    <h2>Doors and windows</h2>
+    <ul id="opening-list" class="objects"></ul>
     <h2>How sure is this?</h2>
     <div id="confidence"></div>
     </section>
@@ -260,6 +274,7 @@
     </div>
     <p id="play-note" class="play-note" hidden>Playground: try changes here. Your room stays as it is until you keep them.</p>
     <section id="play-panel" hidden>
+      <div class="ed-row undo-row"><button id="undo" type="button" disabled>Undo</button><button id="redo" type="button" disabled>Redo</button></div>
       <h2>Add</h2>
       <div class="add-row"><select id="add-what" aria-label="What to add"></select><button id="add-btn" type="button">Add</button></div>
       <h2>Changes</h2>
@@ -275,6 +290,8 @@
       </div>
       <p id="copy-note" class="small" hidden></p>
       <textarea id="copy-box" hidden readonly aria-label="Changes to copy"></textarea>
+      <h2>Room</h2>
+      <div id="room-edit-wrap"></div>
     </section>
     </section>
     <section id="pane-devices" role="tabpanel" aria-labelledby="tab-devices" hidden>
@@ -416,6 +433,7 @@ function normalise(s) {
   const room = {
     width: Math.max(1, num(r.width, 4)), length: Math.max(1, num(r.length, 5)),
     height: Math.max(2, num(r.height, 2.6)), floor: isColor(r.floor) ? r.floor : '#c4a27c',
+    wall: isColor(r.wall) ? r.wall : '#efe9df',
   };
   room.outline = cleanOutline(r.outline, room);
   room.isRect = !room.outline;
@@ -626,8 +644,8 @@ function describe(o, s, words) {
 // ---------------------------------------------------------------------------
 // Panels (work even if the 3D library can't load)
 // ---------------------------------------------------------------------------
-let onSelect3D = () => {};
-let selectedIndex = -1;
+let onSelect3D = () => {}, onOpening3D = () => {}, onNudge3D = () => {}, camForward = () => [0, -1];
+let selectedIndex = -1, selectedOpening = -1;
 
 function fillPanels(s) {
   const n = s.objects.length, k = s.openings.length;
@@ -661,6 +679,17 @@ function fillPanels(s) {
     list.appendChild(li);
   });
   filterObjects();
+  const ops = $('#opening-list');
+  ops.innerHTML = s.openings.length ? '' : '<li class="small">None.</li>';
+  s.openings.forEach((o, k) => {
+    const li = document.createElement('li');
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.innerHTML = '<span>' + esc(openingName(s, k)) + '</span><span class="type">' + esc(wallShort(s, o.wall)) + '</span>';
+    b.addEventListener('click', () => (k === selectedOpening ? select(-1) : selectOpening(k)));
+    li.appendChild(b);
+    ops.appendChild(li);
+  });
 
   $('#confidence').innerHTML = s.confidence.notes.length
     ? '<ul class="notes">' + s.confidence.notes.map((t) => '<li>' + esc(t) + '</li>').join('') + '</ul>'
@@ -668,9 +697,11 @@ function fillPanels(s) {
   const words = wallWords(s);
   select.render = (i) => {
     $('#selected').innerHTML = selectedDevice >= 0 ? describeDevice(selectedDevice, s, words) + (mode === 'play' ? deviceEditor(selectedDevice) : '')
+      : selectedOpening >= 0 ? describeOpening(selectedOpening, s, words) + (mode === 'play' ? openingEditor(selectedOpening, s, words) : '')
       : i < 0 ? 'Click an object in the 3D view or in the list.'
       : describe(s.objects[i], s, words) + (mode === 'play' ? objectEditor(s.objects[i]) : '');
     list.querySelectorAll('button').forEach((b, j) => b.classList.toggle('active', j === i));
+    ops.querySelectorAll('button').forEach((b, k) => b.classList.toggle('active', k === selectedOpening));
     document.querySelectorAll('#device-list .dev').forEach((r, j) => r.classList.toggle('active-row', j === selectedDevice));
   };
 }
@@ -713,13 +744,49 @@ $('#object-search').addEventListener('input', filterObjects);
 function select(i) {
   selectedIndex = i;
   selectedDevice = -1;
+  selectedOpening = -1;
   if (select.render) select.render(i);
   onSelect3D(i);
   onDevicePick3D(-1);
 }
+function selectOpening(k) {
+  selectedIndex = -1;
+  selectedDevice = -1;
+  selectedOpening = k;
+  if (select.render) select.render(-1);
+  onSelect3D(-1);
+  onDevicePick3D(-1);
+  onOpening3D(k);
+}
+// "Door", or "Window 2" when there is more than one window.
+function openingName(s, k) {
+  const o = s.openings[k], same = s.openings.filter((x) => x.kind === o.kind);
+  return (o.kind === 'door' ? 'Door' : 'Window') + (same.length > 1 ? ' ' + (same.indexOf(o) + 1) : '');
+}
+// A wall in words: the main wall of a side by its name, other walls by number and the way they face.
+function wallShort(s, i) {
+  const w = s.walls[i];
+  return w.main ? w.side + ' wall' : 'wall ' + i + ' (faces ' + w.side + ')';
+}
+function describeOpening(k, s, words) {
+  const o = s.openings[k], w = s.walls[o.wall];
+  const along = w.axis === 'x' ? 'west' : 'north';
+  const parts = [
+    '<p class="sel-label">' + esc(openingName(s, k)) + '</p>',
+    '<p class="small">' + o.kind + '</p>',
+    '<p>In the ' + esc(w.main ? words.full(w.side) : wallShort(s, o.wall)) + '</p>',
+    '<p>' + m2(o.to - o.from) + ' wide, ' + (o.kind === 'door' ? m2(o.top) + ' high' : 'from ' + m2(o.bottom) + ' to ' + m2(o.top) + ' above the floor') + '</p>',
+    '<p>Starts ' + m2(o.from) + ' from the ' + esc(words.full(along)) + '</p>',
+  ];
+  if (o.hinge) parts.push('<p>Hinges on the ' + o.hinge + ' (seen from inside)</p>');
+  if (o.depth > WALL_T) parts.push('<p>Deep window: the glass sits ' + m2(o.depth) + ' into the wall</p>');
+  const on = s.devices.filter((d) => d.opening === o.id).map((d) => d.label);
+  if (on.length) parts.push('<p>Devices: ' + esc(on.join(', ')) + '</p>');
+  return parts.join('');
+}
 // Escape clears the selection (not while typing in a field, if a page ever adds one).
 addEventListener('keydown', (ev) => {
-  if (ev.key === 'Escape' && (selectedIndex >= 0 || selectedDevice >= 0) && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement && document.activeElement.tagName)) select(-1);
+  if (ev.key === 'Escape' && (selectedIndex >= 0 || selectedDevice >= 0 || selectedOpening >= 0) && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement && document.activeElement.tagName)) select(-1);
 });
 
 
@@ -747,8 +814,14 @@ function replay(base, edits) {
   const out = clone(base), kept = [];
   let stale = 0;
   for (const e of Array.isArray(edits) ? edits : []) {
-    if (!e || (e.item !== 'object' && e.item !== 'device')) continue;
-    const key = e.item === 'object' ? 'objects' : 'devices', cmp = e.item === 'device' ? noState : (x) => x;
+    if (!e || !EDIT_LISTS[e.item]) continue;
+    if (e.item === 'room') {
+      if (e.op !== 'set' || !e.value || typeof e.value !== 'object' || same(out.room, e.value)) continue;
+      out.room = clone(e.value);
+      kept.push(e);
+      continue;
+    }
+    const key = EDIT_LISTS[e.item], cmp = e.item === 'device' ? noState : (x) => x;
     const list = (out[key] = Array.isArray(out[key]) ? out[key] : []);
     if (e.op === 'remove') {
       const i = list.findIndex((x) => x.id === e.id);
@@ -768,9 +841,35 @@ function replay(base, edits) {
   }
   return { raw: out, kept, stale };
 }
+const EDIT_LISTS = { object: 'objects', device: 'devices', opening: 'openings', room: 'room' };
+const editId = (x) => (x.item === 'room' ? 'room' : x.op === 'remove' ? x.id : x.value.id);
+// Undo and Redo (SPEC §7): snapshots of the person's edits. Everything recorded in one go (one click, one
+// drag) is one step, because the snapshot is taken only once until the current task ends.
+let undoStack = [], redoStack = [], snapshotTaken = false;
+function snapshot() {
+  if (snapshotTaken) return;
+  snapshotTaken = true;
+  queueMicrotask(() => { snapshotTaken = false; });
+  undoStack.push(clone(playEdits));
+  if (undoStack.length > 100) undoStack.shift();
+  redoStack = [];
+}
+function undo() {
+  if (!undoStack.length) return;
+  redoStack.push(clone(playEdits));
+  playEdits = undoStack.pop();
+  refreshPlay();
+}
+function redo() {
+  if (!redoStack.length) return;
+  undoStack.push(clone(playEdits));
+  playEdits = redoStack.pop();
+  refreshPlay();
+}
 function recordEdit(e) {
-  const id = e.op === 'remove' ? e.id : e.value.id;
-  const mine = (x) => x.item === e.item && (x.op === 'remove' ? x.id : x.value.id) === id;
+  snapshot();
+  const id = editId(e);
+  const mine = (x) => x.item === e.item && editId(x) === id;
   const added = playEdits.some((x) => mine(x) && x.added);
   if (e.op === 'remove' && added) { playEdits = playEdits.filter((x) => !mine(x)); return; } // added and removed again: nothing
   if (e.op === 'set' && added) e.added = true;
@@ -783,7 +882,7 @@ const OBJECT_WHAT = [['moved', ['at']], ['turned', ['rot']], ['resized', ['size'
   ['renamed', ['label']], ['recoloured', ['color']], ['type', ['type']], ['notes', ['notes']]];
 const OPENING_WHAT = [['moved', ['wall', 'from', 'to']], ['height', ['bottom', 'top']], ['hinge', ['hinge']], ['depth', ['depth']], ['kind', ['kind']]];
 const DEVICE_WHAT = [['kind', ['kind', 'measures']], ['renamed', ['label']], ['moved', ['object', 'opening', 'at', 'elevation']], ['notes', ['notes']]];
-const ROOM_WHAT = [['size', ['width', 'length']], ['height', ['height']], ['floor colour', ['floor']], ['shape', ['outline']]];
+const ROOM_WHAT = [['size', ['width', 'length']], ['height', ['height']], ['floor colour', ['floor']], ['wall colour', ['wall']], ['shape', ['outline']]];
 function whatChanged(a, b, fields) {
   const out = [], seen = new Set();
   for (const [word, keys] of fields) {
@@ -831,7 +930,28 @@ function initPlayground() {
   const opts = Object.keys(DEFAULTS).map((t) => '<option value="obj:' + t + '">' + esc(t.replace(/-/g, ' ')) + '</option>').join('');
   const kinds = ['light', 'plug', 'blinds', 'thermostat', 'fan', 'lock', 'speaker', 'temperature', 'humidity', 'motion', 'contact', 'air'];
   $('#add-what').innerHTML = '<optgroup label="Furniture">' + opts + '</optgroup><optgroup label="Devices">' +
-    kinds.map((k) => '<option value="dev:' + k + '">' + esc(DEVICE_WORDS[k]) + '</option>').join('') + '</optgroup>';
+    kinds.map((k) => '<option value="dev:' + k + '">' + esc(DEVICE_WORDS[k]) + '</option>').join('') + '</optgroup>' +
+    '<optgroup label="Doors and windows"><option value="op:door">Door</option><option value="op:window">Window</option></optgroup>';
+  $('#undo').addEventListener('click', undo);
+  $('#redo').addEventListener('click', redo);
+  $('#room-edit-wrap').addEventListener('change', (ev) => {
+    const f = ev.target.closest('[data-f]');
+    if (f && mode === 'play') editRoom(f.dataset.f, f.value);
+  });
+  // Colours (furniture, floor, walls): a ready-made colour or Default is a click, the picker a change.
+  const colourTo = (key, value) => {
+    if (mode !== 'play') return;
+    if (key === 'object') editSelected('color', null, value);
+    else editRoom(key, value);
+  };
+  document.addEventListener('click', (ev) => {
+    const b = ev.target.closest('button[data-color-key]');
+    if (b) colourTo(b.dataset.colorKey, b.dataset.color);
+  });
+  document.addEventListener('change', (ev) => {
+    const c = ev.target.closest('input[data-color-key]');
+    if (c) colourTo(c.dataset.colorKey, c.value);
+  });
   $('#mode-room').addEventListener('click', () => showMode('room'));
   $('#mode-play').addEventListener('click', () => showMode('play'));
   $('#open-play').addEventListener('click', () => showMode('play'));
@@ -841,6 +961,7 @@ function initPlayground() {
   $('#reset-no').addEventListener('click', () => { $('#reset-confirm').hidden = true; });
   $('#reset-yes').addEventListener('click', () => {
     $('#reset-confirm').hidden = true;
+    snapshot();
     playEdits = []; droppedEdits = 0;
     saveEdits();
     refreshPlay();
@@ -853,8 +974,8 @@ function initPlayground() {
     const b = ev.target.closest('[data-goto]');
     if (!b) return;
     const id = b.dataset.goto;
-    if (id.startsWith('device:')) { const j = current.devices.findIndex((d) => d.id === id.slice(7)); if (j >= 0) selectDevice(j); }
-    else { const i = current.objects.findIndex((o) => o.id === id); if (i >= 0) select(i); }
+    if (id === 'room') { const r = $('#room-editor'); if (r) { r.scrollIntoView({ block: 'nearest' }); const f = r.querySelector('input'); if (f) f.focus(); } return; }
+    selectByKey(id);
   });
   $('#play-hint').addEventListener('click', (ev) => { if (ev.target.closest('button')) showMode('play'); });
   $('#selected').addEventListener('click', (ev) => {
@@ -866,11 +987,7 @@ function initPlayground() {
     if (f && mode === 'play') editSelected('field', f.dataset.f, f.value);
   });
   addEventListener('hashchange', () => { if (location.hash === '#playground' && mode !== 'play') showMode('play'); });
-  onPlayDrag = (i, at) => {
-    const o = rawPlay.objects.find((x) => x.id === current.objects[i].id);
-    if (!o) return;
-    setObject(Object.assign(clone(o), { at }));
-  };
+  onPlayDrag = (i, at) => moveObject(i, at);
 }
 
 function renderPlayPanels() {
@@ -902,6 +1019,10 @@ function renderPlayPanels() {
     const o = $('#add-what').querySelector('option[value="dev:' + k + '"]');
     if (o) o.disabled = !free(k);
   }
+  for (const k of ['door', 'window']) $('#add-what').querySelector('option[value="op:' + k + '"]').disabled = !openingSpot(NEW_OPENING[k].width);
+  $('#undo').disabled = !undoStack.length;
+  $('#redo').disabled = !redoStack.length;
+  if (mode === 'play') $('#room-edit-wrap').innerHTML = roomEditor(current);
 }
 
 let rebuilding = Promise.resolve(), stop3D = null;
@@ -929,30 +1050,40 @@ function showMode(m) {
 function refreshPlay(selectId) {
   const r = replay(rawPlayBase, playEdits);
   rawPlay = r.raw; playEdits = r.kept;
+  // A step that changed nothing (a field set to the value it had) isn't worth an Undo.
+  if (undoStack.length && same(undoStack[undoStack.length - 1], playEdits)) undoStack.pop();
   saveEdits();
   if (mode !== 'play') { renderPlayPanels(); return; }
-  const was = selectId || (selectedDevice >= 0 ? 'device:' + current.devices[selectedDevice].id : selectedIndex >= 0 ? current.objects[selectedIndex].id : null);
+  const was = selectId !== undefined ? selectId : selectedKey();
   current = normalise(rawPlay);
   fillPanels(current);
   fillDevices(current);
   renderPlayPanels();
-  selectedIndex = -1; selectedDevice = -1;
-  rebuild3D(current).then(() => {
-    if (!was) { select.render(-1); return; }
-    if (was.startsWith('device:')) { const j = current.devices.findIndex((d) => d.id === was.slice(7)); if (j >= 0) selectDevice(j); else select(-1); }
-    else select(current.objects.findIndex((o) => o.id === was));
-  });
+  selectedIndex = -1; selectedDevice = -1; selectedOpening = -1;
+  rebuild3D(current).then(() => selectByKey(was));
+}
+// The selection as one string ('desk', 'device:lamp', 'opening:door-1'), so it survives a rebuild.
+function selectedKey() {
+  if (selectedDevice >= 0) return 'device:' + current.devices[selectedDevice].id;
+  if (selectedOpening >= 0) return 'opening:' + current.openings[selectedOpening].id;
+  return selectedIndex >= 0 ? current.objects[selectedIndex].id : '';
+}
+function selectByKey(key) {
+  if (!key || key === 'room') { select(-1); return; }
+  if (key.startsWith('device:')) { const j = current.devices.findIndex((d) => d.id === key.slice(7)); if (j >= 0) selectDevice(j); else select(-1); return; }
+  if (key.startsWith('opening:')) { const k = current.openings.findIndex((o) => o.id === key.slice(8)); if (k >= 0) selectOpening(k); else select(-1); return; }
+  select(current.objects.findIndex((o) => o.id === key));
 }
 
 // ---- editing (Playground only) ----
 function footprintOf(o) { return o.rot % 180 ? [o.size[1], o.size[0]] : [o.size[0], o.size[1]]; }
-function keepInside(o) {
-  const W = current.room.width, L = current.room.length;
+function keepInside(o, room = current.room) {
+  const W = room.width, L = room.length;
   o.size = [Math.min(Math.max(o.size[0], 0.05), o.rot % 180 ? L : W), Math.min(Math.max(o.size[1], 0.01), o.rot % 180 ? W : L),
-    Math.min(Math.max(o.size[2], 0.01), current.room.height)].map(r3);
+    Math.min(Math.max(o.size[2], 0.01), room.height)].map(r3);
   const [fw, fd] = footprintOf(o);
   o.at = [r3(Math.min(Math.max(o.at[0], fw / 2), W - fw / 2)), r3(Math.min(Math.max(o.at[1], fd / 2), L - fd / 2))];
-  o.elevation = o.type === 'ceiling-light' ? r3(current.room.height - o.size[2]) : r3(Math.min(Math.max(o.elevation, 0), current.room.height));
+  o.elevation = o.type === 'ceiling-light' ? r3(room.height - o.size[2]) : r3(Math.min(Math.max(o.elevation, 0), room.height));
   return o;
 }
 function setObject(o, added) {
@@ -963,54 +1094,179 @@ function setDeviceItem(d, added) {
   recordEdit({ op: 'set', item: 'device', value: d, ...(added ? { added: true } : {}) });
   refreshPlay('device:' + d.id);
 }
+function setOpening(o, added) {
+  recordEdit({ op: 'set', item: 'opening', value: o, ...(added ? { added: true } : {}) });
+  refreshPlay('opening:' + o.id);
+}
+// Ready-made colours (SPEC §7): [name, colour].
+const FURNITURE_COLORS = [['White', '#f2f0eb'], ['Light grey', '#c9c7c2'], ['Black', '#2a2a2c'], ['Oak', '#c49a6b'],
+  ['Walnut', '#6b4a32'], ['Navy', '#2f3e5c'], ['Sage', '#8fa58a'], ['Terracotta', '#b4553a']];
+const FLOOR_COLORS = [['Light oak', '#c4a27c'], ['Honey', '#b0834f'], ['Walnut', '#6e4b33'], ['Ash grey', '#a59c90'],
+  ['Concrete', '#8f8d88'], ['White', '#e6e2da'], ['Terracotta', '#b9704f'], ['Slate', '#4a4e54']];
+const WALL_COLORS = [['Warm white', '#efe9df'], ['Pure white', '#f7f7f5'], ['Greige', '#d8d0c4'], ['Sage', '#c9d3c0'],
+  ['Sky', '#cfdde8'], ['Blush', '#ecd5cc'], ['Sand', '#e3d3b4'], ['Charcoal', '#4b4d52']];
+// The colour each builder uses when an object has none, so the picker starts at what you see.
+const TYPE_COLORS = {
+  bed: '#b9ad99', sofa: '#7a8592', armchair: '#8b7a66', chair: '#2c2c30', desk: '#c9a679', table: '#b88d5f', 'coffee-table': '#9b7150',
+  wardrobe: '#a2693c', shelf: '#b98a5a', cabinet: '#d9d2c5', nightstand: '#a2693c', fitness: '#3a3a3e', tv: '#161618', monitor: '#1c1c1e',
+  'floor-lamp': '#efe5d1', lamp: '#efe5d1', fan: '#e8e6e1', speaker: '#2f3033', 'ceiling-light': '#f2ede3', radiator: '#f1f1ef',
+  plant: '#2f6a35', rug: '#9d8a70', box: '#c49a6b', appliance: '#eeeeec', sink: '#e8e4dc', 'kitchen-counter': '#e9e5dd', other: '#b8b1a5',
+};
+const TYPE_WORDS = (t) => t.charAt(0).toUpperCase() + t.slice(1).replace(/-/g, ' ');
+// A colour row: picker, ready-made colours and Default. `key` says what it colours.
+function colorRow(key, value, presets, label) {
+  return '<div class="colors" role="group" aria-label="' + esc(label) + '"><input type="color" data-color-key="' + key + '" value="' + value +
+    '" aria-label="' + esc(label) + ': pick any colour">' + presets.map(([name, c]) => '<button type="button" class="swatch" data-color-key="' + key +
+    '" data-color="' + c + '" title="' + esc(name) + '" aria-label="' + esc(label) + ': ' + esc(name) + '" aria-pressed="' + (value === c) +
+    '" style="background:' + c + '"></button>').join('') + '<button type="button" class="linkish" data-color-key="' + key + '" data-color="">Default</button></div>';
+}
+const numField = (key, label, v, step = 0.05, extra = '') => '<label>' + label + ' <input type="number" data-f="' + key + '" step="' + step + '" value="' + r3(v) + '"' + extra + '></label>';
 function objectEditor(o) {
-  const f = (key, label, v, step) => '<label>' + label + ' <input type="number" data-f="' + key + '" step="' + step + '" value="' + v + '"></label>';
   return '<div class="editor"><div class="ed-row"><button type="button" data-ed="turn-left">Turn left</button>' +
-    '<button type="button" data-ed="turn-right">Turn right</button><button type="button" data-ed="remove" class="danger">Remove</button></div>' +
-    '<label>Name <input type="text" data-f="label" maxlength="60" value="' + esc(o.label) + '"></label><div class="ed-grid">' +
-    f('w', 'Width (m)', o.size[0], 0.05) + f('d', 'Depth (m)', o.size[1], 0.05) + f('h', 'Height (m)', o.size[2], 0.05) +
-    f('elevation', 'Above the floor (m)', o.elevation, 0.05) + f('x', 'From the west wall (m)', o.at[0], 0.05) +
-    f('z', 'From the north wall (m)', o.at[1], 0.05) + '</div><p class="small">Or drag it across the floor in 3D.</p></div>';
+    '<button type="button" data-ed="turn-right">Turn right</button><button type="button" data-ed="duplicate">Duplicate</button>' +
+    '<button type="button" data-ed="remove" class="danger">Remove</button></div>' +
+    '<label>Name <input type="text" data-f="label" maxlength="60" value="' + esc(o.label) + '"></label>' +
+    '<label>Type <select data-f="type">' + Object.keys(DEFAULTS).map((t) => '<option value="' + t + '"' + (t === o.type ? ' selected' : '') + '>' +
+      esc(TYPE_WORDS(t)) + '</option>').join('') + '</select></label>' +
+    '<div class="ed-label">Colour</div>' + colorRow('object', o.color || TYPE_COLORS[o.type] || '#b8b1a5', FURNITURE_COLORS, 'Colour') +
+    '<div class="ed-grid">' +
+    numField('w', 'Width (m)', o.size[0]) + numField('d', 'Depth (m)', o.size[1]) + numField('h', 'Height (m)', o.size[2]) +
+    numField('elevation', 'Above the floor (m)', o.elevation) + numField('x', 'From the west wall (m)', o.at[0]) +
+    numField('z', 'From the north wall (m)', o.at[1]) + '</div><p class="small">Or drag it across the floor in 3D. Keys: arrows move it, R turns it.</p></div>';
+}
+// Where a device can be attached (SPEC §7): [value, words] for the "Attached to" list.
+function attachOptions(d) {
+  const ops = current.openings.map((o, k) => [o, k]);
+  if (d.key === 'blinds') return ops.filter(([o]) => o.kind === 'window').map(([o, k]) => ['op:' + o.id, openingName(current, k)]);
+  if (d.key === 'lock') return ops.filter(([o]) => o.kind === 'door').map(([o, k]) => ['op:' + o.id, openingName(current, k)]);
+  if (d.key === 'contact') return ops.map(([o, k]) => ['op:' + o.id, openingName(current, k)]);
+  return [['', 'Nothing, it stands on its own'], ...current.objects.map((o) => ['obj:' + o.id, o.label])];
 }
 function deviceEditor(j) {
   const d = current.devices[j];
   const at = !d.object && !d.opening;
-  const f = (key, label, v) => '<label>' + label + ' <input type="number" data-f="' + key + '" step="0.05" value="' + v + '"></label>';
+  const now = d.opening ? 'op:' + d.opening : d.object ? 'obj:' + d.object : '';
   return '<div class="editor"><div class="ed-row"><button type="button" data-ed="remove" class="danger">Remove</button></div>' +
     '<label>Name <input type="text" data-f="label" maxlength="60" value="' + esc(d.label) + '"></label>' +
-    (at ? '<div class="ed-grid">' + f('x', 'From the west wall (m)', d.at[0]) + f('z', 'From the north wall (m)', d.at[1]) +
-      f('elevation', 'Height (m)', d.elevation) + '</div>' : '') + '</div>';
+    '<label>Attached to <select data-f="attach">' + attachOptions(d).map(([v, w]) => '<option value="' + esc(v) + '"' + (v === now ? ' selected' : '') + '>' +
+      esc(w) + '</option>').join('') + '</select></label>' +
+    (at ? '<div class="ed-grid">' + numField('x', 'From the west wall (m)', d.at[0]) + numField('z', 'From the north wall (m)', d.at[1]) +
+      numField('elevation', 'Height (m)', d.elevation) + '</div>' : '') + '</div>';
 }
-function editSelected(what, field, value) {
+function openingEditor(k, s, words) {
+  const o = s.openings[k], w = s.walls[o.wall];
+  const along = w.axis === 'x' ? 'From the west wall (m)' : 'From the north wall (m)';
+  const wallName = (x) => (x.main ? words.full(x.side) : wallShort(s, x.i)) + ', ' + m2(x.end - x.start);
+  return '<div class="editor"><div class="ed-row"><button type="button" data-ed="remove" class="danger">Remove</button></div>' +
+    '<label>Wall <select data-f="wall">' + s.walls.filter((x) => x.end - x.start >= 0.3).map((x) => '<option value="' + x.i + '"' + (x.i === o.wall ? ' selected' : '') + '>' +
+      esc(wallName(x)) + '</option>').join('') + '</select></label><div class="ed-grid">' +
+    numField('from', along, o.from) + numField('width', 'Width (m)', o.to - o.from) +
+    (o.kind === 'window' ? numField('bottom', 'Sill height (m)', o.bottom) + numField('height', 'Window height (m)', o.top - o.bottom)
+      : numField('top', 'Height (m)', o.top)) + '</div>' +
+    (o.kind === 'door' ? '<label>Hinges <select data-f="hinge">' + [['', 'Not shown'], ['left', 'On the left (seen from inside)'], ['right', 'On the right (seen from inside)']]
+      .map(([v, t]) => '<option value="' + v + '"' + ((o.hinge || '') === v ? ' selected' : '') + '>' + t + '</option>').join('') + '</select></label>' : '') + '</div>';
+}
+function roomEditor(s) {
+  const r = s.room;
+  return '<div class="editor" id="room-editor">' +
+    (r.isRect ? '<div class="ed-grid">' + numField('width', 'Width (m)', r.width, 0.05, ' min="1" max="50"') + numField('length', 'Length (m)', r.length, 0.05, ' min="1" max="50"') + '</div>'
+      : '<p class="small">Not a rectangle: ask Claude to change its shape.</p>') +
+    '<div class="ed-grid">' + numField('height', 'Ceiling height (m)', r.height, 0.05, ' min="2" max="8"') + '</div>' +
+    '<div class="ed-label">Floor colour</div>' + colorRow('floor', r.floor, FLOOR_COLORS, 'Floor colour') +
+    '<div class="ed-label">Wall colour</div>' + colorRow('wall', r.wall, WALL_COLORS, 'Wall colour') + '</div>';
+}
+const rawOf = (key, id) => { const x = (rawPlay[key] || []).find((y) => y.id === id); return x ? clone(x) : undefined; };
+function removeSelected() {
   if (selectedDevice >= 0) {
-    const d = clone(rawPlay.devices.find((x) => x.id === current.devices[selectedDevice].id));
-    if (what === 'remove') { recordEdit({ op: 'remove', item: 'device', id: d.id }); selectedDevice = -1; refreshPlay(''); return; }
-    if (what !== 'field') return;
-    if (field === 'label') { if (!value.trim()) return; d.label = value.trim().slice(0, 60); }
-    else {
-      const v = parseFloat(value);
-      if (!Number.isFinite(v)) return;
-      if (field === 'x') d.at = [r3(Math.min(Math.max(v, 0), current.room.width)), d.at[1]];
-      if (field === 'z') d.at = [d.at[0], r3(Math.min(Math.max(v, 0), current.room.length))];
-      if (field === 'elevation') d.elevation = r3(Math.min(Math.max(v, 0), current.room.height));
-    }
-    setDeviceItem(d);
+    recordEdit({ op: 'remove', item: 'device', id: current.devices[selectedDevice].id });
+    refreshPlay('');
+  } else if (selectedOpening >= 0) {
+    const id = current.openings[selectedOpening].id;
+    recordEdit({ op: 'remove', item: 'opening', id });
+    for (const d of rawPlay.devices || []) if (d.opening === id) recordEdit({ op: 'remove', item: 'device', id: d.id });
+    refreshPlay('');
+  } else if (selectedIndex >= 0) {
+    const id = current.objects[selectedIndex].id;
+    recordEdit({ op: 'remove', item: 'object', id });
+    for (const d of rawPlay.devices || []) if (d.object === id) recordEdit({ op: 'remove', item: 'device', id: d.id });
+    refreshPlay('');
+  }
+}
+function duplicateSelected() {
+  if (selectedIndex < 0) return;
+  const src = current.objects[selectedIndex], o = rawOf('objects', src.id);
+  o.id = uniqueId(src.id, rawPlay.objects);
+  o.label = (src.label + ' (copy)').slice(0, 60);
+  const [fw, fd] = footprintOf(src);
+  o.at = src.elevation > 0.01 ? [src.at[0], src.at[1]] : freeSpot(fw, fd, src.at);
+  recordEdit({ op: 'set', item: 'object', added: true, value: keepInside(o) });
+  // Its devices come along (a lamp's light), with new ids.
+  for (const d of (rawPlay.devices || []).filter((x) => x.object === src.id)) {
+    recordEdit({ op: 'set', item: 'device', added: true, value: Object.assign(clone(d), { id: uniqueId(d.id, rawPlay.devices), object: o.id, label: o.label }) });
+  }
+  refreshPlay(o.id);
+}
+// Move furniture to `at` (a drag, or the arrow keys): one step.
+function moveObject(i, at) {
+  const c = current.objects[i], o = rawOf('objects', c.id);
+  if (!o) return;
+  setObject(Object.assign(o, { at, size: c.size.slice(), rot: c.rot, elevation: c.elevation, type: c.type }));
+}
+// Keys in the Playground (SPEC §7): arrows move the selected furniture along the walls as you see them,
+// R turns it, Delete removes, Cmd/Ctrl+D duplicates, Cmd/Ctrl+Z undoes. Arrow presses in a row are one step.
+let nudge = null;
+function flushNudge() {
+  if (!nudge) return;
+  const n = nudge;
+  nudge = null;
+  clearTimeout(n.timer);
+  moveObject(n.i, n.at);
+}
+addEventListener('keydown', (ev) => {
+  if (mode !== 'play' || ev.defaultPrevented) return;
+  const el = document.activeElement;
+  if (el && (/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) || el.isContentEditable)) return;
+  const mod = ev.metaKey || ev.ctrlKey, k = ev.key.length === 1 ? ev.key.toLowerCase() : ev.key;
+  if (mod && k === 'z') { ev.preventDefault(); flushNudge(); if (ev.shiftKey) redo(); else undo(); return; }
+  if (mod && k === 'y') { ev.preventDefault(); redo(); return; }
+  if (mod && k === 'd') { if (selectedIndex >= 0) { ev.preventDefault(); flushNudge(); duplicateSelected(); } return; }
+  if (mod || ev.altKey) return;
+  if (k === 'Delete' || k === 'Backspace') {
+    if (selectedIndex >= 0 || selectedDevice >= 0 || selectedOpening >= 0) { ev.preventDefault(); nudge = null; removeSelected(); }
     return;
   }
   if (selectedIndex < 0) return;
-  const id = current.objects[selectedIndex].id;
-  const o = clone(rawPlay.objects.find((x) => x.id === id));
-  if (what === 'remove') {
-    recordEdit({ op: 'remove', item: 'object', id });
-    // Its devices go with it.
-    for (const d of rawPlay.devices || []) if (d.object === id) recordEdit({ op: 'remove', item: 'device', id: d.id });
-    selectedIndex = -1;
-    refreshPlay('');
-    return;
-  }
+  if (k === 'r') { ev.preventDefault(); flushNudge(); editSelected(ev.shiftKey ? 'turn-left' : 'turn-right'); return; }
+  const dir = { ArrowUp: [0, 1], ArrowDown: [0, -1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] }[k];
+  if (!dir) return;
+  ev.preventDefault();
+  // "Up" is away from you along the room's walls: the camera's direction, snapped to x or z.
+  let [fx, fz] = camForward();
+  if (Math.abs(fx) > Math.abs(fz)) { fx = Math.sign(fx); fz = 0; } else { fz = Math.sign(fz); fx = 0; }
+  const step = ev.shiftKey ? 0.01 : 0.05, i = selectedIndex, o = current.objects[i];
+  const mx = (fx * dir[1] - fz * dir[0]) * step, mz = (fz * dir[1] + fx * dir[0]) * step;
+  const base = nudge && nudge.i === i ? nudge.at : o.at, [fw, fd] = footprintOf(o);
+  const at = [r3(Math.min(Math.max(base[0] + mx, fw / 2), current.room.width - fw / 2)), r3(Math.min(Math.max(base[1] + mz, fd / 2), current.room.length - fd / 2))];
+  if (nudge && nudge.i !== i) flushNudge();
+  if (nudge) clearTimeout(nudge.timer);
+  nudge = { i, at, timer: setTimeout(flushNudge, 450) };
+  onNudge3D(i, at);
+});
+
+function editSelected(what, field, value) {
+  if (what === 'remove') { removeSelected(); return; }
+  if (what === 'duplicate') { duplicateSelected(); return; }
+  if (selectedDevice >= 0) { editDevice(field, value); return; }
+  if (selectedOpening >= 0) { editOpening(field, value); return; }
+  if (selectedIndex < 0) return;
+  const o = rawOf('objects', current.objects[selectedIndex].id);
+  Object.assign(o, { at: current.objects[selectedIndex].at.slice(), size: current.objects[selectedIndex].size.slice(), rot: current.objects[selectedIndex].rot,
+    elevation: current.objects[selectedIndex].elevation, type: current.objects[selectedIndex].type });
   if (what === 'turn-left' || what === 'turn-right') { o.rot = (o.rot + (what === 'turn-right' ? 90 : 270)) % 360; setObject(o); return; }
+  if (what === 'color') { if (value) o.color = value; else delete o.color; setObject(o); return; }
   if (what !== 'field') return;
   if (field === 'label') { if (!value.trim()) return; o.label = value.trim().slice(0, 60); setObject(o); return; }
+  if (field === 'type') { if (!DEFAULTS[value]) return; o.type = value; setObject(o); return; }
   const v = parseFloat(value);
   if (!Number.isFinite(v)) return;
   if (field === 'w' || field === 'd' || field === 'h') o.size[{ w: 0, d: 1, h: 2 }[field]] = v;
@@ -1019,22 +1275,110 @@ function editSelected(what, field, value) {
   if (field === 'z') o.at = [o.at[0], v];
   setObject(o);
 }
+function editDevice(field, value) {
+  const cur = current.devices[selectedDevice], d = rawOf('devices', cur.id);
+  if (field === 'label') { if (!value.trim()) return; d.label = value.trim().slice(0, 60); }
+  else if (field === 'attach') {
+    delete d.object; delete d.opening; delete d.at; delete d.elevation;
+    if (value.startsWith('obj:')) d.object = value.slice(4);
+    else if (value.startsWith('op:')) d.opening = value.slice(3);
+    else {
+      // Standing on its own: where it was, at its default height.
+      const was = cur.object ? current.objects.find((o) => o.id === cur.object) : null;
+      d.at = was ? was.at.slice() : cur.at.slice();
+      d.elevation = r3(was ? Math.min(was.elevation + was.size[2], current.room.height) : cur.elevation);
+    }
+  } else {
+    const v = parseFloat(value);
+    if (!Number.isFinite(v)) return;
+    if (field === 'x') d.at = [r3(Math.min(Math.max(v, 0), current.room.width)), cur.at[1]];
+    if (field === 'z') d.at = [cur.at[0], r3(Math.min(Math.max(v, 0), current.room.length))];
+    if (field === 'elevation') d.elevation = r3(Math.min(Math.max(v, 0), current.room.height));
+  }
+  setDeviceItem(d);
+}
+// An opening as raw data from its cleaned form: the wall by name in a rectangle, by number otherwise.
+function rawOpening(s, k) {
+  const o = s.openings[k], raw = rawOf('openings', o.id) || {};
+  return Object.assign(raw, { id: o.id, kind: o.kind, wall: s.room.isRect ? s.walls[o.wall].side : o.wall, from: r3(o.from), to: r3(o.to), bottom: r3(o.bottom), top: r3(o.top) });
+}
+function fitOpening(o, wl, width) {
+  width = Math.min(Math.max(width, 0.3), wl.end - wl.start);
+  o.from = r3(Math.min(Math.max(o.from, wl.start), wl.end - width));
+  o.to = r3(o.from + width);
+  return o;
+}
+function editOpening(field, value) {
+  const s = current, cur = s.openings[selectedOpening], o = rawOpening(s, selectedOpening), H = s.room.height;
+  if (field === 'hinge') { if (value) o.hinge = value; else delete o.hinge; setOpening(o); return; }
+  const v = parseFloat(value);
+  if (!Number.isFinite(v)) return;
+  if (field === 'wall') {
+    const wl = s.walls[v];
+    if (!wl) return;
+    o.wall = s.room.isRect ? wl.side : wl.i;
+    o.from = (wl.start + wl.end) / 2 - (cur.to - cur.from) / 2;
+    setOpening(fitOpening(o, wl, cur.to - cur.from));
+    return;
+  }
+  const wl = s.walls[cur.wall];
+  if (field === 'from') { o.from = v; setOpening(fitOpening(o, wl, cur.to - cur.from)); return; }
+  if (field === 'width') { setOpening(fitOpening(o, wl, v)); return; }
+  if (field === 'top') o.top = r3(Math.min(Math.max(v, 1), H - 0.05));
+  if (field === 'bottom') { const h = cur.top - cur.bottom; o.bottom = r3(Math.min(Math.max(v, 0), H - 0.35)); o.top = r3(Math.min(o.bottom + h, H - 0.05)); }
+  if (field === 'height') o.top = r3(Math.min(Math.max(cur.bottom + v, cur.bottom + 0.3), H - 0.05));
+  setOpening(o);
+}
+// The room (SPEC §7): size, ceiling, colours. Things that would end up outside are moved in, in the same step.
+function editRoom(field, value) {
+  const r = clone(rawPlay.room || {});
+  if (field === 'floor' || field === 'wall') { if (value) r[field] = value; else delete r[field]; }
+  else {
+    const v = parseFloat(value);
+    if (!Number.isFinite(v)) return;
+    const lim = field === 'height' ? [2, 8] : [1, 50];
+    r[field] = r3(Math.min(Math.max(v, lim[0]), lim[1]));
+  }
+  recordEdit({ op: 'set', item: 'room', value: r });
+  const next = normalise(Object.assign({}, rawPlay, { room: r }));
+  for (const o of current.objects) {
+    const moved = keepInside(clone(o), next.room);
+    if (!same(moved.at, o.at) || !same(moved.size, o.size) || moved.elevation !== o.elevation) {
+      recordEdit({ op: 'set', item: 'object', value: Object.assign(rawOf('objects', o.id), { at: moved.at, size: moved.size, elevation: moved.elevation }) });
+    }
+  }
+  current.openings.forEach((o, k) => {
+    const wl = next.walls[o.wall];
+    if (!wl) return;
+    const fixed = fitOpening(rawOpening(current, k), wl, o.to - o.from);
+    fixed.top = r3(Math.min(fixed.top, next.room.height - 0.05));
+    fixed.bottom = r3(Math.min(fixed.bottom, Math.max(0, fixed.top - 0.3)));
+    if (fixed.from !== r3(o.from) || fixed.to !== r3(o.to) || fixed.top !== r3(o.top) || fixed.bottom !== r3(o.bottom)) recordEdit({ op: 'set', item: 'opening', value: fixed });
+  });
+  for (const d of current.devices) {
+    if (d.object || d.opening) continue;
+    const at = [r3(Math.min(d.at[0], next.room.width)), r3(Math.min(d.at[1], next.room.length))], el = r3(Math.min(d.elevation, next.room.height));
+    if (!same(at, d.at) || el !== d.elevation) recordEdit({ op: 'set', item: 'device', value: Object.assign(rawOf('devices', d.id), { at, elevation: el }) });
+  }
+  refreshPlay();
+}
 const uniqueId = (base, list) => {
   base = String(base).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'thing';
   let id = base, n = 2;
   while (list.some((x) => x.id === id)) id = base + '-' + n++;
   return id;
 };
-// The free spot nearest the room's middle for a footprint fw × fd (SPEC §7 Add).
-function freeSpot(fw, fd) {
+// The free spot nearest `near` (the room's middle by default) for a footprint fw × fd (SPEC §7 Add).
+function freeSpot(fw, fd, near) {
   const s = current, W = s.room.width, L = s.room.length, pts = s.room.outline;
+  const [cx, cz] = near || [W / 2, L / 2];
   const blockers = s.objects.filter((o) => o.elevation <= 0.01 && o.type !== 'rug').map((o) => {
     const [w, d] = footprintOf(o);
     return [o.at[0] - w / 2, o.at[1] - d / 2, o.at[0] + w / 2, o.at[1] + d / 2];
   });
   const cands = [];
   for (let x = fw / 2; x <= W - fw / 2 + 1e-9; x += 0.1) for (let z = fd / 2; z <= L - fd / 2 + 1e-9; z += 0.1) cands.push([x, z]);
-  cands.sort((a, b) => Math.hypot(a[0] - W / 2, a[1] - L / 2) - Math.hypot(b[0] - W / 2, b[1] - L / 2));
+  cands.sort((a, b) => Math.hypot(a[0] - cx, a[1] - cz) - Math.hypot(b[0] - cx, b[1] - cz));
   for (const [x, z] of cands) {
     const box = [x - fw / 2, z - fd / 2, x + fw / 2, z + fd / 2];
     const inside = [[box[0], box[1]], [box[2], box[1]], [box[0], box[3]], [box[2], box[3]], [x, z]].every(([px, pz]) => insideOutline(px, pz, pts));
@@ -1042,14 +1386,41 @@ function freeSpot(fw, fd) {
   }
   return [r3(W / 2), r3(L / 2)];
 }
+// The middle of the largest free stretch of wall for a new door or window (main walls first), or null.
+function openingSpot(width) {
+  let best = null;
+  for (const w of current.walls) {
+    const taken = current.openings.filter((o) => o.wall === w.i).map((o) => [o.from - 0.1, o.to + 0.1]).sort((a, b) => a[0] - b[0]);
+    let at = w.start + 0.1;
+    const gaps = [];
+    for (const [a, b] of taken) { if (a > at) gaps.push([at, a]); at = Math.max(at, b); }
+    if (w.end - 0.1 > at) gaps.push([at, w.end - 0.1]);
+    for (const g of gaps) {
+      const score = g[1] - g[0] + (w.main ? 100 : 0);
+      if (g[1] - g[0] >= width && (!best || score > best.score)) best = { w, g, score };
+    }
+  }
+  if (!best) return null;
+  const mid = (best.g[0] + best.g[1]) / 2;
+  return { wall: best.w, from: r3(mid - width / 2), to: r3(mid + width / 2) };
+}
+const NEW_OPENING = { door: { width: 0.9, bottom: 0, top: 2.05 }, window: { width: 1.2, bottom: 0.9, top: 2.2 } };
 const FITS = { light: ['ceiling-light', 'floor-lamp', 'lamp'], thermostat: ['radiator'], fan: ['fan'], speaker: ['speaker'] };
 function addThing() {
   const [kind, what] = $('#add-what').value.split(':');
   const H = current.room.height;
+  if (kind === 'op') {
+    const n = NEW_OPENING[what], spot = openingSpot(n.width);
+    if (!spot) return;
+    const o = { id: uniqueId(what + '-' + (current.openings.filter((x) => x.kind === what).length + 1), rawPlay.openings || []), kind: what,
+      wall: current.room.isRect ? spot.wall.side : spot.wall.i, from: spot.from, to: spot.to, bottom: n.bottom, top: r3(Math.min(n.top, H - 0.05)) };
+    setOpening(o, true);
+    return;
+  }
   if (kind === 'obj') {
     const size = DEFAULTS[what].slice();
     const id = uniqueId(what, rawPlay.objects);
-    const o = { id, type: what, label: what.charAt(0).toUpperCase() + what.slice(1).replace(/-/g, ' '),
+    const o = { id, type: what, label: TYPE_WORDS(what),
       at: what === 'ceiling-light' ? [r3(current.room.width / 2), r3(current.room.length / 2)] : freeSpot(size[0], size[1]),
       size, rot: 0, elevation: what === 'ceiling-light' ? r3(H - size[2]) : 0 };
     setObject(o, true);
@@ -1207,7 +1578,8 @@ function describeDevice(j, s, words) {
     historyChart(j) +
     (d.key === 'light' ? '<div class="tones" role="group" aria-label="Light colour">' + LIGHT_TONES.map(([name, col]) =>
       '<button type="button" class="tone" data-tone="' + j + '" data-color="' + col + '" aria-pressed="' + (devState[j].color === col) +
-      '"><span style="background:' + col + '"></span>' + name + '</button>').join('') + '</div>' : '');
+      '"><span style="background:' + col + '"></span>' + name + '</button>').join('') +
+      '<label class="tone tone-custom" title="Pick any colour"><input type="color" data-tone-custom="' + j + '" value="' + devState[j].color + '" aria-label="Light colour: pick any colour">Custom…</label></div>' : '');
 }
 const LIGHT_TONES = [['Warm', '#ffd9a0'], ['Neutral', '#fff1dc'], ['Cool', '#dce8ff']];
 // Routines (SPEC §7): each is a list of [device key, state patch]; shown only when it changes something here.
@@ -1229,6 +1601,7 @@ function renderDevice(j) {
   document.querySelectorAll('[data-dev-icon="' + j + '"]').forEach((el) => { el.className = 'dev-icon ' + deviceLook(d, st); });
   document.querySelectorAll('[data-hist="' + j + '"]').forEach((el) => { el.outerHTML = historyChart(j); });
   document.querySelectorAll('[data-tone="' + j + '"]').forEach((el) => el.setAttribute('aria-pressed', String(st.color === el.dataset.color)));
+  document.querySelectorAll('[data-tone-custom="' + j + '"]').forEach((el) => { if (el !== document.activeElement) el.value = st.color; });
   document.querySelectorAll('[data-dev="' + j + '"]').forEach((el) => {
     const v = st[el.dataset.key];
     if (el.getAttribute('role') === 'switch') el.setAttribute('aria-checked', String(v));
@@ -1372,6 +1745,7 @@ addEventListener('keydown', (ev) => {
 function selectDevice(j) {
   selectedDevice = j;
   selectedIndex = -1;
+  selectedOpening = -1;
   if (select.render) select.render(-1);
   const d = devs[j];
   onSelect3D(d && d.object ? deviceScene.objects.findIndex((o) => o.id === d.object) : -1);
@@ -1430,10 +1804,14 @@ function fillDevices(s) {
   document.addEventListener('input', (ev) => {
     const el = ev.target.closest('input[data-dev]');
     if (el) setDevice(+el.dataset.dev, { [el.dataset.key]: +el.value }, 'drag');
+    const c = ev.target.closest('input[data-tone-custom]');
+    if (c) setDevice(+c.dataset.toneCustom, { color: c.value }, 'drag');
   });
   document.addEventListener('change', (ev) => {
     const el = ev.target.closest('input[data-dev]');
     if (el) setDevice(+el.dataset.dev, { [el.dataset.key]: +el.value }, 'user');
+    const c = ev.target.closest('input[data-tone-custom]');
+    if (c) setDevice(+c.dataset.toneCustom, { color: c.value }, 'user');
   });
   $('#reset-devices').addEventListener('click', () => {
     devs.forEach((d, j) => {
@@ -2005,9 +2383,11 @@ async function start3D(s, keep) {
   slab(grow(plinthPad), -0.26, 0.22, mat('#1e1e21', { roughness: 0.6 }));
   slab(grow(plinthPad + 0.04), -0.32, 0.06, mat('#141416', { roughness: 0.6 }));
 
+  // Clickable things: furniture meshes (userData.objIndex) and door and window meshes (userData.openingIndex).
+  const pickables = [], opMeshes = new Map(), opIndex = new Map(s.openings.map((o, k) => [o.id, k]));
   // ---- walls with openings ----
   // Each wall is a group whose local +x runs along the wall (u), local -z points outside.
-  const wallMat = mat('#efe9df', { roughness: 0.92 });
+  const wallMat = mat(s.room.wall, { roughness: 0.92 });
   const trimMat = mat('#f6f5f2', { roughness: 0.5 });
   const glassMat = new THREE.MeshStandardMaterial({
     color: '#e4eef5', roughness: 0.05, metalness: 0, transparent: true, opacity: 0.6,
@@ -2076,7 +2456,14 @@ async function start3D(s, keep) {
       seg(u, hole.a, 0, H);
       seg(hole.a, hole.b, 0, hole.bottom);
       seg(hole.a, hole.b, hole.top, H);
+      const n0 = g.children.length;
       if (hole.kind === 'window') buildWindow(g, hole); else buildDoor(g, hole, w, sgn);
+      const k = opIndex.get(hole.id);
+      if (k !== undefined) {
+        const list = [];
+        for (const c of g.children.slice(n0)) c.traverse((m) => { if (m.isMesh) { m.userData.openingIndex = k; pickables.push(m); list.push(m); } });
+        opMeshes.set(k, list);
+      }
       u = hole.b;
     }
     seg(u, u1, 0, H);
@@ -2170,7 +2557,6 @@ async function start3D(s, keep) {
   }
 
   // ---- furniture ----
-  const pickables = [];
   const objGroups = s.objects.map((o, i) => {
     const g = new THREE.Group();
     const [w, d, h] = o.size;
@@ -2588,13 +2974,27 @@ async function start3D(s, keep) {
         else { m.material.emissive.copy(m.userData.e0.c); m.material.emissiveIntensity = m.userData.e0.i; }
       });
     }
+    updateOutline();
+  };
+  // One orange box around what is selected: a door or window, or a piece of furniture.
+  function updateOutline() {
     if (outline) { world.remove(outline); outline = null; }
-    if (i >= 0) {
-      const bb = new THREE.Box3().setFromObject(objGroups[i]);
-      bb.expandByScalar(0.02);
-      outline = new THREE.Box3Helper(bb, accent);
-      world.add(outline);
-    }
+    let bb = null;
+    if (selectedOpening >= 0 && opMeshes.has(selectedOpening)) {
+      bb = new THREE.Box3();
+      for (const m of opMeshes.get(selectedOpening)) bb.expandByObject(m);
+    } else if (lastHighlight >= 0 && objGroups[lastHighlight]) bb = new THREE.Box3().setFromObject(objGroups[lastHighlight]);
+    if (!bb || bb.isEmpty()) return;
+    bb.expandByScalar(0.02);
+    outline = new THREE.Box3Helper(bb, accent);
+    world.add(outline);
+  }
+  onOpening3D = updateOutline;
+  onNudge3D = (i, at) => { objGroups[i].position.set(at[0], s.objects[i].elevation, at[1]); onSelect3D(i); };
+  camForward = () => {
+    const v = new THREE.Vector3();
+    camera.getWorldDirection(v);
+    return viewMode === 'plan' || Math.hypot(v.x, v.z) < 0.1 ? [0, -1] : [v.x, v.z];
   };
   onDevice3D = applyDevice;
   onDevicePick3D = (j) => devRecs.forEach((r, k) => r.badge.classList.toggle('picked', k === j));
@@ -2603,12 +3003,19 @@ async function start3D(s, keep) {
 
   const ray = new THREE.Raycaster();
   const ndc = new THREE.Vector2();
-  function pick(ev) {
+  // What is under the pointer: { obj: i } for furniture, { op: k } for a door or window, or null.
+  function pickHit(ev) {
     const r = renderer.domElement.getBoundingClientRect();
     ndc.set(((ev.clientX - r.left) / r.width) * 2 - 1, -((ev.clientY - r.top) / r.height) * 2 + 1);
     ray.setFromCamera(ndc, camera);
     const hit = ray.intersectObjects(pickables, false)[0];
-    return hit ? hit.object.userData.objIndex : -1;
+    if (!hit) return null;
+    const u = hit.object.userData;
+    return u.objIndex !== undefined ? { obj: u.objIndex } : u.openingIndex !== undefined ? { op: u.openingIndex } : null;
+  }
+  function pick(ev) {
+    const h = pickHit(ev);
+    return h && h.obj !== undefined ? h.obj : -1;
   }
   let down = null, drag = null;
   // Where the pointer meets a level plane at height y, in room coordinates.
@@ -2642,7 +3049,11 @@ async function start3D(s, keep) {
     if (!down) return;
     const moved = Math.hypot(ev.clientX - down[0], ev.clientY - down[1]);
     down = null;
-    if (moved < 6) select(pick(ev));
+    if (moved < 6) {
+      const h = pickHit(ev);
+      if (h && h.op !== undefined) selectOpening(h.op);
+      else select(h ? h.obj : -1);
+    }
   });
   renderer.domElement.addEventListener('pointermove', (ev) => {
     if (drag) {
@@ -2659,7 +3070,8 @@ async function start3D(s, keep) {
       return;
     }
     if (ev.buttons) return;
-    renderer.domElement.style.cursor = mode === 'play' && selectedIndex >= 0 && pick(ev) === selectedIndex ? 'move' : pick(ev) >= 0 ? 'pointer' : 'grab';
+    const h = pickHit(ev);
+    renderer.domElement.style.cursor = mode === 'play' && selectedIndex >= 0 && h && h.obj === selectedIndex ? 'move' : h ? 'pointer' : 'grab';
   });
 
   let lastFrame = performance.now();

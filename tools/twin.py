@@ -354,11 +354,12 @@ def clean_room(raw, warn):
         if c != v:
             warn(f"room {words} {fmt(v)} m is outside {fmt(lo)}–{fmt(hi)} m, changed to {fmt(c)} m")
         out[key] = c
-    floor = room.get("floor")
-    if is_color(floor):
-        out["floor"] = floor.lower()
-    elif floor is not None:
-        warn(f"floor colour {floor!r} isn't #rrggbb, left out")
+    for key, words in (("floor", "floor colour"), ("wall", "wall colour")):
+        c = room.get(key)
+        if is_color(c):
+            out[key] = c.lower()
+        elif c is not None:
+            warn(f"{words} {c!r} isn't #rrggbb, left out")
     rect_names = {}
     if "outline" in room:
         outline = clean_outline(room["outline"], warn)
@@ -1582,7 +1583,8 @@ def device_label(d):
 def scene_changes(mine, play):
     """Differences between My room and the Playground: [(change id, verb, label, [what])] (SPEC §4)."""
     out = []
-    room_fields = [("size", ["width", "length"]), ("height", ["height"]), ("floor colour", ["floor"]), ("shape", ["outline"])]
+    room_fields = [("size", ["width", "length"]), ("height", ["height"]), ("floor colour", ["floor"]), ("wall colour", ["wall"]),
+                   ("shape", ["outline"])]
     if mine["room"] != play["room"]:
         out.append(("room", "Changed", "the room", _what(mine["room"], play["room"], room_fields)))
     for key, prefix, label, fields, strip in (
@@ -1745,15 +1747,24 @@ def cmd_edits(name, file=None):
     play = copy.deepcopy(play)
     applied = 0
     for e in data["edits"]:
-        if not isinstance(e, dict) or e.get("item") not in ("object", "device") or e.get("op") not in ("set", "remove"):
+        if not isinstance(e, dict) or e.get("item") not in ("object", "device", "opening", "room") or e.get("op") not in ("set", "remove"):
             say("Skipped an edit I don't understand.")
             continue
-        key = "objects" if e["item"] == "object" else "devices"
+        if e["item"] == "room":
+            if e["op"] != "set" or not isinstance(e.get("value"), dict):
+                say("Skipped an edit I don't understand.")
+                continue
+            play["room"] = e["value"]
+            applied += 1
+            continue
+        key = {"object": "objects", "device": "devices", "opening": "openings"}[e["item"]]
         play.setdefault(key, [])
         if e["op"] == "remove":
             before = len(play[key])
             play[key] = [x for x in play[key] if x.get("id") != e.get("id")]
             applied += before != len(play[key])
+            if key == "openings":  # its devices go with it
+                play["devices"] = [d for d in play.get("devices", []) if not isinstance(d, dict) or d.get("opening") != e.get("id")]
             continue
         value = e.get("value")
         if not isinstance(value, dict) or not isinstance(value.get("id"), str):

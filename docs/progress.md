@@ -424,3 +424,22 @@ devices by tapping their symbol in 3D, more customisation, a tutorial, and a cri
   tools, or in My room one line and "Open the Playground"; its name counts the changes ("Edit · 3"). Switching to
   the Playground opens Edit. Smoke test clicks every tab and checks the search. (Phone screenshots: headless Chrome
   can't go below 500 px wide, so "cut off" pictures at 390 px are only cropped, checked with `scrollWidth`.)
+- **Step 3, customise everything in the Playground** (SPEC §3 `room.wall`, §4 edits, §7):
+  - **Scene:** optional `room.wall` colour (cleaned like `floor`; a change word "wall colour").
+  - **Edits:** `item` can now be `opening` (set/remove; removing one removes its devices) and `room` (the whole
+    room), in the viewer's replay and in `twin.py edits`.
+  - **Furniture:** colour (picker, eight ready-made colours, Default), type, Duplicate (devices on it come along with
+    new ids, the copy goes on the free spot nearest the original).
+  - **Room** (Edit tab): width/length (rectangles only), ceiling height, floor and wall colour with ready-made
+    colours. Shrinking the room moves furniture, doors, windows and devices back inside in the same step.
+  - **Doors and windows:** clickable in 3D (orange box) and listed in the Room tab; card with wall, width, height,
+    hinge, devices; editor for wall, position, width, sill/height, hinge, Remove. Add door / window on the largest
+    free stretch of wall (main walls first).
+  - **Devices:** "Attached to" (any furniture or standing alone; blinds/locks/contact sensors to fitting
+    openings); lights get a Custom… colour picker next to Warm/Neutral/Cool.
+  - **Undo/Redo:** snapshots of the person's edits, one step per click, drag or arrow-key run; Cmd/Ctrl+Z,
+    Shift+Cmd/Ctrl+Z, Ctrl+Y; Reset playground is undoable too; steps that changed nothing are dropped.
+  - **Keys:** arrows move the selected furniture relative to the camera (snapped to the walls; Shift = 1 cm),
+    R / Shift+R turn, Delete/Backspace remove, Cmd/Ctrl+D duplicate.
+  - Tests: `twin.py` (wall colour; room and opening edits; removing an opening by edit) and a new viewer test
+    `test_customise` that does all of the above and feeds Copy changes to `twin.py edits`.

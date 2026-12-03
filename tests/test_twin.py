@@ -1017,6 +1017,16 @@ class OrientationParser(unittest.TestCase):
 # the Playground (SPEC §4)
 # ---------------------------------------------------------------------------
 
+class WallColour(unittest.TestCase):
+    def test_wall_colour_kept_and_bad_one_dropped(self):
+        s, w = clean(base_scene(room={"width": 4, "length": 5, "height": 2.6, "wall": "#ABCDEF"}, objects=[obj()]))
+        self.assertEqual(s["room"]["wall"], "#abcdef")
+        self.assertEqual(list(s["room"]), ["width", "length", "height", "wall"])
+        s, w = clean(base_scene(room={"width": 4, "length": 5, "height": 2.6, "wall": "white"}, objects=[obj()]))
+        self.assertNotIn("wall", s["room"])
+        self.assertTrue(any("wall colour" in x for x in w))
+
+
 class PlaygroundTests(TempSpaces):
     def room(self):
         return base_scene(
@@ -1161,6 +1171,38 @@ class PlaygroundTests(TempSpaces):
         self.assertEqual(next(o for o in play["objects"] if o["id"] == "desk")["at"], [2, 0.35])
         self.assertFalse(any(o["id"] == "box" for o in play["objects"]))
         self.assertTrue(any(o["id"] == "box" for o in mine["objects"]))
+
+    def test_edits_room_and_openings(self):
+        room = dict(self.room()["room"], wall="#dde4ea", width=4.5)
+        window = {"id": "window-9", "kind": "window", "wall": "north", "from": 1, "to": 2.2}
+        f = self.edits_file([{"op": "set", "item": "room", "value": room},
+                             {"op": "set", "item": "opening", "added": True, "value": window},
+                             {"op": "set", "item": "device", "added": True,
+                              "value": {"id": "blinds", "kind": "blinds", "label": "Blinds", "opening": "window-9"}},
+                             {"op": "remove", "item": "opening", "id": "door-1"},
+                             {"op": "set", "item": "room", "value": "nope"}], keep=["room"])
+        code, out = run("edits", "room", f)
+        self.assertEqual(code, 0, out)
+        self.assertIn("4 edits put into the Playground.", out)
+        self.assertIn("Skipped an edit I don't understand.", out)
+        self.assertIn("Kept in your room: the room (size, wall colour)", out)
+        mine, play = self.load("scene.json"), self.load("playground.json")
+        self.assertEqual((mine["room"]["wall"], mine["room"]["width"]), ("#dde4ea", 4.5))
+        self.assertEqual([o["id"] for o in play["openings"]], ["window-9"])
+        self.assertEqual([o["id"] for o in mine["openings"]], ["door-1"])
+        self.assertEqual([d["id"] for d in play["devices"]], ["tv", "blinds"])
+        code, out = run("changes", "room")
+        self.assertIn("opening:window-9  Added: Window window-9", out)
+        self.assertIn("opening:door-1  Removed: Door door-1", out)
+
+    def test_removing_an_opening_by_edit_removes_its_devices(self):
+        run("playground", "room")
+        self.edit_play(lambda p: p["devices"].append({"id": "lock", "kind": "lock", "label": "Lock", "opening": "door-1"}))
+        f = self.edits_file([{"op": "remove", "item": "opening", "id": "door-1"}])
+        code, out = run("edits", "room", f)
+        self.assertEqual(code, 0, out)
+        self.assertNotIn("warning", out)
+        self.assertEqual([d["id"] for d in self.load("playground.json")["devices"]], ["tv"])
 
     def test_edits_nothing_ticked(self):
         f = self.edits_file([{"op": "remove", "item": "object", "id": "box"}])
