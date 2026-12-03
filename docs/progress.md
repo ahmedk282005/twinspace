@@ -419,3 +419,8 @@ devices by tapping their symbol in 3D, more customisation, a tutorial, and a cri
   - hover text says what a tap does ("Ceiling light: On · 80%. Tap to switch off"); bigger symbols on touch screens;
   - a tap doesn't change the selection (less jumpy than selecting; Details selects);
   - new viewer test `test_tap_symbols`; checked by screenshot.
+- **Step 2, panel tabs** (SPEC §7 Panels): Room · Devices · Edit (Settings comes in step 4), sticky at the top, arrow
+  keys between them. Selected stays above the tabs. Room has a "Find furniture" search; Edit shows the Playground
+  tools, or in My room one line and "Open the Playground"; its name counts the changes ("Edit · 3"). Switching to
+  the Playground opens Edit. Smoke test clicks every tab and checks the search. (Phone screenshots: headless Chrome
+  can't go below 500 px wide, so "cut off" pictures at 390 px are only cropped, checked with `scrollWidth`.)

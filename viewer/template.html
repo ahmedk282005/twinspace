@@ -74,6 +74,22 @@
     font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase;
     color: var(--muted); margin: 18px 0 8px;
   }
+  .tabs {
+    position: sticky; top: 0; z-index: 2; display: flex; gap: 2px; margin: 0 -16px; padding: 8px 12px 0;
+    background: var(--panel); border-bottom: 1px solid var(--line);
+  }
+  .tabs [role="tab"] {
+    flex: 1; border: 0; border-radius: 7px 7px 0 0; padding: 7px 4px 8px; background: none; color: var(--muted);
+    font-weight: 500; border-bottom: 2px solid transparent; margin-bottom: -1px; white-space: nowrap;
+  }
+  .tabs [role="tab"]:hover { color: var(--text); }
+  .tabs [role="tab"][aria-selected="true"] { color: var(--text); border-bottom-color: var(--accent); }
+  .search {
+    width: 100%; font: inherit; color: var(--text); background: var(--card); border: 1px solid var(--line);
+    border-radius: 7px; padding: 5px 9px; margin-bottom: 6px;
+  }
+  #edit-locked { display: grid; gap: 8px; justify-items: start; margin-top: 14px; }
+  #edit-locked p { margin: 0; }
   .room-name { font-weight: 600; }
   .badge {
     display: inline-block; font-size: 11px; line-height: 1.5; padding: 0 7px; border-radius: 9px;
@@ -219,12 +235,30 @@
     <div id="msg" role="status" hidden></div>
   </div>
   <aside id="panel" aria-label="About this twin">
+    <div class="tabs" role="tablist" aria-label="Panels">
+      <button type="button" role="tab" id="tab-room" aria-controls="pane-room" aria-selected="true">Room</button>
+      <button type="button" role="tab" id="tab-devices" aria-controls="pane-devices" aria-selected="false" tabindex="-1" hidden>Devices</button>
+      <button type="button" role="tab" id="tab-edit" aria-controls="pane-edit" aria-selected="false" tabindex="-1">Edit</button>
+    </div>
+    <h2>Selected</h2>
+    <div id="selected" class="card">Click an object in the 3D view or in the list.</div>
+    <section id="pane-room" role="tabpanel" aria-labelledby="tab-room">
     <h2>Room</h2>
     <div id="room-info" class="small">Loading…</div>
     <div id="play-hint" hidden></div>
+    <h2>Objects</h2>
+    <input type="search" id="object-search" class="search" placeholder="Find furniture…" aria-label="Find furniture by name or type">
+    <ul id="object-list" class="objects"></ul>
+    <p id="object-none" class="small" hidden>Nothing matches.</p>
+    <h2>How sure is this?</h2>
+    <div id="confidence"></div>
+    </section>
+    <section id="pane-edit" role="tabpanel" aria-labelledby="tab-edit" hidden>
+    <div id="edit-locked">
+      <p class="small">My room shows your room as it is. To try changes, use the Playground.</p>
+      <button type="button" id="open-play">Open the Playground</button>
+    </div>
     <p id="play-note" class="play-note" hidden>Playground: try changes here. Your room stays as it is until you keep them.</p>
-    <h2>Selected</h2>
-    <div id="selected" class="card">Click an object in the 3D view or in the list.</div>
     <section id="play-panel" hidden>
       <h2>Add</h2>
       <div class="add-row"><select id="add-what" aria-label="What to add"></select><button id="add-btn" type="button">Add</button></div>
@@ -242,6 +276,8 @@
       <p id="copy-note" class="small" hidden></p>
       <textarea id="copy-box" hidden readonly aria-label="Changes to copy"></textarea>
     </section>
+    </section>
+    <section id="pane-devices" role="tabpanel" aria-labelledby="tab-devices" hidden>
     <section id="devices-panel" hidden>
       <h2>Devices</h2>
       <p class="small pretend">Pretend for now: switching things here doesn't change your real devices.</p>
@@ -254,10 +290,7 @@
       <h2>Activity</h2>
       <ul id="activity" class="activity"><li>Nothing yet.</li></ul>
     </section>
-    <h2>Objects</h2>
-    <ul id="object-list" class="objects"></ul>
-    <h2>How sure is this?</h2>
-    <div id="confidence"></div>
+    </section>
   </aside>
 </main>
 
@@ -627,6 +660,7 @@ function fillPanels(s) {
     li.appendChild(b);
     list.appendChild(li);
   });
+  filterObjects();
 
   $('#confidence').innerHTML = s.confidence.notes.length
     ? '<ul class="notes">' + s.confidence.notes.map((t) => '<li>' + esc(t) + '</li>').join('') + '</ul>'
@@ -640,6 +674,41 @@ function fillPanels(s) {
     document.querySelectorAll('#device-list .dev').forEach((r, j) => r.classList.toggle('active-row', j === selectedDevice));
   };
 }
+
+// ---- tabs (SPEC §7 Panels) ----
+function showTab(name, focus) {
+  if ($('#tab-' + name).hidden) name = 'room';
+  for (const t of document.querySelectorAll('#panel [role="tab"]')) {
+    const on = t.id === 'tab-' + name;
+    t.setAttribute('aria-selected', String(on));
+    t.tabIndex = on ? 0 : -1;
+    $('#' + t.getAttribute('aria-controls')).hidden = !on;
+    if (on && focus) t.focus();
+  }
+}
+const currentTab = () => ($('#panel [role="tab"][aria-selected="true"]') || { id: 'tab-room' }).id.slice(4);
+$('#panel .tabs').addEventListener('click', (ev) => { const t = ev.target.closest('[role="tab"]'); if (t) showTab(t.id.slice(4)); });
+$('#panel .tabs').addEventListener('keydown', (ev) => {
+  const tabs = [...document.querySelectorAll('#panel [role="tab"]')].filter((t) => !t.hidden);
+  const i = tabs.indexOf(document.activeElement);
+  if (i < 0) return;
+  const k = { ArrowLeft: i - 1, ArrowRight: i + 1, Home: 0, End: tabs.length - 1 }[ev.key];
+  if (k === undefined) return;
+  ev.preventDefault();
+  showTab(tabs[(k + tabs.length) % tabs.length].id.slice(4), true);
+});
+// Find furniture: filters the Objects list by name or type.
+function filterObjects() {
+  const q = $('#object-search').value.trim().toLowerCase();
+  let shown = 0;
+  $('#object-list').querySelectorAll('li').forEach((li) => {
+    const hit = !q || li.textContent.toLowerCase().replace(/-/g, ' ').includes(q.replace(/-/g, ' '));
+    li.hidden = !hit;
+    shown += hit;
+  });
+  $('#object-none').hidden = !q || shown > 0;
+}
+$('#object-search').addEventListener('input', filterObjects);
 
 function select(i) {
   selectedIndex = i;
@@ -765,6 +834,7 @@ function initPlayground() {
     kinds.map((k) => '<option value="dev:' + k + '">' + esc(DEVICE_WORDS[k]) + '</option>').join('') + '</optgroup>';
   $('#mode-room').addEventListener('click', () => showMode('room'));
   $('#mode-play').addEventListener('click', () => showMode('play'));
+  $('#open-play').addEventListener('click', () => showMode('play'));
   $('#add-btn').addEventListener('click', addThing);
   $('#copy-changes').addEventListener('click', copyChanges);
   $('#reset-play').addEventListener('click', () => { $('#reset-confirm').hidden = false; });
@@ -811,6 +881,9 @@ function renderPlayPanels() {
   $('#mode-play').setAttribute('aria-pressed', String(mode === 'play'));
   $('#play-panel').hidden = mode !== 'play';
   $('#play-note').hidden = mode !== 'play';
+  $('#edit-locked').hidden = mode === 'play';
+  $('#tab-edit').textContent = changes.length ? 'Edit · ' + changes.length : 'Edit';
+  $('#tab-edit').setAttribute('aria-label', changes.length ? 'Edit, ' + changes.length + (changes.length === 1 ? ' change' : ' changes') + ' in the Playground' : 'Edit');
   $('#play-hint').hidden = mode !== 'room' || !changes.length;
   $('#play-hint').innerHTML = 'The Playground has ' + changes.length + (changes.length === 1 ? ' change' : ' changes') +
     " you haven't kept. <button type=\"button\" class=\"linkish\">Open the Playground</button>";
@@ -849,6 +922,7 @@ function showMode(m) {
   fillDevices(current);
   renderPlayPanels();
   select.render(-1);
+  if (m === 'play') showTab('edit');
   return rebuild3D(current);
 }
 // After an edit: replay, redraw, keep the selection.
@@ -1308,6 +1382,8 @@ function fillDevices(s) {
   devs = s.devices;
   stopPretendWorld();
   $('#devices-panel').hidden = !devs.length;
+  $('#tab-devices').hidden = !devs.length;
+  if (!devs.length && currentTab() === 'devices') showTab('room');
   $('#evening').hidden = !devs.some((d) => d.key === 'light');
   $('#automation').hidden = true;
   if (!devs.length) { devState = []; return; }

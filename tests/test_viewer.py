@@ -54,6 +54,15 @@ setTimeout(() => {
     if (!ev.hidden) { ev.click(); ev.click(); }
     const reset = document.getElementById('reset-devices');
     if (reset) reset.click();
+    document.querySelectorAll('#panel [role="tab"]').forEach((t) => { if (!t.hidden) t.click(); });
+    for (const t of document.querySelectorAll('#panel [role="tab"]')) {
+      if (!t.hidden && document.getElementById(t.getAttribute('aria-controls')).hidden !== (t.getAttribute('aria-selected') !== 'true')) __errors.push('tab panel out of step: ' + t.id);
+    }
+    const search = document.getElementById('object-search');
+    search.value = 'zzzz'; search.dispatchEvent(new Event('input'));
+    window.__searchNone = !document.getElementById('object-none').hidden;
+    search.value = ''; search.dispatchEvent(new Event('input'));
+    if ([...document.querySelectorAll('#object-list li')].some((li) => li.hidden)) __errors.push('search did not clear');
     const first = document.querySelector('#object-list button');
     if (first) {
       first.click();
@@ -66,7 +75,7 @@ setTimeout(() => {
   pre.textContent = JSON.stringify({ ready: !!window.__twinReady, errors: __errors,
     selected: document.querySelector('#selected') ? document.querySelector('#selected').textContent.length : -1,
     room: document.querySelector('#room-info').textContent, deviceEvents: __deviceEvents,
-    devices: document.querySelectorAll('#device-list .dev').length });
+    devices: document.querySelectorAll('#device-list .dev').length, searchNone: window.__searchNone });
   document.body.appendChild(pre);
 }, 4000);
 </script>"""
@@ -269,6 +278,8 @@ class ViewerSmoke(unittest.TestCase):
                 cleaned, _ = twin.clean_scene(scene)
                 area, free = twin.floor_area(cleaned["room"], cleaned["objects"])
                 self.assertIn(f"Floor {twin.fmt(area)} m², about {twin.fmt(free)} m² free", report["room"])
+                if cleaned["objects"]:
+                    self.assertTrue(report["searchNone"], "search didn't say nothing matches")
                 n = len(cleaned.get("devices", []))
                 self.assertEqual(report["devices"], n)
                 if n:

@@ -463,7 +463,12 @@ One file: HTML, inline CSS, one inline `<script type="module">`. Three.js 0.160.
     - **Reset playground** (asks in the page first: "Undo your Playground changes in this browser? Changes Claude made stay.") clears the browser edits.
   - **The person's edits** are saved in the browser (`twinspace:<scene name>:playground-edits`) as the `edits` list of §4 and replayed on the Playground each time the twin opens. Edits that no longer change anything (Claude has put them in) are removed; a `set` for an id that no longer exists (and isn't `added`) is dropped, and the panel says "N of your edits were for things that are no longer in the Playground, so they were dropped." Without browser storage, edits last until the page closes.
 
-**Panels** (right side; below the 3D view on narrow screens)
+**Panels** (right side; below the 3D view on narrow screens). At the top, a row of **tabs** (`role="tablist"`, arrow keys move between them, it stays in view while the panel scrolls): **Room**, **Devices** (only when the scene has devices), **Edit** and **Settings**. Under the tabs, always visible, the **Selected** card; then the open tab:
+- **Room** tab: the room, "The Playground has N changes…", Objects (with a search box that filters the list by name or type), Doors and windows, and "How sure is this?".
+- **Devices** tab: the Devices panel and Activity.
+- **Edit** tab: in My room, one line ("My room shows your room as it is. To try changes, use the Playground.") and an **Open the Playground** button; in the Playground, the Playground's tools (§7 My room and Playground). The tab's name shows the number of Playground changes ("Edit · 3"). Switching to the Playground opens this tab.
+- **Settings** tab: §7 Settings.
+
 - Room: name, `width × length m, ceiling h m` (a room with an `outline` says "4.0 × 5.0 m at its widest, not a rectangle"), a badge `measured`/`estimated`, the floor area and how much of it is free ("Floor 15.1 m², about 8.4 m² free", see **Floor area** below), number of objects and doors/windows, and either "Made from N photos by <model>" or "Sample room, written by hand".
 - Selected: click an object (in 3D or in the list) → highlight it and show label, type, size, position in words that name the wall plainly ("1.20 m from the west wall (left of the window), 0.80 m from the window wall"), and which way it faces ("faces the door wall").
 - Objects: the list, clickable.
