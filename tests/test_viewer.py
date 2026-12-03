@@ -390,13 +390,19 @@ const objButton = (text) => [...document.querySelectorAll('#object-list button')
 setTimeout(async () => {
   const R = {};
   try {
-    document.getElementById('tab-settings').click();
+    document.getElementById('settings-btn').click();
+    R.settingsOpen = [!document.getElementById('pane-settings').hidden, document.getElementById('settings-btn').getAttribute('aria-expanded')];
     R.toolsShown = !document.getElementById('tools').hidden;
     radio('units', 'cm'); await sleep(700);
     R.roomCm = document.getElementById('room-info').textContent;
     objButton('Desk on').click(); await sleep(100);
     R.deskCm = document.getElementById('selected').textContent;
+    // The card closes with Escape and opens again; the Edit tab is only there in the Playground.
+    dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    R.settingsEscape = document.getElementById('pane-settings').hidden;
+    R.editTabRoom = document.getElementById('tab-edit').hidden;
     document.getElementById('mode-play').click(); await sleep(700);
+    R.editTabPlay = [document.getElementById('tab-edit').hidden, document.getElementById('tab-edit').getAttribute('aria-selected')];
     objButton('Desk on').click(); await sleep(100);
     const w = document.querySelector('#selected [data-f="w"]');
     R.widthField = [w.closest('label').textContent.trim(), w.value];
@@ -405,6 +411,7 @@ setTimeout(async () => {
     R.newWidth = document.getElementById('selected').textContent;
     radio('units', 'ft'); await sleep(700);
     R.roomFt = document.getElementById('room-info').textContent;
+    document.getElementById('settings-btn').click();
     radio('theme', 'dark');
     R.theme = document.documentElement.dataset.theme;
     document.querySelector('[data-setting="symbols"]').click();
@@ -415,6 +422,7 @@ setTimeout(async () => {
     R.saved = JSON.parse(localStorage.getItem('twinspace:settings'));
     document.getElementById('reset-settings').click(); await sleep(700);
     R.afterReset = [document.getElementById('room-info').textContent, document.documentElement.dataset.theme || 'auto', document.getElementById('stage').className];
+    dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); // close the Settings card
     // Measure: two points near the middle of the view.
     document.getElementById('t-measure').click();
     R.measureOn = [document.getElementById('t-measure').getAttribute('aria-pressed'), !document.getElementById('measure-hint').hidden];
@@ -429,6 +437,19 @@ setTimeout(async () => {
                  document.getElementById('picture-link').getAttribute('download')];
     dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
     R.pictureClosed = document.getElementById('picture-card').hidden;
+    // Back to My room: Edit goes away and the Room tab opens.
+    document.getElementById('mode-room').click(); await sleep(700);
+    R.editBack = [document.getElementById('tab-edit').hidden, document.getElementById('tab-room').getAttribute('aria-selected')];
+    // The view buttons: one of 3D, From above and Inside is pressed.
+    const pressed = () => ['reset', 'plan', 'inside'].filter((id) => document.getElementById(id).getAttribute('aria-pressed') === 'true');
+    R.views = [pressed()];
+    document.getElementById('plan').click(); R.views.push(pressed());
+    document.getElementById('reset').click(); R.views.push(pressed());
+    R.viewsLeft = document.getElementById('views').getBoundingClientRect().left < 40;
+    // A click outside the Settings card closes it.
+    document.getElementById('settings-btn').click();
+    document.querySelector('#panel h2').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+    R.settingsOutside = document.getElementById('pane-settings').hidden;
     R.ready = window.__twinReady === true;
   } catch (e) { __errors.push('probe: ' + e.stack); }
   R.errors = __errors;
@@ -454,13 +475,13 @@ setTimeout(async () => {
                     parseFloat(spot.style.width) > 0, cl >= 0 && ct >= 0 && cl + card.offsetWidth <= innerWidth && ct + card.offsetHeight <= innerHeight]);
       if (k === 0) {
         // The twin keeps working: a click on a tab reaches the tab, and trying the step says so.
-        const tab = document.getElementById('tab-settings').getBoundingClientRect();
+        const tab = document.getElementById('tab-devices').getBoundingClientRect();
         R.through = document.elementFromPoint(tab.left + tab.width / 2, tab.top + tab.height / 2).id;
         R.niceBefore = document.getElementById('tour-nice').hidden;
         document.querySelector('#stage canvas').dispatchEvent(new WheelEvent('wheel', { bubbles: true, deltaY: 10 })); // zooming counts as trying
         R.nice = !document.getElementById('tour-nice').hidden;
-        document.getElementById('tab-settings').click();
-        R.tabDuringTour = document.getElementById('tab-settings').getAttribute('aria-selected');
+        document.getElementById('tab-devices').click();
+        R.tabDuringTour = document.getElementById('tab-devices').getAttribute('aria-selected');
         document.getElementById('tab-room').click();
         // An arrow key outside the card is for the twin, not the tour.
         document.activeElement.blur();
@@ -678,6 +699,14 @@ class ViewerSmoke(unittest.TestCase):
         R = self.run_page(sample, probe=SETTINGS_PROBE)
         self.assertEqual(R["errors"], [])
         self.assertTrue(R["toolsShown"])
+        self.assertEqual(R["settingsOpen"], [True, "true"])
+        self.assertTrue(R["settingsEscape"])
+        self.assertTrue(R["editTabRoom"])
+        self.assertEqual(R["editTabPlay"], [False, "true"])
+        self.assertEqual(R["editBack"], [True, "true"])
+        self.assertEqual(R["views"], [["reset"], ["plan"], ["reset"]])
+        self.assertTrue(R["viewsLeft"])
+        self.assertTrue(R["settingsOutside"])
         self.assertIn("360 × 420 cm, ceiling 260 cm", R["roomCm"])
         self.assertIn("Size: 140 cm wide, 70 cm deep, 75 cm high", R["deskCm"])
         self.assertEqual(R["widthField"], ["Width (cm)", "140"])
@@ -708,13 +737,13 @@ class ViewerSmoke(unittest.TestCase):
         self.assertEqual(R["errors"], [])
         self.assertTrue(R["open"])
         titles = [s[1] for s in R["steps"]]
-        self.assertEqual(titles, ["This is your room in 3D", "Tap a symbol to use it", "Three ways to look", "Everything about the room",
-                                  "Try changes in the Playground", "Tools", "Your room, your words"])
+        self.assertEqual(titles, ["This is your room in 3D", "Tap a symbol to use it", "Ways to look", "Everything about the room",
+                                  "Try changes in the Playground", "Tools and settings", "Your room, your words"])
         self.assertEqual([s[0] for s in R["steps"]], [f"{k} of 7" for k in range(1, 8)])
         self.assertTrue(all(s[2] for s in R["steps"][:-1]), "a step had no spotlight")
         self.assertTrue(all(s[3] for s in R["steps"]), "a tour card was off screen")
         self.assertEqual(R["back"], "1 of 7")
-        self.assertEqual(R["through"], "tab-settings")
+        self.assertEqual(R["through"], "tab-devices")
         self.assertTrue(R["niceBefore"])
         self.assertTrue(R["nice"])
         self.assertEqual(R["tabDuringTour"], "true")

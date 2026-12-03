@@ -520,3 +520,13 @@ devices by tapping their symbol in 3D, more customisation, a tutorial, and a cri
   a "Needs water: …" line in Devices, the routine "Water the plants", history chart. The sensor takes the plant's
   name, so the notice reads naturally. The sample's plant has one.
 - Tests: 129 unit tests, 9 viewer tests.
+
+## Phase 9, round 3: floating view buttons, Settings gear, Edit only in the Playground
+
+Ahmed's feedback: the Edit tab makes no sense in My room, the view buttons should be grouped, and the Settings tab felt out of place. Agreed design, built:
+- **View buttons float at the top left of the 3D view**, under each other, in the toolbar's style (icon and word; icons only on phones, name as tooltip). A joined pick-one group **3D · From above · Inside** ("3D" replaces "Reset view": pressing it again starts over), then **Sizes** and **Evening** as separate toggles.
+- **Top bar:** logo · **My room | Playground** (centred) · **Settings gear**. The gear opens a card with the same settings; Escape, the gear or a click outside closes it. The Settings tab is gone.
+- **Tabs:** Room · Devices in My room; switching to the Playground adds Edit and opens it, switching back removes it and goes to Room. The "Open the Playground" note in My room's Edit tab is gone with it.
+- The 3D picture moves 60 px right (wide screens) and 24 px down with a camera view offset, so the buttons and the toolbar don't cover the room or the "N · window wall" label; clicks still hit.
+- Tour: "Ways to look" spotlights the whole button group (mentions Evening only when there's a light); the tabs step no longer mentions Settings; "Tools and settings" spotlights the toolbar and the gear. Help, README and the README pictures updated.
+- Tests: the settings test opens the gear, checks Escape and outside-click close it, Edit hidden in My room / shown and opened in the Playground / gone again with Room open, and the 3D / From above / Inside pressed states. Checked by screenshots at 1280×800 and 500×860, the gear card open, and the Playground.

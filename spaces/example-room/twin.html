@@ -32,11 +32,20 @@
     font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
     display: flex; flex-direction: column; overflow: hidden;
   }
+  /* Top bar: name on the left, My room | Playground in the middle, the Settings gear on the right. */
   header {
-    display: flex; align-items: center; gap: 16px; padding: 10px 16px;
+    display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 12px; padding: 10px 16px;
     background: var(--panel); border-bottom: 1px solid var(--line); flex: none;
   }
-  .brand { font-weight: 700; font-size: 17px; letter-spacing: -0.01em; margin-right: auto; }
+  .brand { font-weight: 700; font-size: 17px; letter-spacing: -0.01em; }
+  .gear { justify-self: end; display: inline-flex; align-items: center; gap: 6px; }
+  .gear svg { width: 16px; height: 16px; }
+  .settings-pop {
+    position: fixed; top: 52px; right: 12px; z-index: 30; width: min(340px, calc(100vw - 24px)); max-height: calc(100vh - 70px); overflow-y: auto;
+    background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 4px 16px 14px; box-shadow: var(--shadow);
+  }
+  .settings-pop:focus { outline: none; }
+  .settings-pop .pop-title { font-size: 15px; text-transform: none; letter-spacing: 0; color: var(--text); margin-top: 12px; }
   .brand span { color: var(--accent); }
   button {
     font: inherit; color: var(--text); background: var(--panel); border: 1px solid var(--line);
@@ -89,8 +98,6 @@
     width: 100%; font: inherit; color: var(--text); background: var(--card); border: 1px solid var(--line);
     border-radius: 7px; padding: 5px 9px; margin-bottom: 6px;
   }
-  #edit-locked { display: grid; gap: 8px; justify-items: start; margin-top: 14px; }
-  #edit-locked p { margin: 0; }
   .room-name { font-weight: 600; }
   .badge {
     display: inline-block; font-size: 11px; line-height: 1.5; padding: 0 7px; border-radius: 9px;
@@ -232,6 +239,17 @@
   /* Toolbar and cards on the 3D view */
   .tools { position: absolute; top: 10px; right: 10px; z-index: 4; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; max-width: calc(100% - 20px); }
   .tools-group { display: inline-flex; gap: 6px; }
+  /* View buttons: floating at the top left, under each other (SPEC §7 View buttons). */
+  .views { position: absolute; top: 10px; left: 10px; z-index: 4; display: flex; flex-direction: column; align-items: stretch; gap: 10px; }
+  .views-seg { display: flex; flex-direction: column; border-radius: 8px; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.12); }
+  .views-seg button { border-radius: 0; box-shadow: none; }
+  .views-seg button + button { border-top-width: 0; }
+  .views-seg button:first-child { border-radius: 8px 8px 0 0; }
+  .views-seg button:last-child { border-radius: 0 0 8px 8px; }
+  .views-seg button[aria-pressed="true"] { position: relative; box-shadow: inset 3px 0 0 var(--accent); }
+  .views button { display: flex; align-items: center; gap: 7px; font-size: 12px; padding: 6px 10px; background: var(--panel); box-shadow: 0 1px 4px rgba(0, 0, 0, 0.12); text-align: left; }
+  .views button[aria-pressed="true"] { background: var(--active); }
+  .views svg { width: 15px; height: 15px; flex: none; }
   .tools button { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; padding: 5px 9px; background: var(--panel); box-shadow: 0 1px 4px rgba(0, 0, 0, 0.12); }
   .tools svg { width: 15px; height: 15px; }
   .tools button:disabled { opacity: 1; color: var(--muted); box-shadow: none; } /* solid, so 3D labels don't show through */
@@ -242,7 +260,11 @@
   .overlay-card p { margin: 0; }
   .button-link { display: inline-block; font-size: 12px; padding: 4px 12px; border-radius: 7px; background: var(--accent); color: #fff; text-decoration: none; }
   .measure-label { background: #e8762b; color: #fff; }
-  @media (max-width: 760px) { .tools span:not(.tools-group) { display: none; } .tools button { padding: 6px; } }
+  @media (max-width: 760px) {
+    .tools span:not(.tools-group), .views span:not(.views-seg), .gear span { display: none; }
+    .tools button, .views button { padding: 6px; }
+    .views { gap: 6px; }
+  }
   .hist { margin-top: 8px; color: var(--accent); }
   .hist svg { width: 100%; height: 44px; display: block; border: 1px solid var(--line); border-radius: 6px; box-sizing: border-box; }
   .hist p { color: var(--muted); margin: 4px 0 0; }
@@ -256,7 +278,7 @@
   #reset-devices { margin-top: 8px; font-size: 12px; padding: 4px 10px; }
   ul.notes li { margin-bottom: 4px; }
   @media (max-width: 760px) {
-    header { gap: 6px; flex-wrap: wrap; }
+    header { gap: 6px; padding: 8px 10px; }
     header button { padding: 6px 9px; }
     body { height: auto; min-height: 100%; overflow: auto; }
     main { flex-direction: column; }
@@ -280,15 +302,42 @@
     <button id="mode-room" type="button" aria-pressed="true">My room</button>
     <button id="mode-play" type="button" aria-pressed="false">Playground</button>
   </div>
-  <button id="plan" type="button" aria-pressed="false">From above</button>
-  <button id="inside" type="button" aria-pressed="false">Inside</button>
-  <button id="evening" type="button" aria-pressed="false" hidden>Evening</button>
-  <button id="sizes" type="button" aria-pressed="false">Sizes</button>
-  <button id="reset" type="button">Reset view</button>
+  <button id="settings-btn" type="button" class="gear" aria-expanded="false" aria-controls="pane-settings" title="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>Settings</span></button>
 </header>
+<div id="pane-settings" class="settings-pop" role="dialog" aria-labelledby="settings-title" tabindex="-1" hidden>
+      <h2 id="settings-title" class="pop-title">Settings</h2>
+      <h2>Units</h2>
+      <div class="seg" role="radiogroup" aria-label="Units">
+        <label><input type="radio" name="units" value="m"> Metres</label>
+        <label><input type="radio" name="units" value="cm"> Centimetres</label>
+        <label><input type="radio" name="units" value="ft"> Feet and inches</label>
+      </div>
+      <h2>Theme</h2>
+      <div class="seg" role="radiogroup" aria-label="Theme">
+        <label><input type="radio" name="theme" value="auto"> Automatic</label>
+        <label><input type="radio" name="theme" value="light"> Light</label>
+        <label><input type="radio" name="theme" value="dark"> Dark</label>
+      </div>
+      <h2>Show in 3D</h2>
+      <p class="set-row"><button type="button" class="switch" role="switch" data-setting="symbols" aria-labelledby="set-symbols"></button><span id="set-symbols">Device symbols</span></p>
+      <p class="set-row"><button type="button" class="switch" role="switch" data-setting="walls" aria-labelledby="set-walls"></button><span id="set-walls">Wall labels</span></p>
+      <p class="set-row"><button type="button" class="switch" role="switch" data-setting="names" aria-labelledby="set-names"></button><span id="set-names">Furniture names</span></p>
+      <p class="set-row"><button type="button" class="switch" role="switch" data-setting="shadows" aria-labelledby="set-shadows"></button><span id="set-shadows">Soft shadows <span class="small">(turn off if the twin feels slow)</span></span></p>
+      <p class="small">Settings are kept in this browser, for all your twins.</p>
+      <button type="button" id="reset-settings">Reset settings</button>
+    </div>
 <main>
   <div id="stage">
     <div id="labels"></div>
+    <div id="views" class="views" role="toolbar" aria-label="Views" hidden>
+      <span class="views-seg" role="group" aria-label="How to look at the room">
+        <button type="button" id="reset" aria-pressed="true" title="3D: turn the room (press again to start over)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 3 7.5v9L12 21l9-4.5v-9z"/><path d="M3 7.5 12 12l9-4.5M12 12v9"/></svg><span>3D</span></button>
+        <button type="button" id="plan" aria-pressed="false" title="From above, like a floor plan"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="1"/><path d="M3 12h8M11 3v13M15 12h6"/></svg><span>From above</span></button>
+        <button type="button" id="inside" aria-pressed="false" title="Inside: as if you stand in the doorway"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg><span>Inside</span></button>
+      </span>
+      <button type="button" id="sizes" aria-pressed="false" title="Sizes: every wall's length"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h18M3 12l3-3M3 12l3 3M21 12l-3-3M21 12l-3 3"/></svg><span>Sizes</span></button>
+      <button type="button" id="evening" aria-pressed="false" title="Evening: the lamps light the room" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg><span>Evening</span></button>
+    </div>
     <div id="tools" class="tools" role="toolbar" aria-label="Tools" hidden>
       <span id="tools-play" class="tools-group" hidden>
         <button type="button" id="t-undo" disabled title="Undo (Cmd/Ctrl+Z)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg><span>Undo</span></button>
@@ -314,7 +363,7 @@
         <li><b>Tap a symbol</b> to use a device: lights, screens, blinds, the door. Plants say when they need water. Pretend for now.</li>
         <li><b>From above</b> shows a floor plan, <b>Inside</b> the view from the door, <b>Sizes</b> every wall's length.</li>
         <li>In the <b>Playground</b>, move, recolour, add or remove anything. Your room stays as it is until you keep it.</li>
-        <li><b>Measure</b> between any two points; <b>Settings</b> has units (also feet and inches) and the theme.</li>
+        <li><b>Measure</b> between any two points; the <b>gear</b> at the top has units (also feet and inches) and the theme.</li>
       </ul>
       <h3>Keys</h3>
       <dl class="keys">
@@ -346,8 +395,7 @@
     <div class="tabs" role="tablist" aria-label="Panels">
       <button type="button" role="tab" id="tab-room" aria-controls="pane-room" aria-selected="true">Room</button>
       <button type="button" role="tab" id="tab-devices" aria-controls="pane-devices" aria-selected="false" tabindex="-1" hidden>Devices</button>
-      <button type="button" role="tab" id="tab-edit" aria-controls="pane-edit" aria-selected="false" tabindex="-1">Edit</button>
-      <button type="button" role="tab" id="tab-settings" aria-controls="pane-settings" aria-selected="false" tabindex="-1">Settings</button>
+      <button type="button" role="tab" id="tab-edit" aria-controls="pane-edit" aria-selected="false" tabindex="-1" hidden>Edit</button>
     </div>
     <h2>Selected</h2>
     <div id="selected" class="card">Click an object in the 3D view or in the list.</div>
@@ -365,10 +413,6 @@
     <div id="confidence"></div>
     </section>
     <section id="pane-edit" role="tabpanel" aria-labelledby="tab-edit" hidden>
-    <div id="edit-locked">
-      <p class="small">My room shows your room as it is. To try changes, use the Playground.</p>
-      <button type="button" id="open-play">Open the Playground</button>
-    </div>
     <p id="play-note" class="play-note" hidden>Playground: try changes here. Your room stays as it is until you keep them.</p>
     <section id="play-panel" hidden>
       <div class="ed-row undo-row"><button id="undo" type="button" disabled>Undo</button><button id="redo" type="button" disabled>Redo</button></div>
@@ -390,27 +434,6 @@
       <h2>Room</h2>
       <div id="room-edit-wrap"></div>
     </section>
-    </section>
-    <section id="pane-settings" role="tabpanel" aria-labelledby="tab-settings" hidden>
-      <h2>Units</h2>
-      <div class="seg" role="radiogroup" aria-label="Units">
-        <label><input type="radio" name="units" value="m"> Metres</label>
-        <label><input type="radio" name="units" value="cm"> Centimetres</label>
-        <label><input type="radio" name="units" value="ft"> Feet and inches</label>
-      </div>
-      <h2>Theme</h2>
-      <div class="seg" role="radiogroup" aria-label="Theme">
-        <label><input type="radio" name="theme" value="auto"> Automatic</label>
-        <label><input type="radio" name="theme" value="light"> Light</label>
-        <label><input type="radio" name="theme" value="dark"> Dark</label>
-      </div>
-      <h2>Show in 3D</h2>
-      <p class="set-row"><button type="button" class="switch" role="switch" data-setting="symbols" aria-labelledby="set-symbols"></button><span id="set-symbols">Device symbols</span></p>
-      <p class="set-row"><button type="button" class="switch" role="switch" data-setting="walls" aria-labelledby="set-walls"></button><span id="set-walls">Wall labels</span></p>
-      <p class="set-row"><button type="button" class="switch" role="switch" data-setting="names" aria-labelledby="set-names"></button><span id="set-names">Furniture names</span></p>
-      <p class="set-row"><button type="button" class="switch" role="switch" data-setting="shadows" aria-labelledby="set-shadows"></button><span id="set-shadows">Soft shadows <span class="small">(turn off if the twin feels slow)</span></span></p>
-      <p class="small">Settings are kept in this browser, for all your twins.</p>
-      <button type="button" id="reset-settings">Reset settings</button>
     </section>
     <section id="pane-devices" role="tabpanel" aria-labelledby="tab-devices" hidden>
     <section id="devices-panel" hidden>
@@ -2717,6 +2740,22 @@ $('#pane-settings').addEventListener('click', (ev) => {
   const b = ev.target.closest('[data-setting]');
   if (b) changeSetting(b.dataset.setting, !settings[b.dataset.setting]);
 });
+// The Settings card under the gear (SPEC §7 Settings): the gear, Escape or a click outside closes it.
+function setSettingsOpen(on) {
+  $('#pane-settings').hidden = !on;
+  $('#settings-btn').setAttribute('aria-expanded', String(on));
+  if (on) $('#pane-settings').focus(); // the card itself, so keyboard users start there (no ring on a choice)
+}
+$('#settings-btn').addEventListener('click', () => setSettingsOpen($('#pane-settings').hidden));
+document.addEventListener('pointerdown', (ev) => {
+  if (!$('#pane-settings').hidden && !ev.target.closest('#pane-settings, #settings-btn')) setSettingsOpen(false);
+});
+addEventListener('keydown', (ev) => {
+  if (ev.key !== 'Escape' || $('#pane-settings').hidden) return;
+  setSettingsOpen(false);
+  $('#settings-btn').focus();
+  ev.stopImmediatePropagation(); // one Escape closes one thing
+}, true);
 $('#reset-settings').addEventListener('click', () => {
   const redraw = settings.units !== SETTING_DEFAULTS.units || settings.shadows !== SETTING_DEFAULTS.shadows;
   Object.assign(settings, SETTING_DEFAULTS);
@@ -2782,14 +2821,15 @@ const TOUR = [
   { target: () => { const b = [...document.querySelectorAll('.dev-badge')].find(shownEl); return b ? [b] : []; }, tried: (el) => !!el.closest('.dev-badge'),
     title: 'Tap a symbol to use it',
     text: "Each round symbol is a device: a light, a screen, the blinds, the door. Tap it to switch it; the Devices tab then shows it with more, like brightness. It's pretend for now: your real devices don't change." },
-  { target: () => ['#plan', '#inside', '#sizes'].map((s) => $(s)).filter(shownEl), tried: (el) => !!el.closest('#plan, #inside, #sizes'), title: 'Three ways to look',
-    text: "From above shows the room like a floor plan. Inside shows it as if you stood in the doorway. Sizes writes each wall's length on the floor." },
+  { target: () => [$('#views')].filter(shownEl), tried: (el) => !!el.closest('#views button'), title: 'Ways to look',
+    text: "3D is the room you can turn. From above shows it like a floor plan, Inside as if you stood in the doorway. Sizes writes each wall's length on the floor" +
+      ($('#evening').hidden ? '.' : ', and Evening makes it dark, so the lamps light the room.') },
   { target: () => [$('#panel .tabs')], tried: (el) => !!el.closest('#panel [role="tab"]'), title: 'Everything about the room',
-    text: 'Room lists the furniture (with a search), Devices has your lights and heating, Edit has the Playground tools, and Settings the units (also feet and inches) and the theme.' },
+    text: 'Room lists the furniture (with a search) and Devices your lights and heating. In the Playground, Edit has the tools for trying changes.' },
   { target: () => [$('#mode-play')], tried: (el) => !!el.closest('#mode-play'), title: 'Try changes in the Playground',
     text: 'Move, turn, recolour, add or remove anything, even doors and windows. Your room stays as it is until you keep the changes.' },
-  { target: () => [$('#tools')].filter(shownEl), tried: (el) => !!el.closest('#tools button'), title: 'Tools',
-    text: 'Measure between any two points, save a picture of the view, or open Help to see this tour again.' },
+  { target: () => [$('#tools'), $('#settings-btn')].filter(shownEl), tried: (el) => !!el.closest('#tools button, #settings-btn'), title: 'Tools and settings',
+    text: 'Measure between any two points, save a picture of the view, or open Help to see this tour again. The gear at the top has the units (also feet and inches), the theme and what is shown.' },
   { final: true, title: 'Your room, your words',
     text: "Want a change in your real twin? Tell Claude in plain words, like 'the bed is against the other wall'." },
 ];
@@ -3108,7 +3148,6 @@ function initPlayground() {
   });
   $('#mode-room').addEventListener('click', () => showMode('room'));
   $('#mode-play').addEventListener('click', () => showMode('play'));
-  $('#open-play').addEventListener('click', () => showMode('play'));
   $('#add-btn').addEventListener('click', addThing);
   $('#copy-changes').addEventListener('click', copyChanges);
   $('#reset-play').addEventListener('click', () => { $('#reset-confirm').hidden = false; });
@@ -3152,7 +3191,6 @@ function renderPlayPanels() {
   $('#mode-play').setAttribute('aria-pressed', String(mode === 'play'));
   $('#play-panel').hidden = mode !== 'play';
   $('#play-note').hidden = mode !== 'play';
-  $('#edit-locked').hidden = mode === 'play';
   $('#tab-edit').textContent = changes.length ? 'Edit · ' + changes.length : 'Edit';
   $('#tab-edit').setAttribute('aria-label', changes.length ? 'Edit, ' + changes.length + (changes.length === 1 ? ' change' : ' changes') + ' in the Playground' : 'Edit');
   $('#play-hint').hidden = mode !== 'room' || !changes.length;
@@ -3198,7 +3236,9 @@ function showMode(m) {
   fillDevices(current);
   renderPlayPanels();
   select.render(-1);
+  $('#tab-edit').hidden = m !== 'play'; // editing only makes sense in the Playground
   if (m === 'play') showTab('edit');
+  else if (currentTab() === 'edit') showTab('room');
   return rebuild3D(current);
 }
 // After an edit: replay, redraw, keep the selection.
@@ -5111,6 +5151,7 @@ async function start3D(s, keep) {
     viewMode = mode;
     $('#plan').setAttribute('aria-pressed', String(mode === 'plan'));
     $('#inside').setAttribute('aria-pressed', String(mode === 'inside'));
+    $('#reset').setAttribute('aria-pressed', String(mode === 'home'));
     controls.enableRotate = mode !== 'plan';
     for (const g of ceilingLights) g.visible = mode !== 'plan';
     ceiling.visible = mode === 'inside';
@@ -5199,6 +5240,9 @@ async function start3D(s, keep) {
     renderer.setSize(w, h);
     labelRenderer.setSize(w, h);
     camera.aspect = w / h;
+    // The picture moves a little right (wide screens) and down, clear of the view buttons and the toolbar
+    // (a view offset: clicks still hit the right thing).
+    camera.setViewOffset(w, h, w > 760 ? -60 : 0, -24, w, h);
     camera.updateProjectionMatrix();
   }
   resize();
@@ -5321,6 +5365,7 @@ async function start3D(s, keep) {
     try { return renderer.domElement.toDataURL('image/png'); } catch (e) { return null; }
   };
   $('#tools').hidden = false;
+  $('#views').hidden = false;
 
   renderer.domElement.addEventListener('pointerdown', (ev) => {
     down = [ev.clientX, ev.clientY];

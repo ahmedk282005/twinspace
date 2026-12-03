@@ -32,13 +32,14 @@ Next to it is `floorplan.svg`, a printable floor plan with every wall's length a
 
 ## How to use your twin
 
-- **Turn** the room by dragging, **zoom** with the scroll wheel or two fingers. **Reset view** brings it back.
+- **Turn** the room by dragging, **zoom** with the scroll wheel or two fingers. Pressing **3D** (top left) again puts it back where it started.
 - **Click** furniture, a door or a window to see its size and where it is.
 - **Tap a round symbol** to use a device. The **Devices** tab opens on that device, with more: brightness for a lamp, the temperature for a radiator, how far the blinds are down. A thermostat or sensor isn't switched, only shown.
 - **Plants:** each plant has a plant sensor. When the soil gets dry, its leaves turn yellow, its symbol turns red and the twin says "Monstera needs water". Press **Watered** after watering. You set how dry each plant may get (a cactus wants less than a fern). *Pretend for now:* the soil dries much faster than in real life, so you can see it work.
-- **From above** shows a floor plan, **Inside** the view from the doorway, **Evening** turns the sky dark so the lamps light the room, and **Sizes** writes each wall's length on the floor, so you can check it with a tape measure.
-- The tabs on the right: **Room** (everything in it, with a search), **Devices**, **Edit** (the Playground tools) and **Settings**: metres, centimetres or feet and inches, light or dark, which labels to show, and soft shadows (turn them off if the twin feels slow).
-- The buttons on the 3D view: **Measure** between any two points, **Picture** saves the view as an image, **Full screen**, and **Help** with the tour and the keyboard shortcuts. The room keeps working during the tour, so you can try each step as you go.
+- **The view buttons** (top left of the 3D view): **3D**, **From above** (a floor plan) and **Inside** (the view from the doorway); **Sizes** writes each wall's length on the floor, so you can check it with a tape measure, and **Evening** turns the sky dark so the lamps light the room.
+- The tabs on the right: **Room** (everything in it, with a search), **Devices**, and in the Playground **Edit** (the tools for trying changes).
+- **Settings** (the gear, top right): metres, centimetres or feet and inches, light or dark, which labels to show, and soft shadows (turn them off if the twin feels slow).
+- The buttons at the top right of the 3D view: **Measure** between any two points, **Picture** saves the view as an image, **Full screen**, and **Help** with the tour and the keyboard shortcuts. The room keeps working during the tour, so you can try each step as you go.
 - **In the Playground:** drag furniture, use the arrow keys (Shift for 1 cm steps), R to turn, Delete to remove, Cmd/Ctrl + D to duplicate and Cmd/Ctrl + Z to undo.
 
 ![The Playground in the light theme, with the desk selected and its colours, type and sizes to edit](docs/sample-playground.png)
