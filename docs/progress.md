@@ -405,3 +405,17 @@ Playground first and wait for a yes.
   - `look` showed My room with the lamp and the radiator, and the hint "The Playground has 1 change you
     haven't kept."
 - **Phase 8 done.**
+
+## Phase 9 – phone scans, tap-to-use, customise everything, tutorial
+
+Ahmed's brief (2026-12-03): use iPhone LiDAR scans (name a few apps, recommend one; say what Android can do), switch
+devices by tapping their symbol in 3D, more customisation, a tutorial, and a critical pass over everything for gaps.
+
+- **Step 1, tap a symbol to use the device** (SPEC §7 Symbols in 3D):
+  - a tap switches the main thing (light/plug/fan on-off, speaker play-stop, blinds open-closed, lock, door
+    sensor opens the door); thermostat and sensors only show their control;
+  - a quick-control card next to the symbol (switch, slider, Details), closing on a click elsewhere, Escape,
+    a view change or 6 s untouched; it follows the symbol while the room turns;
+  - hover text says what a tap does ("Ceiling light: On · 80%. Tap to switch off"); bigger symbols on touch screens;
+  - a tap doesn't change the selection (less jumpy than selecting; Details selects);
+  - new viewer test `test_tap_symbols`; checked by screenshot.

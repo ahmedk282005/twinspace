@@ -195,6 +195,53 @@ setTimeout(async () => {
 </script>"""
 
 
+TAP_PROBE = """<script>
+window.__errors = [];
+addEventListener('error', (e) => __errors.push(String(e.message || e)));
+addEventListener('unhandledrejection', (e) => __errors.push('promise: ' + String(e.reason)));
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const badge = (label) => [...document.querySelectorAll('.dev-badge')].find((b) => b.getAttribute('aria-label').startsWith(label + ':'));
+const rowState = (j) => document.querySelector('#device-list [data-dev-state="' + j + '"]').textContent;
+setTimeout(async () => {
+  const R = {};
+  try {
+    const light = badge('Ceiling light'), j = +light.dataset.badge;
+    R.before = rowState(j);
+    R.title = light.title;
+    light.click(); await sleep(100);
+    R.after = rowState(j);
+    R.quick = !!document.getElementById('quick');
+    R.quickState = document.querySelector('#quick .dev-state').textContent;
+    R.quickRange = !!document.querySelector('#quick input[type="range"]');
+    R.activity = document.querySelector('#activity li').textContent;
+    R.selected = document.querySelector('#selected').textContent;
+    // The card's switch works too.
+    document.querySelector('#quick [role="switch"]').click(); await sleep(100);
+    R.again = rowState(j);
+    dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); await sleep(50);
+    R.closedByEscape = !document.getElementById('quick');
+    const blinds = badge('Window blinds');
+    blinds.click(); await sleep(100);
+    R.blinds = rowState(+blinds.dataset.badge);
+    document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+    R.closedByClick = !document.getElementById('quick');
+    const thermo = badge('Radiator thermostat');
+    const t0 = rowState(+thermo.dataset.badge);
+    thermo.click(); await sleep(100);
+    R.thermoSame = rowState(+thermo.dataset.badge) === t0;
+    R.thermoRange = !!document.querySelector('#quick input[type="range"]');
+    document.querySelector('#quick [data-quick-details]').click(); await sleep(100);
+    R.details = (document.querySelector('#selected .sel-label') || {}).textContent;
+    const door = badge('Door sensor');
+    door.click(); await sleep(100);
+    R.door = rowState(+door.dataset.badge);
+  } catch (e) { __errors.push('probe: ' + e.stack); }
+  R.errors = __errors;
+  const p = document.createElement('pre'); p.id = 'twin-test'; p.textContent = JSON.stringify(R); document.body.appendChild(p);
+}, 3000);
+</script>"""
+
+
 @unittest.skipUnless(ENABLED, "set TWIN_VIEWER_TESTS=1 (needs Google Chrome)")
 
 class ViewerSmoke(unittest.TestCase):
@@ -270,6 +317,27 @@ class ViewerSmoke(unittest.TestCase):
             self.assertEqual(next(o for o in mine["objects"] if o["id"] == "desk")["rot"], 180)
             self.assertIn("speaker", {d["id"] for d in play["devices"]})
             self.assertNotIn("speaker", {d["id"] for d in mine["devices"]})
+
+
+    def test_tap_symbols(self):
+        """Tapping a device's symbol in 3D uses it and shows the quick control (SPEC §7 Symbols in 3D)."""
+        sample = json.loads(SAMPLE_PATH.read_text(encoding="utf-8"))
+        R = self.run_page(sample, probe=TAP_PROBE)
+        self.assertEqual(R["errors"], [])
+        self.assertEqual(R["title"], "Ceiling light: On · 80%. Tap to switch off")
+        self.assertEqual((R["before"], R["after"], R["again"]), ("On · 80%", "Off", "On · 80%"))
+        self.assertTrue(R["quick"])
+        self.assertEqual(R["quickState"], "Off")
+        self.assertTrue(R["quickRange"])
+        self.assertIn("Ceiling light: Off", R["activity"])
+        self.assertIn("Click an object", R["selected"])  # a tap doesn't select
+        self.assertTrue(R["closedByEscape"])
+        self.assertEqual(R["blinds"], "Closed")
+        self.assertTrue(R["closedByClick"])
+        self.assertTrue(R["thermoSame"])
+        self.assertTrue(R["thermoRange"])
+        self.assertEqual(R["details"], "Radiator thermostat")
+        self.assertEqual(R["door"], "Open")
 
 
     def test_link_opens_a_view(self):

@@ -130,6 +130,21 @@
   .dev-badge.on { background: #f3c66b; color: #3b2a10; border-color: #fff3d6; }
   .dev-badge.alert { background: #e86a4a; color: #fff; border-color: #ffd7cc; }
   .dev-badge.picked { outline: 2px solid #d08a2e; outline-offset: 2px; }
+  /* The 3D labels place symbols with an inline transform, so feedback goes on the icon and the ring. */
+  .dev-badge svg { transition: transform 0.12s; }
+  .dev-badge:hover { box-shadow: 0 0 0 3px rgba(243, 198, 107, 0.45); }
+  .dev-badge:hover svg { transform: scale(1.15); }
+  .dev-badge:active svg { transform: scale(0.85); }
+  @media (pointer: coarse) { .dev-badge { width: 34px; height: 34px; } }
+  .tip { margin: 0 0 8px; }
+  .quick {
+    position: absolute; z-index: 5; width: 230px; background: var(--panel); color: var(--text); border: 1px solid var(--line);
+    border-radius: 10px; box-shadow: var(--shadow); padding: 10px 12px; font-size: 13px; display: grid; gap: 6px;
+  }
+  .quick-head { display: flex; align-items: center; gap: 8px; }
+  .quick-head .q-label { font-weight: 600; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .quick .dev-range { grid-column: auto; }
+  .quick-foot { display: flex; justify-content: space-between; align-items: center; }
   ul.activity { list-style: none; margin: 0; padding: 0; font-size: 12px; color: var(--muted); }
   ul.activity li { padding: 2px 0; }
   ul.activity time { color: var(--text); font-variant-numeric: tabular-nums; margin-right: 6px; }
@@ -230,6 +245,7 @@
     <section id="devices-panel" hidden>
       <h2>Devices</h2>
       <p class="small pretend">Pretend for now: switching things here doesn't change your real devices.</p>
+      <p class="small tip">Tip: tap a device's symbol in the 3D view to switch it.</p>
       <div id="routines" class="routines" hidden></div>
       <p id="automation" class="automation" hidden><button type="button" id="auto-lights" class="switch" role="switch" aria-checked="false"
         aria-labelledby="auto-lights-label"></button><span id="auto-lights-label">Lights on when there's motion in the evening</span></p>
@@ -1187,6 +1203,98 @@ function setDevice(j, patch, how) {
   // The seam for real devices later (SPEC §7): nothing listens yet.
   dispatchEvent(new CustomEvent('twin:device', { detail: { id: d.id, kind: d.kind, state: Object.assign({}, st) } }));
 }
+// ---- tap a symbol to use the device (SPEC §7 Symbols in 3D) ----
+function tapPatch(j) {
+  const d = devs[j], st = devState[j];
+  switch (d.key) {
+    case 'light': case 'plug': case 'fan': return { on: !st.on };
+    case 'speaker': return { playing: !st.playing };
+    case 'blinds': return { open: st.open > 0 ? 0 : 100 };
+    case 'lock': return { locked: !st.locked };
+    case 'contact': return { open: !st.open };
+  }
+  return null;
+}
+function tapWords(j) {
+  const d = devs[j], st = devState[j];
+  switch (d.key) {
+    case 'light': case 'plug': case 'fan': return st.on ? 'Tap to switch off' : 'Tap to switch on';
+    case 'speaker': return st.playing ? 'Tap to stop' : 'Tap to play';
+    case 'blinds': return st.open > 0 ? 'Tap to close' : 'Tap to open';
+    case 'lock': return st.locked ? 'Tap to unlock' : 'Tap to lock';
+    case 'contact': return st.open ? 'Tap to close' : 'Tap to open';
+  }
+  return 'Tap to see it';
+}
+const symbolText = (j) => devs[j].label + ': ' + deviceText(devs[j], devState[j]) + '. ' + tapWords(j);
+// The quick control: a small card next to a tapped symbol. It lives in #stage, outside the 3D view's own
+// elements, so it survives nothing: a rebuild closes it.
+let quick = null; // { j, el, timer }
+function tapDevice(j, el) {
+  const p = tapPatch(j);
+  if (p) setDevice(j, p, 'user');
+  openQuick(j, el);
+}
+function openQuick(j, el) {
+  closeQuick();
+  const d = devs[j], c = deviceControls(j);
+  const card = document.createElement('div');
+  card.className = 'quick';
+  card.id = 'quick';
+  card.setAttribute('role', 'dialog');
+  card.setAttribute('aria-label', d.label);
+  card.innerHTML = '<div class="quick-head"><span class="dev-icon ' + deviceLook(d, devState[j]) + '" data-dev-icon="' + j + '">' + DEVICE_ICONS[d.key] +
+    '</span><span class="q-label">' + esc(d.label) + '</span>' + c.sw + '</div>' +
+    '<div class="dev-state" data-dev-state="' + j + '">' + esc(deviceText(d, devState[j])) + '</div>' + c.range +
+    '<div class="quick-foot"><span class="small">Pretend for now</span><button type="button" class="linkish" data-quick-details>Details</button></div>';
+  card.addEventListener('pointerdown', (ev) => ev.stopPropagation());
+  for (const t of ['pointermove', 'input', 'focusin', 'keydown']) card.addEventListener(t, () => restartQuickTimer());
+  card.addEventListener('click', (ev) => {
+    restartQuickTimer();
+    if (ev.target.closest('[data-quick-details]')) { closeQuick(); selectDevice(j); }
+  });
+  $('#stage').appendChild(card);
+  quick = { j, el, card, timer: 0 };
+  placeQuick();
+  restartQuickTimer();
+}
+function restartQuickTimer() {
+  if (!quick) return;
+  clearTimeout(quick.timer);
+  quick.timer = setTimeout(() => {
+    if (!quick) return;
+    if (quick.card.contains(document.activeElement) || quick.card.matches(':hover')) restartQuickTimer();
+    else closeQuick();
+  }, 6000);
+}
+function closeQuick() {
+  if (!quick) return;
+  clearTimeout(quick.timer);
+  quick.card.remove();
+  quick = null;
+}
+// Next to its symbol, kept inside the 3D view; follows the symbol while the room turns.
+function placeQuick() {
+  if (!quick) return;
+  if (!quick.el.isConnected) { closeQuick(); return; }
+  const st = $('#stage').getBoundingClientRect(), b = quick.el.getBoundingClientRect(), c = quick.card;
+  const w = c.offsetWidth, h = c.offsetHeight;
+  let x = b.right - st.left + 10, y = b.top - st.top + b.height / 2 - h / 2;
+  if (x + w > st.width - 8) x = b.left - st.left - w - 10;
+  x = Math.min(Math.max(8, x), Math.max(8, st.width - w - 8));
+  y = Math.min(Math.max(8, y), Math.max(8, st.height - h - 8));
+  c.style.left = Math.round(x) + 'px';
+  c.style.top = Math.round(y) + 'px';
+}
+document.addEventListener('pointerdown', (ev) => { if (quick && !quick.card.contains(ev.target)) closeQuick(); });
+addEventListener('keydown', (ev) => {
+  if (ev.key !== 'Escape' || !quick) return;
+  const back = quick.el;
+  closeQuick();
+  ev.stopPropagation(); // Escape closes only the card, not the selection too
+  if (back && back.isConnected) back.focus();
+}, true);
+
 function selectDevice(j) {
   selectedDevice = j;
   selectedIndex = -1;
@@ -2202,10 +2310,9 @@ async function start3D(s, keep) {
     div.type = 'button';
     div.className = 'dev-badge';
     div.innerHTML = DEVICE_ICONS[d.key];
-    div.title = d.label;
-    div.setAttribute('aria-label', d.label);
+    div.dataset.badge = j;
     div.addEventListener('pointerdown', (ev) => ev.stopPropagation());
-    div.addEventListener('click', (ev) => { ev.stopPropagation(); selectDevice(j === selectedDevice ? -1 : j); });
+    div.addEventListener('click', (ev) => { ev.stopPropagation(); tapDevice(j, div); });
     const badge = new CSS2DObject(div);
     badge.position.copy(place);
     room.add(badge);
@@ -2217,6 +2324,8 @@ async function start3D(s, keep) {
   function applyDevice(j) {
     const d = s.devices[j], st = devState[j], rec = devRecs[j];
     rec.badge.className = 'dev-badge ' + deviceLook(d, st) + (j === selectedDevice ? ' picked' : '');
+    rec.badge.title = symbolText(j);
+    rec.badge.setAttribute('aria-label', symbolText(j));
     if (d.key === 'light') {
       const f = st.on ? st.brightness / 100 : 0, col = new THREE.Color(st.color);
       for (const l of rec.lights) { l.intensity = l.userData.base * f * (evening ? 3.5 : 1); l.color.copy(col); }
@@ -2290,6 +2399,7 @@ async function start3D(s, keep) {
   const ceilingLights = objGroups.filter((g, i) => s.objects[i].type === 'ceiling-light');
   function setView(mode) {
     viewMode = mode;
+    closeQuick();
     $('#plan').setAttribute('aria-pressed', String(mode === 'plan'));
     $('#inside').setAttribute('aria-pressed', String(mode === 'inside'));
     controls.enableRotate = mode !== 'plan';
@@ -2486,6 +2596,7 @@ async function start3D(s, keep) {
     placeHeight();
     renderer.render(world, camera);
     labelRenderer.render(world, camera);
+    placeQuick();
   });
   // Coming back after a rebuild (switching rooms, an edit): the same camera, view, sizes and evening.
   if (keep) {
@@ -2498,6 +2609,7 @@ async function start3D(s, keep) {
   }
   stop3D = () => {
     const state = { camera: camera.position.clone(), target: controls.target.clone(), viewMode, sizesOn, evening };
+    closeQuick();
     renderer.setAnimationLoop(null);
     sizer.disconnect();
     ctl.abort();
