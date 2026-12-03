@@ -198,6 +198,28 @@
   .tone-custom { cursor: pointer; position: relative; }
   .tone-custom input { width: 16px; height: 14px; padding: 0; border: 0; background: none; cursor: pointer; }
   .danger { color: #e0785c; }
+  /* Settings (SPEC §7) */
+  .seg { display: flex; flex-wrap: wrap; gap: 6px; }
+  .seg label { display: inline-flex; align-items: center; gap: 5px; font-size: 13px; padding: 4px 10px 4px 7px; border: 1px solid var(--line); border-radius: 16px; cursor: pointer; }
+  .seg label:has(input:checked) { background: var(--active); border-color: var(--accent); }
+  .seg input { margin: 0; accent-color: var(--accent); }
+  .set-row { display: flex; align-items: center; gap: 10px; margin: 0 0 8px; font-size: 13px; }
+  #reset-settings { margin-top: 4px; font-size: 12px; padding: 4px 10px; }
+  #stage.hide-symbols .dev-badge, #stage.hide-walls .wall-label { visibility: hidden; }
+  .obj-label { visibility: hidden; font-size: 11px; padding: 1px 6px; border-radius: 6px; white-space: nowrap; background: var(--label-bg); color: var(--text); border: 1px solid var(--line); }
+  #stage.show-names .obj-label { visibility: visible; }
+  /* Toolbar and cards on the 3D view */
+  .tools { position: absolute; top: 10px; right: 10px; z-index: 4; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; max-width: calc(100% - 20px); }
+  .tools-group { display: inline-flex; gap: 6px; }
+  .tools button { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; padding: 5px 9px; background: var(--panel); box-shadow: 0 1px 4px rgba(0, 0, 0, 0.12); }
+  .tools svg { width: 15px; height: 15px; }
+  .stage-hint { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 4; background: var(--panel); border: 1px solid var(--accent); border-radius: 18px; padding: 6px 14px; font-size: 13px; box-shadow: var(--shadow); white-space: nowrap; max-width: calc(100% - 24px); overflow: hidden; text-overflow: ellipsis; }
+  .overlay-card { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 6; width: min(460px, calc(100% - 32px)); background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px; box-shadow: var(--shadow); display: grid; gap: 10px; }
+  .overlay-card img { width: 100%; border-radius: 8px; border: 1px solid var(--line); }
+  .overlay-card p { margin: 0; }
+  .button-link { display: inline-block; font-size: 12px; padding: 4px 12px; border-radius: 7px; background: var(--accent); color: #fff; text-decoration: none; }
+  .measure-label { background: #e8762b; color: #fff; }
+  @media (max-width: 760px) { .tools span:not(.tools-group) { display: none; } .tools button { padding: 6px; } }
   .hist { margin-top: 8px; color: var(--accent); }
   .hist svg { width: 100%; height: 44px; display: block; border: 1px solid var(--line); border-radius: 6px; box-sizing: border-box; }
   .hist p { color: var(--muted); margin: 4px 0 0; }
@@ -244,6 +266,22 @@
 <main>
   <div id="stage">
     <div id="labels"></div>
+    <div id="tools" class="tools" role="toolbar" aria-label="Tools" hidden>
+      <span id="tools-play" class="tools-group" hidden>
+        <button type="button" id="t-undo" disabled title="Undo (Cmd/Ctrl+Z)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg><span>Undo</span></button>
+        <button type="button" id="t-redo" disabled title="Redo (Shift+Cmd/Ctrl+Z)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 14 5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/></svg><span>Redo</span></button>
+      </span>
+      <button type="button" id="t-measure" aria-pressed="false" title="Measure between two points"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17 17 3l4 4L7 21z"/><path d="m7 13 2 2M10 10l2 2M13 7l2 2"/></svg><span>Measure</span></button>
+      <button type="button" id="t-picture" title="Save a picture of this view"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h3l2-3h6l2 3h3a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="4"/></svg><span>Picture</span></button>
+      <button type="button" id="t-full" aria-pressed="false" title="Full screen" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg><span>Full screen</span></button>
+    </div>
+    <div id="measure-hint" class="stage-hint" role="status" hidden>Click two points to measure. Press Escape to stop.</div>
+    <div id="picture-card" class="overlay-card" role="dialog" aria-label="Picture of your twin" hidden>
+      <img id="picture-img" alt="Picture of the 3D view">
+      <p id="picture-error" class="small" hidden>Saving pictures isn't allowed here.</p>
+      <div class="change-buttons"><a id="picture-link" class="button-link" download>Download</a><button type="button" id="picture-close">Close</button></div>
+      <p class="small">Or right-click the picture (on a phone: press and hold) to save it.</p>
+    </div>
     <div id="msg" role="status" hidden></div>
   </div>
   <aside id="panel" aria-label="About this twin">
@@ -251,6 +289,7 @@
       <button type="button" role="tab" id="tab-room" aria-controls="pane-room" aria-selected="true">Room</button>
       <button type="button" role="tab" id="tab-devices" aria-controls="pane-devices" aria-selected="false" tabindex="-1" hidden>Devices</button>
       <button type="button" role="tab" id="tab-edit" aria-controls="pane-edit" aria-selected="false" tabindex="-1">Edit</button>
+      <button type="button" role="tab" id="tab-settings" aria-controls="pane-settings" aria-selected="false" tabindex="-1">Settings</button>
     </div>
     <h2>Selected</h2>
     <div id="selected" class="card">Click an object in the 3D view or in the list.</div>
@@ -293,6 +332,27 @@
       <h2>Room</h2>
       <div id="room-edit-wrap"></div>
     </section>
+    </section>
+    <section id="pane-settings" role="tabpanel" aria-labelledby="tab-settings" hidden>
+      <h2>Units</h2>
+      <div class="seg" role="radiogroup" aria-label="Units">
+        <label><input type="radio" name="units" value="m"> Metres</label>
+        <label><input type="radio" name="units" value="cm"> Centimetres</label>
+        <label><input type="radio" name="units" value="ft"> Feet and inches</label>
+      </div>
+      <h2>Theme</h2>
+      <div class="seg" role="radiogroup" aria-label="Theme">
+        <label><input type="radio" name="theme" value="auto"> Automatic</label>
+        <label><input type="radio" name="theme" value="light"> Light</label>
+        <label><input type="radio" name="theme" value="dark"> Dark</label>
+      </div>
+      <h2>Show in 3D</h2>
+      <p class="set-row"><button type="button" class="switch" role="switch" data-setting="symbols" aria-labelledby="set-symbols"></button><span id="set-symbols">Device symbols</span></p>
+      <p class="set-row"><button type="button" class="switch" role="switch" data-setting="walls" aria-labelledby="set-walls"></button><span id="set-walls">Wall labels</span></p>
+      <p class="set-row"><button type="button" class="switch" role="switch" data-setting="names" aria-labelledby="set-names"></button><span id="set-names">Furniture names</span></p>
+      <p class="set-row"><button type="button" class="switch" role="switch" data-setting="shadows" aria-labelledby="set-shadows"></button><span id="set-shadows">Soft shadows <span class="small">(turn off if the twin feels slow)</span></span></p>
+      <p class="small">Settings are kept in this browser, for all your twins.</p>
+      <button type="button" id="reset-settings">Reset settings</button>
     </section>
     <section id="pane-devices" role="tabpanel" aria-labelledby="tab-devices" hidden>
     <section id="devices-panel" hidden>
@@ -397,8 +457,54 @@ const $ = (sel) => document.querySelector(sel);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const num = (v, d) => (typeof v === 'number' && Number.isFinite(v) ? v : d);
 const isColor = (c) => typeof c === 'string' && /^#[0-9a-fA-F]{6}$/.test(c);
-const m2 = (v) => v.toFixed(2) + ' m';
+// Lengths and areas for people, in the units chosen in Settings (SPEC §7 Settings).
+const settings = { units: 'm', theme: 'auto', symbols: true, walls: true, names: false, shadows: true };
+function feetInches(v) {
+  const inches = Math.round(v / 0.0254), ft = Math.floor(inches / 12), inch = inches % 12;
+  return ft ? ft + '′ ' + inch + '″' : inch + '″';
+}
+const m2 = (v) => (settings.units === 'cm' ? Math.round(v * 100) + ' cm' : settings.units === 'ft' ? feetInches(v) : v.toFixed(2) + ' m');
 const short = (v) => String(+v.toFixed(2));
+// "3.6 × 4.2 m", "360 × 420 cm", "11′ 10″ × 13′ 9″"
+const dims = (a, b) => (settings.units === 'm' ? short(a) + ' × ' + short(b) + ' m' : settings.units === 'cm' ? Math.round(a * 100) + ' × ' + Math.round(b * 100) + ' cm' : m2(a) + ' × ' + m2(b));
+const lenShort = (v) => (settings.units === 'm' ? short(v) + ' m' : m2(v));
+const area = (v) => (settings.units === 'ft' ? Math.round(v * 10.7639) + ' sq ft' : v + ' m²');
+// Edit fields use metres, centimetres or inches.
+const inputUnit = () => ({ m: 'm', cm: 'cm', ft: 'in' }[settings.units]);
+const toInput = (v) => (settings.units === 'cm' ? Math.round(v * 1000) / 10 : settings.units === 'ft' ? Math.round(v / 0.0254 * 10) / 10 : r3(v));
+const fromInput = (x) => (settings.units === 'cm' ? x / 100 : settings.units === 'ft' ? x * 0.0254 : x);
+const inputStep = () => ({ m: 0.05, cm: 1, ft: 0.5 }[settings.units]);
+
+// ---- Settings (SPEC §7): remembered for every twin ----
+const SETTINGS_KEY = 'twinspace:settings';
+const SETTING_DEFAULTS = Object.assign({}, settings);
+const SETTING_CHOICES = { units: ['m', 'cm', 'ft'], theme: ['auto', 'light', 'dark'] };
+function loadSettings() {
+  try {
+    const v = JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}');
+    for (const [k, d] of Object.entries(SETTING_DEFAULTS)) {
+      if (!v || typeof v[k] !== typeof d) continue;
+      if (SETTING_CHOICES[k] && !SETTING_CHOICES[k].includes(v[k])) continue;
+      settings[k] = v[k];
+    }
+  } catch (e) { /* defaults */ }
+}
+function saveSettings() {
+  try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch (e) { /* not remembered here */ }
+}
+// The parts that need no redraw: theme, what's shown, the controls themselves.
+function showSettings() {
+  if (settings.theme === 'auto') document.documentElement.removeAttribute('data-theme');
+  else document.documentElement.dataset.theme = settings.theme;
+  const stage = $('#stage');
+  stage.classList.toggle('hide-symbols', !settings.symbols);
+  stage.classList.toggle('hide-walls', !settings.walls);
+  stage.classList.toggle('show-names', settings.names);
+  for (const r of document.querySelectorAll('#pane-settings input[type="radio"]')) r.checked = settings[r.name] === r.value;
+  for (const b of document.querySelectorAll('#pane-settings [data-setting]')) b.setAttribute('aria-checked', String(settings[b.dataset.setting]));
+}
+loadSettings();
+showSettings();
 
 function showMessage(html) {
   const box = $('#msg');
@@ -656,14 +762,14 @@ function fillPanels(s) {
     if (Array.isArray(s.source.plan) && s.source.plan.length) made += ' and a floor plan';
     if (s.source.made_by) made += ' by ' + s.source.made_by;
   }
-  const area = floorArea(s);
+  const fl = floorArea(s);
   $('#room-info').className = '';
   $('#room-info').innerHTML =
     '<div class="room-name">' + esc(s.name) + '</div>' +
-    '<div>' + short(s.room.width) + ' × ' + short(s.room.length) + ' m' + (s.room.isRect ? '' : ' at its widest, not a rectangle') +
-    ', ceiling ' + short(s.room.height) + ' m' +
+    '<div>' + dims(s.room.width, s.room.length) + (s.room.isRect ? '' : ' at its widest, not a rectangle') +
+    ', ceiling ' + lenShort(s.room.height) +
     '<span class="badge">' + s.confidence.room_size + '</span></div>' +
-    '<div>Floor ' + area[0] + ' m², about ' + area[1] + ' m² free</div>' +
+    '<div>Floor ' + area(fl[0]) + ', about ' + area(fl[1]) + ' free</div>' +
     '<div>' + n + (n === 1 ? ' object' : ' objects') + ' · ' + k + (k === 1 ? ' door or window' : ' doors and windows') + '</div>' +
     '<div class="small">' + esc(made) + '</div>';
 
@@ -740,6 +846,76 @@ function filterObjects() {
   $('#object-none').hidden = !q || shown > 0;
 }
 $('#object-search').addEventListener('input', filterObjects);
+
+// ---- Settings tab ----
+function changeSetting(key, value) {
+  settings[key] = value;
+  saveSettings();
+  showSettings();
+  // Units and shadows are drawn into the panels and the 3D view: redraw them.
+  if ((key === 'units' || key === 'shadows') && current) {
+    fillPanels(current);
+    renderPlayPanels();
+    select.render(selectedIndex);
+    rebuild3D(current);
+  }
+}
+$('#pane-settings').addEventListener('change', (ev) => {
+  const r = ev.target.closest('input[type="radio"]');
+  if (r && r.checked) changeSetting(r.name, r.value);
+});
+$('#pane-settings').addEventListener('click', (ev) => {
+  const b = ev.target.closest('[data-setting]');
+  if (b) changeSetting(b.dataset.setting, !settings[b.dataset.setting]);
+});
+$('#reset-settings').addEventListener('click', () => {
+  const redraw = settings.units !== SETTING_DEFAULTS.units || settings.shadows !== SETTING_DEFAULTS.shadows;
+  Object.assign(settings, SETTING_DEFAULTS);
+  saveSettings();
+  showSettings();
+  if (redraw && current) changeSetting('units', settings.units);
+});
+
+// ---- Toolbar on the 3D view (SPEC §7) ----
+let measureOn = false, onMeasureStop3D = () => {}, takePicture3D = () => null;
+function setMeasure(on) {
+  measureOn = on;
+  $('#t-measure').setAttribute('aria-pressed', String(on));
+  $('#measure-hint').hidden = !on;
+  if (!on) onMeasureStop3D();
+}
+$('#t-measure').addEventListener('click', () => setMeasure(!measureOn));
+$('#t-undo').addEventListener('click', () => undo());
+$('#t-redo').addEventListener('click', () => redo());
+addEventListener('keydown', (ev) => {
+  if (ev.key !== 'Escape') return;
+  if (!$('#picture-card').hidden) { $('#picture-card').hidden = true; ev.stopPropagation(); return; }
+  if (measureOn) { setMeasure(false); ev.stopPropagation(); }
+}, true);
+$('#t-picture').addEventListener('click', () => {
+  const url = takePicture3D();
+  if (!url) return;
+  const name = ((current && current.name) || 'TwinSpace').replace(/[\\/:*?"<>|]+/g, ' ').trim() + ' twin.png';
+  $('#picture-error').hidden = true;
+  $('#picture-img').hidden = false;
+  $('#picture-img').onerror = () => { $('#picture-img').hidden = true; $('#picture-error').hidden = false; };
+  $('#picture-img').src = url;
+  $('#picture-link').href = url;
+  $('#picture-link').setAttribute('download', name);
+  $('#picture-card').hidden = false;
+  $('#picture-close').focus();
+});
+$('#picture-close').addEventListener('click', () => { $('#picture-card').hidden = true; $('#t-picture').focus(); });
+if (document.fullscreenEnabled) {
+  $('#t-full').hidden = false;
+  $('#t-full').addEventListener('click', () => {
+    try {
+      if (document.fullscreenElement) document.exitFullscreen();
+      else document.documentElement.requestFullscreen().catch(() => { $('#t-full').hidden = true; });
+    } catch (e) { $('#t-full').hidden = true; }
+  });
+  document.addEventListener('fullscreenchange', () => $('#t-full').setAttribute('aria-pressed', String(!!document.fullscreenElement)));
+}
 
 function select(i) {
   selectedIndex = i;
@@ -913,6 +1089,8 @@ function playChanges(mine, play) {
 }
 const changeText = (c) => c.verb + ': ' + c.label + (c.what.length ? ' (' + c.what.join(', ') + ')' : '');
 
+// A field's value for the editors: lengths converted from the chosen units to metres.
+const fieldValue = (f) => (f.hasAttribute('data-len') ? String(fromInput(parseFloat(f.value))) : f.value);
 function initPlayground() {
   rawScene = JSON.parse(raw);
   try {
@@ -936,7 +1114,7 @@ function initPlayground() {
   $('#redo').addEventListener('click', redo);
   $('#room-edit-wrap').addEventListener('change', (ev) => {
     const f = ev.target.closest('[data-f]');
-    if (f && mode === 'play') editRoom(f.dataset.f, f.value);
+    if (f && mode === 'play') editRoom(f.dataset.f, fieldValue(f));
   });
   // Colours (furniture, floor, walls): a ready-made colour or Default is a click, the picker a change.
   const colourTo = (key, value) => {
@@ -984,7 +1162,7 @@ function initPlayground() {
   });
   $('#selected').addEventListener('change', (ev) => {
     const f = ev.target.closest('[data-f]');
-    if (f && mode === 'play') editSelected('field', f.dataset.f, f.value);
+    if (f && mode === 'play') editSelected('field', f.dataset.f, fieldValue(f));
   });
   addEventListener('hashchange', () => { if (location.hash === '#playground' && mode !== 'play') showMode('play'); });
   onPlayDrag = (i, at) => moveObject(i, at);
@@ -1020,8 +1198,9 @@ function renderPlayPanels() {
     if (o) o.disabled = !free(k);
   }
   for (const k of ['door', 'window']) $('#add-what').querySelector('option[value="op:' + k + '"]').disabled = !openingSpot(NEW_OPENING[k].width);
-  $('#undo').disabled = !undoStack.length;
-  $('#redo').disabled = !redoStack.length;
+  $('#undo').disabled = $('#t-undo').disabled = !undoStack.length;
+  $('#redo').disabled = $('#t-redo').disabled = !redoStack.length;
+  $('#tools-play').hidden = mode !== 'play';
   if (mode === 'play') $('#room-edit-wrap').innerHTML = roomEditor(current);
 }
 
@@ -1120,7 +1299,9 @@ function colorRow(key, value, presets, label) {
     '" data-color="' + c + '" title="' + esc(name) + '" aria-label="' + esc(label) + ': ' + esc(name) + '" aria-pressed="' + (value === c) +
     '" style="background:' + c + '"></button>').join('') + '<button type="button" class="linkish" data-color-key="' + key + '" data-color="">Default</button></div>';
 }
-const numField = (key, label, v, step = 0.05, extra = '') => '<label>' + label + ' <input type="number" data-f="' + key + '" step="' + step + '" value="' + r3(v) + '"' + extra + '></label>';
+// A number field for a length: label plus the unit, shown and typed in the chosen units (converted on change).
+const numField = (key, label, v, extra = '') => '<label>' + label + ' (' + inputUnit() + ') <input type="number" data-f="' + key + '" data-len step="' +
+  inputStep() + '" value="' + toInput(v) + '"' + extra + '></label>';
 function objectEditor(o) {
   return '<div class="editor"><div class="ed-row"><button type="button" data-ed="turn-left">Turn left</button>' +
     '<button type="button" data-ed="turn-right">Turn right</button><button type="button" data-ed="duplicate">Duplicate</button>' +
@@ -1130,9 +1311,9 @@ function objectEditor(o) {
       esc(TYPE_WORDS(t)) + '</option>').join('') + '</select></label>' +
     '<div class="ed-label">Colour</div>' + colorRow('object', o.color || TYPE_COLORS[o.type] || '#b8b1a5', FURNITURE_COLORS, 'Colour') +
     '<div class="ed-grid">' +
-    numField('w', 'Width (m)', o.size[0]) + numField('d', 'Depth (m)', o.size[1]) + numField('h', 'Height (m)', o.size[2]) +
-    numField('elevation', 'Above the floor (m)', o.elevation) + numField('x', 'From the west wall (m)', o.at[0]) +
-    numField('z', 'From the north wall (m)', o.at[1]) + '</div><p class="small">Or drag it across the floor in 3D. Keys: arrows move it, R turns it.</p></div>';
+    numField('w', 'Width', o.size[0]) + numField('d', 'Depth', o.size[1]) + numField('h', 'Height', o.size[2]) +
+    numField('elevation', 'Above the floor', o.elevation) + numField('x', 'From the west wall', o.at[0]) +
+    numField('z', 'From the north wall', o.at[1]) + '</div><p class="small">Or drag it across the floor in 3D. Keys: arrows move it, R turns it.</p></div>';
 }
 // Where a device can be attached (SPEC §7): [value, words] for the "Attached to" list.
 function attachOptions(d) {
@@ -1150,28 +1331,28 @@ function deviceEditor(j) {
     '<label>Name <input type="text" data-f="label" maxlength="60" value="' + esc(d.label) + '"></label>' +
     '<label>Attached to <select data-f="attach">' + attachOptions(d).map(([v, w]) => '<option value="' + esc(v) + '"' + (v === now ? ' selected' : '') + '>' +
       esc(w) + '</option>').join('') + '</select></label>' +
-    (at ? '<div class="ed-grid">' + numField('x', 'From the west wall (m)', d.at[0]) + numField('z', 'From the north wall (m)', d.at[1]) +
-      numField('elevation', 'Height (m)', d.elevation) + '</div>' : '') + '</div>';
+    (at ? '<div class="ed-grid">' + numField('x', 'From the west wall', d.at[0]) + numField('z', 'From the north wall', d.at[1]) +
+      numField('elevation', 'Height', d.elevation) + '</div>' : '') + '</div>';
 }
 function openingEditor(k, s, words) {
   const o = s.openings[k], w = s.walls[o.wall];
-  const along = w.axis === 'x' ? 'From the west wall (m)' : 'From the north wall (m)';
+  const along = w.axis === 'x' ? 'From the west wall' : 'From the north wall';
   const wallName = (x) => (x.main ? words.full(x.side) : wallShort(s, x.i)) + ', ' + m2(x.end - x.start);
   return '<div class="editor"><div class="ed-row"><button type="button" data-ed="remove" class="danger">Remove</button></div>' +
     '<label>Wall <select data-f="wall">' + s.walls.filter((x) => x.end - x.start >= 0.3).map((x) => '<option value="' + x.i + '"' + (x.i === o.wall ? ' selected' : '') + '>' +
       esc(wallName(x)) + '</option>').join('') + '</select></label><div class="ed-grid">' +
-    numField('from', along, o.from) + numField('width', 'Width (m)', o.to - o.from) +
-    (o.kind === 'window' ? numField('bottom', 'Sill height (m)', o.bottom) + numField('height', 'Window height (m)', o.top - o.bottom)
-      : numField('top', 'Height (m)', o.top)) + '</div>' +
+    numField('from', along, o.from) + numField('width', 'Width', o.to - o.from) +
+    (o.kind === 'window' ? numField('bottom', 'Sill height', o.bottom) + numField('height', 'Window height', o.top - o.bottom)
+      : numField('top', 'Height', o.top)) + '</div>' +
     (o.kind === 'door' ? '<label>Hinges <select data-f="hinge">' + [['', 'Not shown'], ['left', 'On the left (seen from inside)'], ['right', 'On the right (seen from inside)']]
       .map(([v, t]) => '<option value="' + v + '"' + ((o.hinge || '') === v ? ' selected' : '') + '>' + t + '</option>').join('') + '</select></label>' : '') + '</div>';
 }
 function roomEditor(s) {
   const r = s.room;
   return '<div class="editor" id="room-editor">' +
-    (r.isRect ? '<div class="ed-grid">' + numField('width', 'Width (m)', r.width, 0.05, ' min="1" max="50"') + numField('length', 'Length (m)', r.length, 0.05, ' min="1" max="50"') + '</div>'
+    (r.isRect ? '<div class="ed-grid">' + numField('width', 'Width', r.width) + numField('length', 'Length', r.length) + '</div>'
       : '<p class="small">Not a rectangle: ask Claude to change its shape.</p>') +
-    '<div class="ed-grid">' + numField('height', 'Ceiling height (m)', r.height, 0.05, ' min="2" max="8"') + '</div>' +
+    '<div class="ed-grid">' + numField('height', 'Ceiling height', r.height) + '</div>' +
     '<div class="ed-label">Floor colour</div>' + colorRow('floor', r.floor, FLOOR_COLORS, 'Floor colour') +
     '<div class="ed-label">Wall colour</div>' + colorRow('wall', r.wall, WALL_COLORS, 'Wall colour') + '</div>';
 }
@@ -1911,7 +2092,7 @@ async function start3D(s, keep) {
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 0.95;
-  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.enabled = settings.shadows;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   stage.insertBefore(renderer.domElement, stage.firstChild);
 
@@ -2576,6 +2757,17 @@ async function start3D(s, keep) {
     return g;
   });
 
+  // Furniture names (Settings): shown only with "Furniture names" on (a class on the stage).
+  s.objects.forEach((o) => {
+    if (o.type === 'ceiling-light') return;
+    const div = document.createElement('div');
+    div.className = 'obj-label';
+    div.textContent = o.label;
+    const lab = new CSS2DObject(div);
+    lab.position.set(o.at[0], o.elevation + o.size[2] * 0.5, o.at[1]); // in its middle: device symbols sit on top
+    room.add(lab);
+  });
+
   // Shadows for walls, floor details and trim.
   room.traverse((m) => {
     if (m.isMesh && m.userData.objIndex === undefined) {
@@ -3028,8 +3220,56 @@ async function start3D(s, keep) {
     if (!ray.ray.intersectPlane(level, hitPt)) return null;
     return room.worldToLocal(hitPt.clone());
   }
+  // ---- Measure (SPEC §7 Toolbar): two points on anything you can see, a line and the distance ----
+  const measureGroup = new THREE.Group();
+  room.add(measureGroup);
+  const mColor = '#e8762b';
+  const dotMat = new THREE.MeshBasicMaterial({ color: mColor, depthTest: false, transparent: true });
+  const mLineMat = new THREE.LineBasicMaterial({ color: mColor, depthTest: false, transparent: true });
+  let mPts = [];
+  function clearMeasure() {
+    for (const c of [...measureGroup.children]) { measureGroup.remove(c); if (c.geometry) c.geometry.dispose(); }
+    mPts = [];
+  }
+  onMeasureStop3D = clearMeasure;
+  const shown = (o) => { for (let x = o; x; x = x.parent) if (!x.visible) return false; return true; };
+  function measurePoint(ev) {
+    const r = renderer.domElement.getBoundingClientRect();
+    ndc.set(((ev.clientX - r.left) / r.width) * 2 - 1, -((ev.clientY - r.top) / r.height) * 2 + 1);
+    ray.setFromCamera(ndc, camera);
+    const hit = ray.intersectObject(room, true).find((h) => h.object.isMesh && h.object.parent !== measureGroup && shown(h.object));
+    return hit ? room.worldToLocal(hit.point.clone()) : null;
+  }
+  function addMeasurePoint(pt) {
+    if (mPts.length >= 2) clearMeasure();
+    mPts.push(pt);
+    const dot = new THREE.Mesh(new THREE.SphereGeometry(0.03, 14, 10), dotMat);
+    dot.position.copy(pt);
+    dot.renderOrder = 10;
+    measureGroup.add(dot);
+    if (mPts.length < 2) return;
+    const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints(mPts), mLineMat);
+    line.renderOrder = 10;
+    measureGroup.add(line);
+    const div = document.createElement('div');
+    div.className = 'size-label measure-label';
+    div.textContent = m2(mPts[0].distanceTo(mPts[1]));
+    const lab = new CSS2DObject(div);
+    lab.position.copy(mPts[0]).add(mPts[1]).multiplyScalar(0.5);
+    measureGroup.add(lab);
+  }
+  // For the tests: measure at a point on the screen; returns the distance label once there are two points.
+  window.__twinMeasureAt = (x, y) => { const pt = measurePoint({ clientX: x, clientY: y }); if (!pt) return null; addMeasurePoint(pt); const l = measureGroup.children.find((c) => c.element); return l ? l.element.textContent : 'point'; };
+  // ---- Picture (SPEC §7 Toolbar): the canvas as it is now ----
+  takePicture3D = () => {
+    renderer.render(world, camera);
+    try { return renderer.domElement.toDataURL('image/png'); } catch (e) { return null; }
+  };
+  $('#tools').hidden = false;
+
   renderer.domElement.addEventListener('pointerdown', (ev) => {
     down = [ev.clientX, ev.clientY];
+    if (measureOn) return;
     // In the Playground, the selected piece of furniture can be dragged across the floor.
     if (mode === 'play' && selectedIndex >= 0 && pick(ev) === selectedIndex && s.objects[selectedIndex].type !== 'ceiling-light') {
       const o = s.objects[selectedIndex], p = onLevel(ev, o.elevation);
@@ -3049,6 +3289,11 @@ async function start3D(s, keep) {
     if (!down) return;
     const moved = Math.hypot(ev.clientX - down[0], ev.clientY - down[1]);
     down = null;
+    if (moved < 6 && measureOn) {
+      const pt = measurePoint(ev);
+      if (pt) addMeasurePoint(pt);
+      return;
+    }
     if (moved < 6) {
       const h = pickHit(ev);
       if (h && h.op !== undefined) selectOpening(h.op);
@@ -3070,6 +3315,7 @@ async function start3D(s, keep) {
       return;
     }
     if (ev.buttons) return;
+    if (measureOn) { renderer.domElement.style.cursor = 'crosshair'; return; }
     const h = pickHit(ev);
     renderer.domElement.style.cursor = mode === 'play' && selectedIndex >= 0 && h && h.obj === selectedIndex ? 'move' : h ? 'pointer' : 'grab';
   });

@@ -469,6 +469,17 @@ One file: HTML, inline CSS, one inline `<script type="module">`. Three.js 0.160.
     - **Reset playground** (asks in the page first: "Undo your Playground changes in this browser? Changes Claude made stay.") clears the browser edits.
   - **The person's edits** are saved in the browser (`twinspace:<scene name>:playground-edits`) as the `edits` list of §4 and replayed on the Playground each time the twin opens. Edits that no longer change anything (Claude has put them in) are removed; a `set` for an id that no longer exists (and isn't `added`) is dropped, and the panel says "N of your edits were for things that are no longer in the Playground, so they were dropped." Without browser storage, edits last until the page closes.
 
+**Toolbar on the 3D view** (top right of the 3D view, small buttons with an icon and a word): **Undo** and **Redo** (Playground only), **Measure**, **Picture**, **Full screen** (only where the browser allows it) and **Help** (§7 Help and tour).
+- **Measure** (a toggle, `aria-pressed`): click two points on anything in the room (floor, wall, furniture) and a line with the distance between them appears, in the chosen units; a third click starts a new measurement. A line at the bottom of the view says "Click two points to measure. Press Escape to stop." While measuring, clicking doesn't select and dragging turns the room as usual. Escape or the button again stops; the line goes when measuring stops or the view is rebuilt.
+- **Picture**: saves the 3D view as it is now as a PNG ("<room name> twin.png"). A card shows the picture with a **Download** link and "Or right-click the picture (on a phone: press and hold) to save it.", because some places don't allow downloads. Labels and symbols drawn over the view are not in the picture.
+- **Full screen**: the whole twin fills the screen; again (or Escape) leaves.
+
+**Settings** (Settings tab; remembered in the browser for every twin, key `twinspace:settings`, wrapped in try/catch):
+- **Units:** metres (default), centimetres, or feet and inches. Every length the twin shows follows: panels, wall sizes, gaps, the ceiling height, measurements and the edit fields (metres, centimetres, or inches). Areas are m², or square feet with feet and inches.
+- **Theme:** Automatic (the computer's setting, default), Light, Dark (sets `data-theme` on `<html>`).
+- **Show in 3D:** device symbols (on), wall labels (on), furniture names (off: each object's label floats above it), soft shadows (on; turning them off helps on slow computers).
+- **Reset settings** puts them all back.
+
 **Panels** (right side; below the 3D view on narrow screens). At the top, a row of **tabs** (`role="tablist"`, arrow keys move between them, it stays in view while the panel scrolls): **Room**, **Devices** (only when the scene has devices), **Edit** and **Settings**. Under the tabs, always visible, the **Selected** card; then the open tab:
 - **Room** tab: the room, "The Playground has N changes…", Objects (with a search box that filters the list by name or type), Doors and windows, and "How sure is this?".
 - **Devices** tab: the Devices panel and Activity.

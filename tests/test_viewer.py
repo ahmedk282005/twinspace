@@ -313,6 +313,63 @@ setTimeout(async () => {
 </script>"""
 
 
+SETTINGS_PROBE = """<script>
+window.__errors = [];
+addEventListener('error', (e) => __errors.push(String(e.message || e)));
+addEventListener('unhandledrejection', (e) => __errors.push('promise: ' + String(e.reason)));
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const radio = (name, v) => { const r = document.querySelector('#pane-settings input[name="' + name + '"][value="' + v + '"]'); r.checked = true; r.dispatchEvent(new Event('change', { bubbles: true })); };
+const objButton = (text) => [...document.querySelectorAll('#object-list button')].find((b) => b.textContent.includes(text));
+setTimeout(async () => {
+  const R = {};
+  try {
+    document.getElementById('tab-settings').click();
+    R.toolsShown = !document.getElementById('tools').hidden;
+    radio('units', 'cm'); await sleep(700);
+    R.roomCm = document.getElementById('room-info').textContent;
+    objButton('Desk on').click(); await sleep(100);
+    R.deskCm = document.getElementById('selected').textContent;
+    document.getElementById('mode-play').click(); await sleep(700);
+    objButton('Desk on').click(); await sleep(100);
+    const w = document.querySelector('#selected [data-f="w"]');
+    R.widthField = [w.closest('label').textContent.trim(), w.value];
+    w.value = '150'; w.dispatchEvent(new Event('change', { bubbles: true })); await sleep(700);
+    R.changes = [...document.querySelectorAll('#changes li')].map((l) => l.textContent.trim());
+    R.newWidth = document.getElementById('selected').textContent;
+    radio('units', 'ft'); await sleep(700);
+    R.roomFt = document.getElementById('room-info').textContent;
+    radio('theme', 'dark');
+    R.theme = document.documentElement.dataset.theme;
+    document.querySelector('[data-setting="symbols"]').click();
+    document.querySelector('[data-setting="names"]').click();
+    R.stage = document.getElementById('stage').className;
+    R.names = document.querySelectorAll('.obj-label').length;
+    document.querySelector('[data-setting="shadows"]').click(); await sleep(700);
+    R.saved = JSON.parse(localStorage.getItem('twinspace:settings'));
+    document.getElementById('reset-settings').click(); await sleep(700);
+    R.afterReset = [document.getElementById('room-info').textContent, document.documentElement.dataset.theme || 'auto', document.getElementById('stage').className];
+    // Measure: two points near the middle of the view.
+    document.getElementById('t-measure').click();
+    R.measureOn = [document.getElementById('t-measure').getAttribute('aria-pressed'), !document.getElementById('measure-hint').hidden];
+    const c = document.querySelector('#stage canvas').getBoundingClientRect();
+    R.p1 = window.__twinMeasureAt(c.left + c.width * 0.45, c.top + c.height * 0.6);
+    R.p2 = window.__twinMeasureAt(c.left + c.width * 0.6, c.top + c.height * 0.7);
+    await sleep(200);
+    dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); await sleep(200);
+    R.measureOff = [document.getElementById('t-measure').getAttribute('aria-pressed'), document.querySelectorAll('.measure-label').length];
+    document.getElementById('t-picture').click(); await sleep(300);
+    R.picture = [!document.getElementById('picture-card').hidden, document.getElementById('picture-img').src.slice(0, 22),
+                 document.getElementById('picture-link').getAttribute('download')];
+    dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    R.pictureClosed = document.getElementById('picture-card').hidden;
+    R.ready = window.__twinReady === true;
+  } catch (e) { __errors.push('probe: ' + e.stack); }
+  R.errors = __errors;
+  const p = document.createElement('pre'); p.id = 'twin-test'; p.textContent = JSON.stringify(R); document.body.appendChild(p);
+}, 3000);
+</script>"""
+
+
 @unittest.skipUnless(ENABLED, "set TWIN_VIEWER_TESTS=1 (needs Google Chrome)")
 
 class ViewerSmoke(unittest.TestCase):
@@ -322,9 +379,11 @@ class ViewerSmoke(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "twin.html"
             path.write_text(page, encoding="utf-8")
+            # A fresh browser profile each time, so nothing saved in the browser leaks from one test to the next.
             out = subprocess.run([CHROME, "--headless=new", "--disable-gpu-sandbox", "--use-angle=swiftshader",
                                   "--enable-unsafe-swiftshader", "--window-size=1200,800", "--virtual-time-budget=15000",
-                                  "--dump-dom", path.as_uri() + hash], capture_output=True, text=True, timeout=120).stdout
+                                  f"--user-data-dir={tmp}/profile", "--dump-dom", path.as_uri() + hash],
+                                 capture_output=True, text=True, timeout=120).stdout
         start = out.find('<pre id="twin-test">')
         self.assertNotEqual(start, -1, "the probe never reported (page hung?)")
         text = out[start + len('<pre id="twin-test">'):out.find("</pre>", start)]
@@ -457,6 +516,35 @@ class ViewerSmoke(unittest.TestCase):
             self.assertIn("Nightstand (copy)", [o["label"] for o in mine["objects"]])
             self.assertNotIn("blinds", [d["id"] for d in mine["devices"]])
             self.assertIn("at", next(d for d in mine["devices"] if d["id"] == "monitor-plug"))
+
+
+    def test_settings_and_tools(self):
+        """Units, theme, what's shown, shadows, Reset settings; Measure and Picture (SPEC §7 Settings, Toolbar)."""
+        sample = json.loads(SAMPLE_PATH.read_text(encoding="utf-8"))
+        R = self.run_page(sample, probe=SETTINGS_PROBE)
+        self.assertEqual(R["errors"], [])
+        self.assertTrue(R["toolsShown"])
+        self.assertIn("360 × 420 cm, ceiling 260 cm", R["roomCm"])
+        self.assertIn("Size: 140 cm wide, 70 cm deep, 75 cm high", R["deskCm"])
+        self.assertEqual(R["widthField"], ["Width (cm)", "140"])
+        self.assertTrue(any(x.startswith("Changed: Desk on the west wall") and "resized" in x for x in R["changes"]), R["changes"])
+        self.assertIn("150 cm wide", R["newWidth"])
+        self.assertIn("11′ 10″ × 13′ 9″", R["roomFt"])
+        self.assertIn("sq ft", R["roomFt"])
+        self.assertEqual(R["theme"], "dark")
+        self.assertIn("hide-symbols", R["stage"])
+        self.assertIn("show-names", R["stage"])
+        self.assertGreater(R["names"], 5)
+        self.assertEqual(R["saved"], {"units": "ft", "theme": "dark", "symbols": False, "walls": True, "names": True, "shadows": False})
+        self.assertIn("3.6 × 4.2 m", R["afterReset"][0])
+        self.assertEqual(R["afterReset"][1], "auto")
+        self.assertNotIn("hide-symbols", R["afterReset"][2])
+        self.assertEqual(R["measureOn"], ["true", True])
+        self.assertEqual(R["p1"], "point")
+        self.assertRegex(R["p2"] or "", r"^\d+\.\d\d m$")
+        self.assertEqual(R["measureOff"], ["false", 0])
+        self.assertEqual(R["picture"], [True, "data:image/png;base64,", "Sample room twin.png"])
+        self.assertTrue(R["pictureClosed"])
 
 
     def test_link_opens_a_view(self):

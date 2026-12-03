@@ -443,3 +443,13 @@ devices by tapping their symbol in 3D, more customisation, a tutorial, and a cri
     R / Shift+R turn, Delete/Backspace remove, Cmd/Ctrl+D duplicate.
   - Tests: `twin.py` (wall colour; room and opening edits; removing an opening by edit) and a new viewer test
     `test_customise` that does all of the above and feeds Copy changes to `twin.py edits`.
+- **Step 4, Settings, toolbar, Measure, Picture** (SPEC §7 Toolbar on the 3D view, Settings):
+  - **Settings tab**, remembered for every twin (`twinspace:settings`): units (metres, centimetres, feet and inches,
+    everywhere incl. the edit fields and square feet), theme (Automatic/Light/Dark), show device symbols, wall
+    labels, furniture names (new; labels in the middle of each object, so they don't cover the symbols on top),
+    soft shadows (off for slow computers), Reset settings.
+  - **Toolbar** on the 3D view: Undo/Redo (Playground), **Measure** (click two points on anything: dots, line,
+    distance in the chosen units; Escape stops), **Picture** (PNG of the view in a card with Download, plus
+    "right-click to save" for places that block downloads), **Full screen** (where allowed). Icons only on phones.
+  - Tests: the viewer tests now use a fresh browser profile per page (saved settings and edits can't leak
+    between tests); new `test_settings_and_tools`.
