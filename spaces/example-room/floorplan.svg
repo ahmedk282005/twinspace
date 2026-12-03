@@ -1,5 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="560" height="1113" viewBox="0 0 560 1113" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif">
-<rect width="560" height="1113" fill="#faf8f4"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="560" height="1131" viewBox="0 0 560 1131" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif">
+<rect width="560" height="1131" fill="#faf8f4"/>
 <text x="100" y="44" font-size="22" font-weight="700" fill="#2b2926">Sample room</text>
 <text x="100" y="70" font-size="14" fill="#7a7166">3.6 × 4.2 m · ceiling 2.6 m · sizes estimated</text>
 <text x="100" y="90" font-size="14" fill="#7a7166">Floor 15.1 m², about 9.7 m² free</text>
@@ -57,6 +57,8 @@
 <text x="460.0" y="449.0" font-size="10" font-weight="700" text-anchor="middle" fill="#2b2926">F</text>
 <circle class="dev" cx="455.0" cy="600.0" r="9" fill="#f3c66b" stroke="#2b2926" stroke-width="1.2"/>
 <text x="455.0" y="604.0" font-size="10" font-weight="700" text-anchor="middle" fill="#2b2926">G</text>
+<circle class="dev" cx="125.0" cy="230.0" r="9" fill="#f3c66b" stroke="#2b2926" stroke-width="1.2"/>
+<text x="125.0" y="234.0" font-size="10" font-weight="700" text-anchor="middle" fill="#2b2926">H</text>
 <text x="280.0" y="163.0" font-size="11" font-weight="600" text-anchor="middle" fill="#2b2926">3.6 m</text>
 <text x="280.0" y="141.0" font-size="12" font-weight="400" text-anchor="middle" fill="#7a7166">North · window wall</text>
 <text x="486.0" y="399.0" font-size="11" font-weight="600" text-anchor="middle" fill="#2b2926" transform="rotate(-90 486.0 395.0)">4.2 m</text>
@@ -87,4 +89,5 @@
 <text x="100" y="1025.0" font-size="12" fill="#2b2926"><tspan font-weight="600">E</tspan>  Radiator thermostat <tspan fill="#7a7166">(thermostat)</tspan></text>
 <text x="100" y="1043.0" font-size="12" fill="#2b2926"><tspan font-weight="600">F</tspan>  Temperature sensor <tspan fill="#7a7166">(temperature sensor)</tspan></text>
 <text x="100" y="1061.0" font-size="12" fill="#2b2926"><tspan font-weight="600">G</tspan>  Motion sensor <tspan fill="#7a7166">(motion sensor)</tspan></text>
+<text x="100" y="1079.0" font-size="12" fill="#2b2926"><tspan font-weight="600">H</tspan>  Plant in the corner <tspan fill="#7a7166">(plant sensor)</tspan></text>
 </svg>

@@ -1180,11 +1180,11 @@ def resting_warnings(objects, warn):
 # ---------------------------------------------------------------------------
 
 DEVICE_KINDS = ["light", "plug", "blinds", "thermostat", "fan", "lock", "speaker", "sensor"]
-SENSOR_MEASURES = ["temperature", "humidity", "motion", "contact", "air"]
+SENSOR_MEASURES = ["temperature", "humidity", "motion", "contact", "air", "soil"]
 DEVICE_WORDS = {"light": "Light", "plug": "Smart plug", "blinds": "Blinds", "thermostat": "Thermostat", "fan": "Fan",
                 "lock": "Smart lock", "speaker": "Speaker",
                 "temperature": "Temperature sensor", "humidity": "Humidity sensor", "motion": "Motion sensor",
-                "contact": "Contact sensor", "air": "Air quality sensor"}
+                "contact": "Contact sensor", "air": "Air quality sensor", "soil": "Plant sensor"}
 MAX_DEVICES = 50
 # state key: (type, default, low, high, decimals); type "bool", "num" or "color"
 DEVICE_STATES = {
@@ -1197,19 +1197,28 @@ DEVICE_STATES = {
     "air": {"value": ("num", 600, 350, 5000, 0)},
     "motion": {"detected": ("bool", False)},
     "contact": {"open": ("bool", False)},
+    "soil": {"value": ("num", 60, 0, 100, 0), "water_below": ("num", 30, 5, 80, 0)},
     "fan": {"on": ("bool", False), "speed": ("num", 2, 1, 3, 0)},
     "lock": {"locked": ("bool", True)},
     "speaker": {"playing": ("bool", False), "volume": ("num", 30, 0, 100, 0)},
 }
 # Devices from the furniture, for a scene with no "devices" key (SPEC §4).
 DEVICE_FOR_TYPE = {"ceiling-light": "light", "floor-lamp": "light", "lamp": "light", "tv": "plug", "monitor": "plug",
-                   "radiator": "thermostat", "fan": "fan", "speaker": "speaker"}
+                   "radiator": "thermostat", "fan": "fan", "speaker": "speaker", "plant": "soil"}
+
+
+def furniture_device(o):
+    """The device a piece of furniture is (SPEC §4 Devices from the furniture); a plant gets a plant sensor."""
+    what = DEVICE_FOR_TYPE[o["type"]]
+    if what in SENSOR_MEASURES:
+        return {"id": f'{o["id"]}-sensor', "kind": "sensor", "measures": what, "label": o["label"], "object": o["id"]}
+    return {"id": o["id"], "kind": what, "label": o["label"], "object": o["id"]}
 
 
 def device_elevation(kind, measures, H):
     if kind in ("light", "fan"):
         return r3(max(H - 0.3, 0))
-    if kind == "plug":
+    if kind == "plug" or measures == "soil":
         return 0.3
     if kind == "speaker":
         return min(1.0, H)
@@ -1335,8 +1344,7 @@ def clean_scene(scene):
     reach_warnings(openings, objects, room, warn)
     raw_devices = scene.get("devices")
     if "devices" not in scene:
-        raw_devices = [{"id": o["id"], "kind": DEVICE_FOR_TYPE[o["type"]], "label": o["label"], "object": o["id"]}
-                       for o in objects if o["type"] in DEVICE_FOR_TYPE]
+        raw_devices = [furniture_device(o) for o in objects if o["type"] in DEVICE_FOR_TYPE]
     devices = clean_devices(raw_devices, room, openings, objects, warn)
 
     conf = scene.get("confidence") if isinstance(scene.get("confidence"), dict) else {}

@@ -283,6 +283,17 @@
       "state": {
         "detected": false
       }
+    },
+    {
+      "id": "plant-sensor",
+      "kind": "sensor",
+      "measures": "soil",
+      "label": "Plant in the corner",
+      "object": "plant",
+      "state": {
+        "value": 60,
+        "water_below": 30
+      }
     }
   ],
   "confidence": {

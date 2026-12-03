@@ -496,3 +496,27 @@ devices by tapping their symbol in 3D, more customisation, a tutorial, and a cri
   - All tests: 127 unit tests, 8 viewer tests (headless Chrome).
   - **Open:** a real iPhone Pro scan to tune `scan` against (Ahmed, if he has one); Ahmed's own twin predates
     Phase 8–9 and gets the new viewer with `bundle` (or "improve my twin" in a twin session).
+
+### Phase 9, round 2 (Ahmed's feedback, 2026-12-03)
+
+- **Added furniture didn't get its device** (Ahmed added two lamps: no symbol, no row). Cause: Add made only the
+  object; only `check` makes devices from furniture, and only for scenes without `devices`. Now adding a lamp,
+  ceiling light, TV, monitor, radiator, fan, speaker or plant adds its device (one undo step, in Copy changes),
+  Duplicate copies it, and a type change adds the new type's device and removes ones that no longer fit (plugs
+  stay). The skill also tells Claude to add the device whenever it adds such furniture in the fix loop. My earlier
+  tests only added devices through "Add → Light", never lamp furniture: now `test_plants_and_furniture_devices`.
+- **Tap a symbol: no card over the room.** The quick card covered the view and cut long titles (the monitor).
+  Ahmed chose option 2: a tap switches the device, opens the Devices tab and highlights its row (ring + soft
+  background, fades after ~3 s), scrolled into view inside the panel. On a narrow screen, where the panel is below,
+  a slim bar at the bottom of the 3D view says "Desk plug: Off · Controls" for 5 s. Test: no row text wider than
+  the panel, also with 60-character names.
+- **The tour no longer freezes the twin:** the dimming lets clicks through, the spotlight follows what moves, arrow
+  keys step the tour only while its card has focus, and trying a step's thing shows "✓ Nice, that's it." (never
+  needed for Next).
+- **Plant sensors** (idea from a friend of Ahmed's, "Pflanzenstatus"): a new sensor `soil` (soil moisture, not
+  air humidity: that's what real plant sensors measure), on every plant by default (furniture, skill, Add).
+  "Soil 58% · Fine / Water soon / Needs water", Watered button, "Water below" slider (5–80%), sped-up drying,
+  red symbol, yellowish drooping leaves in 3D, a notice bar "Plant in the corner needs water" with Watered/Show,
+  a "Needs water: …" line in Devices, the routine "Water the plants", history chart. The sensor takes the plant's
+  name, so the notice reads naturally. The sample's plant has one.
+- Tests: 129 unit tests, 9 viewer tests.

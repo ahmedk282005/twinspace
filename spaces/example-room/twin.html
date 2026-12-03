@@ -154,14 +154,19 @@
   .dev-badge:active svg { transform: scale(0.85); }
   @media (pointer: coarse) { .dev-badge { width: 34px; height: 34px; } }
   .tip { margin: 0 0 8px; }
-  .quick {
-    position: absolute; z-index: 5; width: 230px; background: var(--panel); color: var(--text); border: 1px solid var(--line);
-    border-radius: 10px; box-shadow: var(--shadow); padding: 10px 12px; font-size: 13px; display: grid; gap: 6px;
+  /* A tapped device's row (SPEC §7 Symbols in 3D): a ring and a soft background that fade. */
+  .dev.flash { animation: flash 3.2s ease-out; border-radius: 8px; }
+  @keyframes flash { 0%, 55% { box-shadow: 0 0 0 2px var(--accent); background: color-mix(in srgb, var(--accent) 16%, transparent); } 100% { box-shadow: 0 0 0 2px transparent; background: transparent; } }
+  .stage-bar {
+    position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); z-index: 5; max-width: calc(100% - 24px);
+    display: flex; align-items: center; gap: 8px; padding: 6px 8px 6px 10px; border-radius: 999px; font-size: 13px;
+    background: var(--panel); color: var(--text); border: 1px solid var(--line); box-shadow: var(--shadow);
   }
-  .quick-head { display: flex; align-items: center; gap: 8px; }
-  .quick-head .q-label { font-weight: 600; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .quick .dev-range { grid-column: auto; }
-  .quick-foot { display: flex; justify-content: space-between; align-items: center; }
+  .stage-bar .bar-text { min-width: 0; overflow-wrap: anywhere; }
+  .stage-bar button { padding: 3px 10px; font-size: 12px; flex: none; }
+  .stage-bar .dev-icon { flex: none; }
+  .plant-note { margin: 0 0 8px; padding: 6px 10px; border-radius: 8px; font-size: 13px; background: color-mix(in srgb, #e0785c 15%, transparent); }
+  button.water { padding: 3px 10px; font-size: 12px; }
   ul.activity { list-style: none; margin: 0; padding: 0; font-size: 12px; color: var(--muted); }
   ul.activity li { padding: 2px 0; }
   ul.activity time { color: var(--text); font-variant-numeric: tabular-nums; margin-right: 6px; }
@@ -206,8 +211,10 @@
   .keys dt { font: 12px ui-monospace, Menlo, monospace; background: var(--card); border: 1px solid var(--line); border-radius: 5px; padding: 0 6px; justify-self: start; }
   .keys dd { margin: 0; color: var(--muted); }
   button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
-  #tour { position: fixed; inset: 0; z-index: 50; }
-  #tour-spot { position: fixed; border-radius: 10px; box-shadow: 0 0 0 9999px rgba(12, 11, 10, 0.55); outline: 2px solid var(--accent); transition: all 0.25s; pointer-events: none; }
+  #tour { position: fixed; inset: 0; z-index: 50; pointer-events: none; } /* the twin keeps working under the tour */
+  #tour-card { pointer-events: auto; }
+  #tour-nice { margin: 0; color: #4f9a5a; font-weight: 600; }
+  #tour-spot { position: fixed; border-radius: 10px; box-shadow: 0 0 0 9999px rgba(12, 11, 10, 0.45); outline: 2px solid var(--accent); transition: all 0.25s; pointer-events: none; }
   #tour-card { position: fixed; width: min(330px, calc(100vw - 24px)); background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; box-shadow: var(--shadow); display: grid; gap: 8px; transition: top 0.25s, left 0.25s; }
   #tour-card p { margin: 0; }
   .tour-buttons { display: flex; justify-content: space-between; align-items: center; margin-top: 4px; }
@@ -304,7 +311,7 @@
       <ul class="help-list">
         <li><b>Turn</b> the room by dragging, <b>zoom</b> with the scroll wheel or two fingers.</li>
         <li><b>Click</b> any piece of furniture, door or window to see its size and where it is.</li>
-        <li><b>Tap a symbol</b> to use a device: lights, screens, blinds, the door. Pretend for now.</li>
+        <li><b>Tap a symbol</b> to use a device: lights, screens, blinds, the door. Plants say when they need water. Pretend for now.</li>
         <li><b>From above</b> shows a floor plan, <b>Inside</b> the view from the door, <b>Sizes</b> every wall's length.</li>
         <li>In the <b>Playground</b>, move, recolour, add or remove anything. Your room stays as it is until you keep it.</li>
         <li><b>Measure</b> between any two points; <b>Settings</b> has units (also feet and inches) and the theme.</li>
@@ -322,6 +329,7 @@
       <p class="small">To change your real twin, tell Claude in plain words, like "the bed is against the other wall".</p>
       <div class="change-buttons"><button type="button" id="help-tour" class="primary">Take the tour</button><button type="button" id="help-close">Close</button></div>
     </div>
+    <div id="stage-bar" class="stage-bar" role="status" hidden></div>
     <div id="msg" role="status" hidden></div>
   </div>
   <div id="tour" hidden>
@@ -330,6 +338,7 @@
       <p class="small" id="tour-count"></p>
       <h3 id="tour-title"></h3>
       <p id="tour-text"></p>
+      <p id="tour-nice" hidden>✓ Nice, that's it.</p>
       <div class="tour-buttons"><button type="button" id="tour-skip" class="linkish">Skip tour</button><span><button type="button" id="tour-back">Back</button> <button type="button" id="tour-next" class="primary">Next</button></span></div>
     </div>
   </div>
@@ -408,6 +417,7 @@
       <h2>Devices</h2>
       <p class="small pretend">Pretend for now: switching things here doesn't change your real devices.</p>
       <p class="small tip">Tip: tap a device's symbol in the 3D view to switch it.</p>
+      <p id="plant-note" class="plant-note" role="status" hidden></p>
       <div id="routines" class="routines" hidden></div>
       <p id="automation" class="automation" hidden><button type="button" id="auto-lights" class="switch" role="switch" aria-checked="false"
         aria-labelledby="auto-lights-label"></button><span id="auto-lights-label">Lights on when there's motion in the evening</span></p>
@@ -420,7 +430,7 @@
   </aside>
 </main>
 
-<script id="twin-scene" type="application/json">{"version":1,"name":"Sample room","units":"m","room":{"width":3.6,"length":4.2,"height":2.6},"openings":[{"id":"window-1","kind":"window","wall":"north","from":1.0,"to":2.6,"bottom":0.9,"top":2.2},{"id":"door-1","kind":"door","wall":"south","from":2.5,"to":3.4,"bottom":0,"top":2.05,"hinge":"left"}],"objects":[{"id":"radiator","type":"radiator","label":"Radiator under the window","at":[1.8,0.08],"size":[1.2,0.1,0.6],"rot":0,"elevation":0.12},{"id":"desk","type":"desk","label":"Desk on the west wall","at":[0.35,1.25],"size":[1.4,0.7,0.75],"rot":90,"elevation":0},{"id":"monitor","type":"monitor","label":"Monitor","at":[0.15,1.25],"size":[0.6,0.2,0.45],"rot":90,"elevation":0.75},{"id":"desk-chair","type":"chair","label":"Desk chair","at":[1.0,1.25],"size":[0.55,0.55,1.0],"rot":270,"elevation":0},{"id":"bed","type":"bed","label":"Bed, head on the east wall","at":[2.57,1.6],"size":[1.4,2.05,0.5],"rot":270,"elevation":0},{"id":"nightstand","type":"nightstand","label":"Nightstand","at":[3.4,0.6],"size":[0.45,0.4,0.5],"rot":270,"elevation":0},{"id":"wardrobe","type":"wardrobe","label":"Wardrobe by the door","at":[0.3,3.5],"size":[1.2,0.6,2.1],"rot":90,"elevation":0},{"id":"shelf","type":"shelf","label":"Bookshelf","at":[1.4,4.05],"size":[0.8,0.3,1.9],"rot":180,"elevation":0},{"id":"rug","type":"rug","label":"Rug","at":[1.7,3.0],"size":[1.6,1.0,0.01],"rot":0,"elevation":0},{"id":"plant","type":"plant","label":"Plant in the corner","at":[0.25,0.25],"size":[0.4,0.4,1.0],"rot":0,"elevation":0},{"id":"ceiling-light","type":"ceiling-light","label":"Ceiling light","at":[1.8,2.1],"size":[0.4,0.4,0.08],"rot":0,"elevation":2.52}],"devices":[{"id":"ceiling-light","kind":"light","label":"Ceiling light","object":"ceiling-light","state":{"on":true,"brightness":80,"color":"#ffd9a0"}},{"id":"monitor-plug","kind":"plug","label":"Desk plug","object":"monitor","state":{"on":true}},{"id":"blinds","kind":"blinds","label":"Window blinds","opening":"window-1","state":{"open":100}},{"id":"door-sensor","kind":"sensor","measures":"contact","label":"Door sensor","opening":"door-1","state":{"open":false}},{"id":"radiator-valve","kind":"thermostat","label":"Radiator thermostat","object":"radiator","state":{"target":21,"current":20.5}},{"id":"climate","kind":"sensor","measures":"temperature","label":"Temperature sensor","at":[3.6,2.6],"elevation":1.5,"state":{"value":20.5}},{"id":"motion","kind":"sensor","measures":"motion","label":"Motion sensor","at":[3.55,4.15],"elevation":2.2,"state":{"detected":false}}],"confidence":{"room_size":"estimated","notes":["Sample layout for trying the viewer. It was written by hand, not built from photos.","The smart devices are examples, and they're pretend: switching them changes only the twin."]}}</script>
+<script id="twin-scene" type="application/json">{"version":1,"name":"Sample room","units":"m","room":{"width":3.6,"length":4.2,"height":2.6},"openings":[{"id":"window-1","kind":"window","wall":"north","from":1.0,"to":2.6,"bottom":0.9,"top":2.2},{"id":"door-1","kind":"door","wall":"south","from":2.5,"to":3.4,"bottom":0,"top":2.05,"hinge":"left"}],"objects":[{"id":"radiator","type":"radiator","label":"Radiator under the window","at":[1.8,0.08],"size":[1.2,0.1,0.6],"rot":0,"elevation":0.12},{"id":"desk","type":"desk","label":"Desk on the west wall","at":[0.35,1.25],"size":[1.4,0.7,0.75],"rot":90,"elevation":0},{"id":"monitor","type":"monitor","label":"Monitor","at":[0.15,1.25],"size":[0.6,0.2,0.45],"rot":90,"elevation":0.75},{"id":"desk-chair","type":"chair","label":"Desk chair","at":[1.0,1.25],"size":[0.55,0.55,1.0],"rot":270,"elevation":0},{"id":"bed","type":"bed","label":"Bed, head on the east wall","at":[2.57,1.6],"size":[1.4,2.05,0.5],"rot":270,"elevation":0},{"id":"nightstand","type":"nightstand","label":"Nightstand","at":[3.4,0.6],"size":[0.45,0.4,0.5],"rot":270,"elevation":0},{"id":"wardrobe","type":"wardrobe","label":"Wardrobe by the door","at":[0.3,3.5],"size":[1.2,0.6,2.1],"rot":90,"elevation":0},{"id":"shelf","type":"shelf","label":"Bookshelf","at":[1.4,4.05],"size":[0.8,0.3,1.9],"rot":180,"elevation":0},{"id":"rug","type":"rug","label":"Rug","at":[1.7,3.0],"size":[1.6,1.0,0.01],"rot":0,"elevation":0},{"id":"plant","type":"plant","label":"Plant in the corner","at":[0.25,0.25],"size":[0.4,0.4,1.0],"rot":0,"elevation":0},{"id":"ceiling-light","type":"ceiling-light","label":"Ceiling light","at":[1.8,2.1],"size":[0.4,0.4,0.08],"rot":0,"elevation":2.52}],"devices":[{"id":"ceiling-light","kind":"light","label":"Ceiling light","object":"ceiling-light","state":{"on":true,"brightness":80,"color":"#ffd9a0"}},{"id":"monitor-plug","kind":"plug","label":"Desk plug","object":"monitor","state":{"on":true}},{"id":"blinds","kind":"blinds","label":"Window blinds","opening":"window-1","state":{"open":100}},{"id":"door-sensor","kind":"sensor","measures":"contact","label":"Door sensor","opening":"door-1","state":{"open":false}},{"id":"radiator-valve","kind":"thermostat","label":"Radiator thermostat","object":"radiator","state":{"target":21,"current":20.5}},{"id":"climate","kind":"sensor","measures":"temperature","label":"Temperature sensor","at":[3.6,2.6],"elevation":1.5,"state":{"value":20.5}},{"id":"motion","kind":"sensor","measures":"motion","label":"Motion sensor","at":[3.55,4.15],"elevation":2.2,"state":{"detected":false}},{"id":"plant-sensor","kind":"sensor","measures":"soil","label":"Plant in the corner","object":"plant","state":{"value":60,"water_below":30}}],"confidence":{"room_size":"estimated","notes":["Sample layout for trying the viewer. It was written by hand, not built from photos.","The smart devices are examples, and they're pretend: switching them changes only the twin."]}}</script>
 <script id="twin-playground" type="application/json">null</script>
 
 <script type="module">
@@ -2247,15 +2257,19 @@ const DEVICE_STATES = {
   air: { value: ['num', 600, 350, 5000, 0] },
   motion: { detected: ['bool', false] },
   contact: { open: ['bool', false] },
+  soil: { value: ['num', 60, 0, 100, 0], water_below: ['num', 30, 5, 80, 0] },
   fan: { on: ['bool', false], speed: ['num', 2, 1, 3, 0] },
   lock: { locked: ['bool', true] },
   speaker: { playing: ['bool', false], volume: ['num', 30, 0, 100, 0] },
 };
-const SENSORS = ['temperature', 'humidity', 'motion', 'contact', 'air'];
+const SENSORS = ['temperature', 'humidity', 'motion', 'contact', 'air', 'soil'];
 const DEVICE_WORDS = {
   light: 'Light', plug: 'Smart plug', blinds: 'Blinds', thermostat: 'Thermostat', fan: 'Fan', lock: 'Smart lock', speaker: 'Speaker', temperature: 'Temperature sensor',
-  humidity: 'Humidity sensor', motion: 'Motion sensor', contact: 'Contact sensor', air: 'Air quality sensor',
+  humidity: 'Humidity sensor', motion: 'Motion sensor', contact: 'Contact sensor', air: 'Air quality sensor', soil: 'Plant sensor',
 };
+// Furniture that is a device (SPEC §4 Devices from the furniture): adding one in the Playground adds its device too.
+const DEVICE_FOR_TYPE = { 'ceiling-light': 'light', 'floor-lamp': 'light', lamp: 'light', tv: 'plug', monitor: 'plug', radiator: 'thermostat',
+  fan: 'fan', speaker: 'speaker', plant: 'soil' };
 const svgIcon = (body) => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + body + '</svg>';
 const DEVICE_ICONS = {
   light: svgIcon('<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/>'),
@@ -2270,6 +2284,7 @@ const DEVICE_ICONS = {
   speaker: svgIcon('<path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/>'),
   lock: svgIcon('<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>'),
   air: svgIcon('<path d="M3 8h11a3 3 0 1 0-3-3M3 12h15a3 3 0 1 1-3 3M3 16h7"/>'),
+  soil: svgIcon('<path d="M12 21v-8M12 13c0-4 3-6 7-6 0 4-3 6-7 6zM12 15c0-3-2-5-6-5 0 3 2 5 6 5z"/><path d="M7 21h10"/>'),
 };
 function cleanState(raw, schema) {
   raw = raw && typeof raw === 'object' ? raw : {};
@@ -2428,7 +2443,7 @@ function normalise(s) {
       id: String(d.id || key + '-' + (i + 1)), kind: d.kind, key, label: typeof d.label === 'string' && d.label ? d.label : DEVICE_WORDS[key],
       object: objIds.has(d.object) ? d.object : null, opening,
       at: okAt ? d.at.slice() : [room.width / 2, room.length / 2],
-      elevation: num(d.elevation, key === 'light' || key === 'fan' ? room.height - 0.3 : key === 'speaker' ? 1.0 : key === 'plug' ? 0.3 : key === 'motion' ? 2.2 : 1.5),
+      elevation: num(d.elevation, key === 'light' || key === 'fan' ? room.height - 0.3 : key === 'speaker' ? 1.0 : key === 'plug' || key === 'soil' ? 0.3 : key === 'motion' ? 2.2 : 1.5),
       state: cleanState(d.state, DEVICE_STATES[key]),
     };
   }).filter(Boolean).slice(0, 50);
@@ -2755,24 +2770,25 @@ if (document.fullscreenEnabled) {
 // ---- Help and tour (SPEC §7) ----
 const headless = navigator.webdriver || /HeadlessChrome/.test(navigator.userAgent);
 const typing = () => { const el = document.activeElement; return !!el && (/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) || el.isContentEditable); };
-function openHelp() { closeQuick(); $('#help-card').hidden = false; $('#help-close').focus(); }
+function openHelp() { hideBar(); $('#help-card').hidden = false; $('#help-close').focus(); }
 function closeHelp() { $('#help-card').hidden = true; }
 $('#t-help').addEventListener('click', () => ($('#help-card').hidden ? openHelp() : closeHelp()));
 $('#help-close').addEventListener('click', () => { closeHelp(); $('#t-help').focus(); });
 $('#help-tour').addEventListener('click', () => startTour());
 const shownEl = (el) => !!el && !el.hidden && el.getClientRects().length > 0;
 const TOUR = [
-  { target: () => [$('#stage')], title: 'This is your room in 3D',
+  { target: () => [$('#stage')], tried: (el) => !!el.closest('#stage canvas'), title: 'This is your room in 3D',
     text: 'Drag to turn it, scroll or pinch to zoom. Click any piece of furniture, door or window to see its size and where it is.' },
-  { target: () => { const b = [...document.querySelectorAll('.dev-badge')].find(shownEl); return b ? [b] : []; }, title: 'Tap a symbol to use it',
-    text: "Each round symbol is a device: a light, a screen, the blinds, the door. Tap it to switch it; a small card gives you more, like brightness. It's pretend for now: your real devices don't change." },
-  { target: () => ['#plan', '#inside', '#sizes'].map((s) => $(s)).filter(shownEl), title: 'Three ways to look',
+  { target: () => { const b = [...document.querySelectorAll('.dev-badge')].find(shownEl); return b ? [b] : []; }, tried: (el) => !!el.closest('.dev-badge'),
+    title: 'Tap a symbol to use it',
+    text: "Each round symbol is a device: a light, a screen, the blinds, the door. Tap it to switch it; the Devices tab then shows it with more, like brightness. It's pretend for now: your real devices don't change." },
+  { target: () => ['#plan', '#inside', '#sizes'].map((s) => $(s)).filter(shownEl), tried: (el) => !!el.closest('#plan, #inside, #sizes'), title: 'Three ways to look',
     text: "From above shows the room like a floor plan. Inside shows it as if you stood in the doorway. Sizes writes each wall's length on the floor." },
-  { target: () => [$('#panel .tabs')], title: 'Everything about the room',
+  { target: () => [$('#panel .tabs')], tried: (el) => !!el.closest('#panel [role="tab"]'), title: 'Everything about the room',
     text: 'Room lists the furniture (with a search), Devices has your lights and heating, Edit has the Playground tools, and Settings the units (also feet and inches) and the theme.' },
-  { target: () => [$('#mode-play')], title: 'Try changes in the Playground',
+  { target: () => [$('#mode-play')], tried: (el) => !!el.closest('#mode-play'), title: 'Try changes in the Playground',
     text: 'Move, turn, recolour, add or remove anything, even doors and windows. Your room stays as it is until you keep the changes.' },
-  { target: () => [$('#tools')].filter(shownEl), title: 'Tools',
+  { target: () => [$('#tools')].filter(shownEl), tried: (el) => !!el.closest('#tools button'), title: 'Tools',
     text: 'Measure between any two points, save a picture of the view, or open Help to see this tour again.' },
   { final: true, title: 'Your room, your words',
     text: "Want a change in your real twin? Tell Claude in plain words, like 'the bed is against the other wall'." },
@@ -2780,7 +2796,7 @@ const TOUR = [
 let tourSteps = [], tourAt = 0;
 const tourOpen = () => !$('#tour').hidden;
 function startTour() {
-  closeQuick();
+  hideBar();
   closeHelp();
   setMeasure(false);
   $('#picture-card').hidden = true;
@@ -2788,8 +2804,28 @@ function startTour() {
   tourAt = 0;
   $('#tour').hidden = false;
   showTourStep();
+  // Follow what moves while the person tries things (a tab opens, the panel scrolls, the toolbar appears).
+  clearInterval(tourFollow);
+  tourFollow = setInterval(placeTourStep, 250);
 }
+let tourFollow = 0, tourPlaced = '';
+function placeTourStep() {
+  if (!tourOpen()) return;
+  const st = tourSteps[tourAt], els = st.final ? [] : st.target();
+  const key = els.map((e) => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.width, r.height].map(Math.round).join(','); }).join(';') + '|' + innerWidth + 'x' + innerHeight;
+  if (key !== tourPlaced) { tourPlaced = key; placeTour(els); }
+}
+// Trying what a step explains: the card says so (never needed to go on).
+document.addEventListener('pointerdown', (ev) => {
+  if (!tourOpen() || !(ev.target instanceof Element)) return;
+  const st = tourSteps[tourAt];
+  if (st.tried && st.tried(ev.target)) $('#tour-nice').hidden = false;
+}, true);
+addEventListener('wheel', (ev) => {
+  if (tourOpen() && tourAt === 0 && ev.target instanceof Element && ev.target.closest('#stage canvas')) $('#tour-nice').hidden = false;
+}, { capture: true, passive: true });
 function endTour() {
+  clearInterval(tourFollow);
   $('#tour').hidden = true;
   try { localStorage.setItem('twinspace:tour-done', '1'); } catch (e) { /* asked again next time */ }
 }
@@ -2805,9 +2841,11 @@ function showTourStep() {
   $('#tour-text').textContent = st.text;
   $('#tour-back').hidden = tourAt === 0;
   $('#tour-next').textContent = tourAt === tourSteps.length - 1 ? 'Done' : 'Next';
+  $('#tour-nice').hidden = true;
   const els = st.final ? [] : st.target();
   if (els[0] && els[0] !== $('#stage')) els[0].scrollIntoView({ block: 'nearest' });
-  placeTour(els);
+  tourPlaced = '';
+  placeTourStep();
   $('#tour-next').focus();
 }
 // The spotlight around the step's elements, and the card beside it (below, above, or inside a big target).
@@ -2833,12 +2871,13 @@ function placeTour(els) {
 $('#tour-next').addEventListener('click', () => tourGo(tourAt + 1));
 $('#tour-back').addEventListener('click', () => tourGo(tourAt - 1));
 $('#tour-skip').addEventListener('click', endTour);
-addEventListener('resize', () => { if (tourOpen()) placeTour(tourSteps[tourAt].final ? [] : tourSteps[tourAt].target()); });
 addEventListener('keydown', (ev) => {
   if (tourOpen()) {
-    const act = { Escape: endTour, ArrowRight: () => tourGo(tourAt + 1), ArrowLeft: () => tourGo(tourAt - 1) }[ev.key];
+    // Escape ends the tour; the arrows move between steps only while the card has focus (else they work in the twin).
+    const onCard = $('#tour-card').contains(document.activeElement);
+    const act = { Escape: endTour, ...(onCard ? { ArrowRight: () => tourGo(tourAt + 1), ArrowLeft: () => tourGo(tourAt - 1) } : {}) }[ev.key];
     if (act) { ev.preventDefault(); ev.stopImmediatePropagation(); act(); }
-    return;
+    if (onCard || ev.key === 'Escape') return;
   }
   if (ev.key === 'Escape' && !$('#help-card').hidden) { closeHelp(); ev.stopImmediatePropagation(); return; }
   if (ev.key === '?' && !typing() && !ev.metaKey && !ev.ctrlKey) { ev.preventDefault(); openHelp(); }
@@ -3043,7 +3082,7 @@ function initPlayground() {
   rawPlay = r.raw; playEdits = r.kept; droppedEdits = r.stale;
   saveEdits();
   const opts = Object.keys(DEFAULTS).map((t) => '<option value="obj:' + t + '">' + esc(t.replace(/-/g, ' ')) + '</option>').join('');
-  const kinds = ['light', 'plug', 'blinds', 'thermostat', 'fan', 'lock', 'speaker', 'temperature', 'humidity', 'motion', 'contact', 'air'];
+  const kinds = ['light', 'plug', 'blinds', 'thermostat', 'fan', 'lock', 'speaker', 'temperature', 'humidity', 'motion', 'contact', 'air', 'soil'];
   $('#add-what').innerHTML = '<optgroup label="Furniture">' + opts + '</optgroup><optgroup label="Devices">' +
     kinds.map((k) => '<option value="dev:' + k + '">' + esc(DEVICE_WORDS[k]) + '</option>').join('') + '</optgroup>' +
     '<optgroup label="Doors and windows"><option value="op:door">Door</option><option value="op:window">Window</option></optgroup>';
@@ -3202,6 +3241,27 @@ function keepInside(o, room = current.room) {
   o.elevation = o.type === 'ceiling-light' ? r3(room.height - o.size[2]) : r3(Math.min(Math.max(o.elevation, 0), room.height));
   return o;
 }
+// A piece of furniture that is a device brings it (SPEC §7 Add): a lamp its light, a plant its plant sensor.
+function furnitureDevice(o) {
+  const key = DEVICE_FOR_TYPE[o.type];
+  if (!key) return null;
+  const sensor = SENSORS.includes(key);
+  const d = { id: uniqueId(sensor ? o.id + '-sensor' : o.id, rawPlay.devices || []), kind: sensor ? 'sensor' : key };
+  if (sensor) d.measures = key;
+  return Object.assign(d, { label: o.label, object: o.id, state: cleanState(undefined, DEVICE_STATES[key]) });
+}
+// After a type change: devices that no longer fit go (a light on what is now a desk), the new type's device comes.
+// Plugs and the other sensors fit anything and stay.
+function devicesFollowType(o) {
+  const mine = (rawPlay.devices || []).filter((d) => d.object === o.id);
+  const keyOf = (d) => (d.kind === 'sensor' ? d.measures : d.kind);
+  for (const d of mine) {
+    const k = keyOf(d);
+    if (FITS[k] && !FITS[k].includes(o.type)) recordEdit({ op: 'remove', item: 'device', id: d.id });
+  }
+  const want = DEVICE_FOR_TYPE[o.type];
+  if (want && !mine.some((d) => keyOf(d) === want)) recordEdit({ op: 'set', item: 'device', added: true, value: furnitureDevice(o) });
+}
 function setObject(o, added) {
   recordEdit({ op: 'set', item: 'object', value: keepInside(o), ...(added ? { added: true } : {}) });
   refreshPlay(o.id);
@@ -3320,7 +3380,7 @@ function duplicateSelected() {
   recordEdit({ op: 'set', item: 'object', added: true, value: keepInside(o) });
   // Its devices come along (a lamp's light), with new ids.
   for (const d of (rawPlay.devices || []).filter((x) => x.object === src.id)) {
-    recordEdit({ op: 'set', item: 'device', added: true, value: Object.assign(clone(d), { id: uniqueId(d.id, rawPlay.devices), object: o.id, label: o.label }) });
+    recordEdit({ op: 'set', item: 'device', added: true, value: Object.assign(clone(d), { id: uniqueId(d.id, rawPlay.devices), object: o.id, label: d.label === src.label ? o.label : d.label }) });
   }
   refreshPlay(o.id);
 }
@@ -3384,7 +3444,14 @@ function editSelected(what, field, value) {
   if (what === 'color') { if (value) o.color = value; else delete o.color; setObject(o); return; }
   if (what !== 'field') return;
   if (field === 'label') { if (!value.trim()) return; o.label = value.trim().slice(0, 60); setObject(o); return; }
-  if (field === 'type') { if (!DEFAULTS[value]) return; o.type = value; setObject(o); return; }
+  if (field === 'type') {
+    if (!DEFAULTS[value]) return;
+    o.type = value;
+    recordEdit({ op: 'set', item: 'object', value: keepInside(o) });
+    devicesFollowType(o);
+    refreshPlay(o.id);
+    return;
+  }
   const v = parseFloat(value);
   if (!Number.isFinite(v)) return;
   if (field === 'w' || field === 'd' || field === 'h') o.size[{ w: 0, d: 1, h: 2 }[field]] = v;
@@ -3523,7 +3590,7 @@ function openingSpot(width) {
   return { wall: best.w, from: r3(mid - width / 2), to: r3(mid + width / 2) };
 }
 const NEW_OPENING = { door: { width: 0.9, bottom: 0, top: 2.05 }, window: { width: 1.2, bottom: 0.9, top: 2.2 } };
-const FITS = { light: ['ceiling-light', 'floor-lamp', 'lamp'], thermostat: ['radiator'], fan: ['fan'], speaker: ['speaker'] };
+const FITS = { light: ['ceiling-light', 'floor-lamp', 'lamp'], thermostat: ['radiator'], fan: ['fan'], speaker: ['speaker'], soil: ['plant'] };
 function addThing() {
   const [kind, what] = $('#add-what').value.split(':');
   const H = current.room.height;
@@ -3541,7 +3608,10 @@ function addThing() {
     const o = { id, type: what, label: TYPE_WORDS(what),
       at: what === 'ceiling-light' ? [r3(current.room.width / 2), r3(current.room.length / 2)] : freeSpot(size[0], size[1]),
       size, rot: 0, elevation: what === 'ceiling-light' ? r3(H - size[2]) : 0 };
-    setObject(o, true);
+    recordEdit({ op: 'set', item: 'object', added: true, value: keepInside(o) });
+    const d = furnitureDevice(o);
+    if (d) recordEdit({ op: 'set', item: 'device', added: true, value: d });
+    refreshPlay(o.id);
     return;
   }
   const sensor = SENSORS.includes(what);
@@ -3562,7 +3632,7 @@ function addThing() {
     d.elevation = r3(Math.min(sel.elevation + sel.size[2], H));
   } else {
     d.at = [r3(current.room.width / 2), r3(current.room.length / 2)];
-    d.elevation = r3(what === 'light' || what === 'fan' ? Math.max(H - 0.3, 0) : what === 'plug' ? 0.3 : what === 'speaker' ? Math.min(1, H) : what === 'motion' ? Math.min(2.2, H) : Math.min(1.5, H));
+    d.elevation = r3(what === 'light' || what === 'fan' ? Math.max(H - 0.3, 0) : what === 'plug' || what === 'soil' ? 0.3 : what === 'speaker' ? Math.min(1, H) : what === 'motion' ? Math.min(2.2, H) : Math.min(1.5, H));
   }
   d.state = cleanState(undefined, DEVICE_STATES[what]);
   setDeviceItem(d, true);
@@ -3600,13 +3670,13 @@ function copyChanges() {
 // ---------------------------------------------------------------------------
 let devs = [], devState = [], activity = [], selectedDevice = -1, deviceScene = null, history = [];
 // What a history chart follows, per device key (SPEC §7 Sensor history).
-const READING = { thermostat: 'current', temperature: 'value', humidity: 'value', air: 'value' };
+const READING = { thermostat: 'current', temperature: 'value', humidity: 'value', air: 'value', soil: 'value' };
 function historyChart(j) {
   const d = devs[j], h = history[j];
   if (!READING[d.key] || !h || h.length < 2) return READING[d.key] ? '<p class="small hist" data-hist="' + j + '">The chart starts in a few seconds.</p>' : '';
   const lo = Math.min(...h), hi = Math.max(...h), span = hi - lo || 1, w = 220, ht = 44;
   const pts = h.map((v, i) => (i / (h.length - 1) * w).toFixed(1) + ',' + (ht - 4 - (v - lo) / span * (ht - 8)).toFixed(1)).join(' ');
-  const unit = d.key === 'air' ? ' ppm' : d.key === 'humidity' ? '%' : ' °C', f = (v) => (d.key === 'air' ? Math.round(v) : v.toFixed(1)) + unit;
+  const unit = d.key === 'air' ? ' ppm' : d.key === 'humidity' || d.key === 'soil' ? '%' : ' °C', f = (v) => (d.key === 'air' || d.key === 'soil' ? Math.round(v) : v.toFixed(1)) + unit;
   return '<div class="hist" data-hist="' + j + '"><svg viewBox="0 0 ' + w + ' ' + ht + '" preserveAspectRatio="none" role="img" aria-label="Readings since the twin opened">' +
     '<polyline points="' + pts + '" fill="none" stroke="currentColor" stroke-width="1.5" vector-effect="non-scaling-stroke"/></svg>' +
     '<p class="small">Since you opened the twin: ' + esc(f(lo)) + ' – ' + esc(f(hi)) + '</p></div>';
@@ -3621,6 +3691,9 @@ function setAutoLights(on) {
   try { localStorage.setItem(autoKey(), on ? 'on' : 'off'); } catch (e) { /* not remembered */ }
 }
 const fmtT = (v) => (Math.round(v * 10) / 10).toFixed(1) + ' °C';
+// Plant sensors (SPEC §7 Plant sensors): below water_below the plant needs water; up to 10 points above, soon.
+const thirsty = (st) => st.value < st.water_below;
+const plantWord = (st) => (thirsty(st) ? 'Needs water' : st.value < st.water_below + 10 ? 'Water soon' : 'Fine');
 const heating = (st) => st.current < st.target - 0.2;
 function deviceText(d, st) {
   switch (d.key) {
@@ -3631,6 +3704,7 @@ function deviceText(d, st) {
     case 'temperature': return fmtT(st.value);
     case 'humidity': return Math.round(st.value) + '% humidity';
     case 'air': return Math.round(st.value) + ' ppm CO₂';
+    case 'soil': return 'Soil ' + Math.round(st.value) + '% · ' + plantWord(st);
     case 'motion': return st.detected ? 'Motion' : 'No motion';
     case 'contact': return st.open ? 'Open' : 'Closed';
     case 'fan': return st.on ? 'On · speed ' + st.speed : 'Off';
@@ -3648,6 +3722,7 @@ function deviceLook(d, st) {
   if (d.key === 'thermostat') return heating(st) ? 'alert' : 'on';
   if (d.key === 'motion') return st.detected ? 'alert' : '';
   if (d.key === 'contact') return st.open ? 'alert' : '';
+  if (d.key === 'soil') return thirsty(st) ? 'alert' : 'on';
   return 'on';
 }
 function deviceControls(j) {
@@ -3665,6 +3740,8 @@ function deviceControls(j) {
   if (d.key === 'contact') return { sw: sw('open', st.open, 'Open'), range: '' };
   if (d.key === 'blinds') return { sw: '', range: range('open', 0, 100, 5, st.open, 'Open %') };
   if (d.key === 'thermostat') return { sw: '', range: range('target', 5, 30, 0.5, st.target, 'Set to') };
+  if (d.key === 'soil') return { sw: '<button type="button" class="water" data-water="' + j + '" aria-label="' + esc('Watered: ' + d.label) + '">Watered</button>',
+    range: range('water_below', 5, 80, 5, st.water_below, 'Water below %') };
   return { sw: '', range: '' };
 }
 function deviceRow(j) {
@@ -3706,6 +3783,7 @@ const ROUTINES = [
   ['Good night', [['light', { on: false }], ['blinds', { open: 0 }], ['thermostat', { target: 18 }], ['plug', { on: false }],
     ['fan', { on: false }], ['lock', { locked: true }], ['speaker', { playing: false }]]],
   ['Morning', [['blinds', { open: 100 }], ['thermostat', { target: 21 }]]],
+  ['Water the plants', [['soil', { value: 100 }]]],
 ];
 function runRoutine(r) {
   const [name, steps] = ROUTINES[r];
@@ -3751,6 +3829,7 @@ function setDevice(j, patch, how) {
   devState[j] = cleanState(Object.assign({}, devState[j], patch), DEVICE_STATES[d.key]);
   renderDevice(j);
   onDevice3D(j);
+  if (d.key === 'soil') checkPlant(j, how);
   // A locked door is closed; opening it unlocks it (SPEC §7 Lock).
   if (how !== 'sim' && d.opening) {
     devs.forEach((x, k) => {
@@ -3764,7 +3843,7 @@ function setDevice(j, patch, how) {
   if (how !== 'user' && how !== 'routine') return;
   const st = devState[j];
   if (how === 'user') logActivity(d.label + ': ' + (patch.color ? 'colour ' + (LIGHT_TONES.find((t) => t[1] === st.color) || ['changed'])[0].toLowerCase()
-    : d.key === 'thermostat' ? 'set to ' + fmtT(st.target) : deviceText(d, st)));
+    : d.key === 'thermostat' ? 'set to ' + fmtT(st.target) : d.key === 'soil' && 'water_below' in patch ? 'water below ' + st.water_below + '%' : deviceText(d, st)));
   // The seam for real devices later (SPEC §7): nothing listens yet.
   dispatchEvent(new CustomEvent('twin:device', { detail: { id: d.id, kind: d.kind, state: Object.assign({}, st) } }));
 }
@@ -3792,73 +3871,90 @@ function tapWords(j) {
   return 'Tap to see it';
 }
 const symbolText = (j) => devs[j].label + ': ' + deviceText(devs[j], devState[j]) + '. ' + tapWords(j);
-// The quick control: a small card next to a tapped symbol. It lives in #stage, outside the 3D view's own
-// elements, so it survives nothing: a rebuild closes it.
-let quick = null; // { j, el, timer }
-function tapDevice(j, el) {
+// A tap shows the device in the panel (SPEC §7 Symbols in 3D): the Devices tab opens on its highlighted row.
+// Nothing covers the room; only on a narrow screen, where the panel is below, a slim bar says what happened.
+function tapDevice(j) {
   const p = tapPatch(j);
   if (p) setDevice(j, p, 'user');
-  openQuick(j, el);
+  const d = devs[j];
+  if (!showDeviceRow(j)) {
+    showBar(j, d.label + ': ' + deviceText(d, devState[j]), [['Controls', () => scrollToRow(j)]], 5000);
+  } else hideBar();
 }
-function openQuick(j, el) {
-  closeQuick();
-  const d = devs[j], c = deviceControls(j);
-  const card = document.createElement('div');
-  card.className = 'quick';
-  card.id = 'quick';
-  card.setAttribute('role', 'dialog');
-  card.setAttribute('aria-label', d.label);
-  card.innerHTML = '<div class="quick-head"><span class="dev-icon ' + deviceLook(d, devState[j]) + '" data-dev-icon="' + j + '">' + DEVICE_ICONS[d.key] +
-    '</span><span class="q-label">' + esc(d.label) + '</span>' + c.sw + '</div>' +
-    '<div class="dev-state" data-dev-state="' + j + '">' + esc(deviceText(d, devState[j])) + '</div>' + c.range +
-    '<div class="quick-foot"><span class="small">Pretend for now</span><button type="button" class="linkish" data-quick-details>Details</button></div>';
-  card.addEventListener('pointerdown', (ev) => ev.stopPropagation());
-  for (const t of ['pointermove', 'input', 'focusin', 'keydown']) card.addEventListener(t, () => restartQuickTimer());
-  card.addEventListener('click', (ev) => {
-    restartQuickTimer();
-    if (ev.target.closest('[data-quick-details]')) { closeQuick(); selectDevice(j); }
-  });
-  $('#stage').appendChild(card);
-  quick = { j, el, card, timer: 0 };
-  placeQuick();
-  restartQuickTimer();
+const rowOf = (j) => document.querySelector('#device-list [data-row="' + j + '"]');
+// Opens the Devices tab, highlights the row and scrolls it into view inside the panel. Returns whether it's on screen.
+function showDeviceRow(j) {
+  const row = rowOf(j);
+  if (!row) return true;
+  if (currentTab() !== 'devices') showTab('devices');
+  for (const r of document.querySelectorAll('#device-list .flash')) r.classList.remove('flash');
+  void row.offsetWidth; // restart the highlight
+  row.classList.add('flash');
+  clearTimeout(showDeviceRow.timer);
+  showDeviceRow.timer = setTimeout(() => row.classList.remove('flash'), 3200);
+  const aside = $('#panel'), cs = getComputedStyle(aside);
+  if (/(auto|scroll)/.test(cs.overflowY) && aside.scrollHeight > aside.clientHeight) {
+    const a = aside.getBoundingClientRect(), r = row.getBoundingClientRect(), top = a.top + 48; // under the sticky tabs
+    if (r.top < top || r.bottom > a.bottom) aside.scrollTop += r.top - top - (a.bottom - top - r.height) / 3;
+  }
+  const r = row.getBoundingClientRect();
+  return r.top >= 0 && r.bottom <= innerHeight;
 }
-function restartQuickTimer() {
-  if (!quick) return;
-  clearTimeout(quick.timer);
-  quick.timer = setTimeout(() => {
-    if (!quick) return;
-    if (quick.card.contains(document.activeElement) || quick.card.matches(':hover')) restartQuickTimer();
-    else closeQuick();
-  }, 6000);
+function scrollToRow(j) {
+  hideBar();
+  const row = rowOf(j);
+  if (row) { row.scrollIntoView({ block: 'center', behavior: 'smooth' }); showDeviceRow(j); }
 }
-function closeQuick() {
-  if (!quick) return;
-  clearTimeout(quick.timer);
-  quick.card.remove();
-  quick = null;
+// The slim bar at the bottom of the 3D view: [device index, text, [[button, action]], ms].
+let barTimer = 0;
+function showBar(j, text, actions, ms) {
+  const bar = $('#stage-bar'), d = devs[j];
+  bar.innerHTML = '<span class="dev-icon ' + deviceLook(d, devState[j]) + '">' + DEVICE_ICONS[d.key] + '</span><span class="bar-text"></span>';
+  bar.querySelector('.bar-text').textContent = text;
+  for (const [label, act] of actions) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = label;
+    b.addEventListener('click', act);
+    bar.appendChild(b);
+  }
+  bar.hidden = false;
+  clearTimeout(barTimer);
+  barTimer = setTimeout(hideBar, ms);
 }
-// Next to its symbol, kept inside the 3D view; follows the symbol while the room turns.
-function placeQuick() {
-  if (!quick) return;
-  if (!quick.el.isConnected) { closeQuick(); return; }
-  const st = $('#stage').getBoundingClientRect(), b = quick.el.getBoundingClientRect(), c = quick.card;
-  const w = c.offsetWidth, h = c.offsetHeight;
-  let x = b.right - st.left + 10, y = b.top - st.top + b.height / 2 - h / 2;
-  if (x + w > st.width - 8) x = b.left - st.left - w - 10;
-  x = Math.min(Math.max(8, x), Math.max(8, st.width - w - 8));
-  y = Math.min(Math.max(8, y), Math.max(8, st.height - h - 8));
-  c.style.left = Math.round(x) + 'px';
-  c.style.top = Math.round(y) + 'px';
+function hideBar() {
+  clearTimeout(barTimer);
+  $('#stage-bar').hidden = true;
 }
-document.addEventListener('pointerdown', (ev) => { if (quick && !quick.card.contains(ev.target)) closeQuick(); });
 addEventListener('keydown', (ev) => {
-  if (ev.key !== 'Escape' || !quick) return;
-  const back = quick.el;
-  closeQuick();
-  ev.stopImmediatePropagation(); // Escape closes only the card, not the selection too
-  if (back && back.isConnected) back.focus();
+  if (ev.key !== 'Escape' || $('#stage-bar').hidden) return;
+  hideBar();
+  ev.stopImmediatePropagation(); // Escape closes only the bar, not the selection too
 }, true);
+// Plant sensors: a notice when a plant starts to need water (SPEC §7 Plant sensors).
+let plantWarned = [];
+function waterPlant(j) {
+  setDevice(j, { value: 100 }, 'routine');
+  logActivity(devs[j].label + ': watered');
+}
+function checkPlant(j, how) {
+  const d = devs[j];
+  if (d.key !== 'soil') return;
+  const now = thirsty(devState[j]);
+  if (!now) plantWarned[j] = false;
+  else if (!plantWarned[j] && how !== 'drag') {
+    plantWarned[j] = true;
+    logActivity(d.label + ': needs water');
+    showBar(j, d.label + ' needs water', [['Watered', () => { waterPlant(j); hideBar(); }], ['Show', () => { hideBar(); if (!showDeviceRow(j)) scrollToRow(j); }]], 8000);
+  }
+  renderPlantNote();
+}
+function renderPlantNote() {
+  const dry = devs.filter((d, j) => d.key === 'soil' && thirsty(devState[j])).map((d) => d.label);
+  const el = $('#plant-note');
+  el.hidden = !dry.length;
+  el.textContent = dry.length ? 'Needs water: ' + dry.join(', ') : '';
+}
 
 function selectDevice(j) {
   selectedDevice = j;
@@ -3878,6 +3974,7 @@ function fillDevices(s) {
   if (!devs.length && currentTab() === 'devices') showTab('room');
   $('#evening').hidden = !devs.some((d) => d.key === 'light');
   $('#automation').hidden = true;
+  $('#plant-note').hidden = true;
   if (!devs.length) { devState = []; return; }
   devState = devs.map((d) => Object.assign({}, d.state));
   try {
@@ -3899,6 +3996,8 @@ function fillDevices(s) {
     try { setAutoLights(localStorage.getItem(autoKey()) === 'on'); } catch (e) { /* off */ }
   }
   $('#device-list').innerHTML = devs.map((d, j) => '<li class="dev" data-row="' + j + '">' + deviceRow(j) + '</li>').join('');
+  plantWarned = devs.map((d, j) => d.key === 'soil' && thirsty(devState[j])); // no notice for what was already so
+  renderPlantNote();
   activity = [];
   renderActivity();
   startPretendWorld();
@@ -3913,6 +4012,8 @@ function fillDevices(s) {
     }
     const tone = ev.target.closest('[data-tone]');
     if (tone) { setDevice(+tone.dataset.tone, { color: tone.dataset.color }, 'user'); return; }
+    const water = ev.target.closest('[data-water]');
+    if (water) { waterPlant(+water.dataset.water); return; }
     if (ev.target.closest('#auto-lights')) { setAutoLights(!autoLights); return; }
     const routine = ev.target.closest('[data-routine]');
     if (routine) { runRoutine(+routine.dataset.routine); return; }
@@ -3963,6 +4064,8 @@ function startPretendWorld() {
       } else if (d.key === 'temperature') {
         const v = thermo >= 0 ? devState[thermo].current : base[j].value + Math.max(-0.3, Math.min(0.3, st.value - base[j].value + (Math.random() - 0.5) * 0.1));
         if (Math.abs(v - st.value) >= 0.05) setDevice(j, { value: v }, 'sim');
+      } else if (d.key === 'soil' && st.value > 0) {
+        setDevice(j, { value: Math.max(0, st.value - 0.5) }, 'sim'); // sped up, so it can be seen
       } else if (d.key === 'humidity' || d.key === 'air') {
         const spread = d.key === 'humidity' ? 2 : 60;
         const v = base[j].value + Math.max(-spread, Math.min(spread, st.value - base[j].value + (Math.random() - 0.5) * spread * 0.3));
@@ -4413,7 +4516,7 @@ async function start3D(s, keep) {
       for (let i = 0; i < 7; i++) {
         const a = rand() * Math.PI * 2, rr = rand() * w * 0.2;
         const y = potH + r + (h - potH - 2 * r) * (0.25 + rand() * 0.75);
-        ball(g, r * (0.75 + rand() * 0.35), Math.cos(a) * rr, y, Math.sin(a) * rr, i % 2 ? leaf : leaf2);
+        ball(g, r * (0.75 + rand() * 0.35), Math.cos(a) * rr, y, Math.sin(a) * rr, i % 2 ? leaf : leaf2).userData.leaf = true;
       }
     },
     rug(g, w, d, h, c) {
@@ -4858,6 +4961,11 @@ async function start3D(s, keep) {
       rec.screens = emissives(og);
       for (const m of rec.screens) m.userData.screen = { color: m.material.color.clone(), emissive: m.material.emissive.clone(), i: m.material.emissiveIntensity };
     }
+    if (d.key === 'soil' && og) {
+      // A thirsty plant's leaves turn yellowish and droop a little (SPEC §7 Plant sensors).
+      og.traverse((m) => { if (m.isMesh && m.userData.leaf) rec.leaves = (rec.leaves || []).concat(m); });
+      for (const m of rec.leaves || []) m.userData.base = { color: m.material.color.clone(), y: m.position.y };
+    }
     if (d.key === 'fan' && og && og.userData.spin) {
       fans.push([j, og.userData.spin]);
     } else if (d.key === 'fan') {
@@ -4903,7 +5011,7 @@ async function start3D(s, keep) {
     div.innerHTML = DEVICE_ICONS[d.key];
     div.dataset.badge = j;
     div.addEventListener('pointerdown', (ev) => ev.stopPropagation());
-    div.addEventListener('click', (ev) => { ev.stopPropagation(); tapDevice(j, div); });
+    div.addEventListener('click', (ev) => { ev.stopPropagation(); tapDevice(j); });
     const badge = new CSS2DObject(div);
     badge.position.copy(place);
     room.add(badge);
@@ -4934,6 +5042,17 @@ async function start3D(s, keep) {
     } else if (d.key === 'contact') {
       const leaf = doorLeaves.get(d.opening);
       if (leaf) leaf.pivot.rotation.y = st.open ? -leaf.dir * (75 * Math.PI) / 180 : 0;
+    } else if (d.key === 'soil') {
+      const dry = thirsty(st);
+      if (rec.dry === dry) return; // nothing to redraw while the soil just dries a little
+      rec.dry = dry;
+      const yellow = new THREE.Color('#b8a23e');
+      for (const m of rec.leaves || []) {
+        m.material.color.copy(m.userData.base.color);
+        if (dry) m.material.color.lerp(yellow, 0.6);
+        m.position.y = m.userData.base.y * (dry ? 0.9 : 1);
+        m.scale.y = dry ? 0.8 : 1;
+      }
     } else if (d.key === 'thermostat') {
       const warm = devs.some((x, i) => x.key === 'thermostat' && heating(devState[i]));
       for (const g of radiators) {
@@ -4990,7 +5109,6 @@ async function start3D(s, keep) {
   const ceilingLights = objGroups.filter((g, i) => s.objects[i].type === 'ceiling-light');
   function setView(mode) {
     viewMode = mode;
-    closeQuick();
     $('#plan').setAttribute('aria-pressed', String(mode === 'plan'));
     $('#inside').setAttribute('aria-pressed', String(mode === 'inside'));
     controls.enableRotate = mode !== 'plan';
@@ -5267,7 +5385,6 @@ async function start3D(s, keep) {
     placeHeight();
     renderer.render(world, camera);
     labelRenderer.render(world, camera);
-    placeQuick();
   });
   // Coming back after a rebuild (switching rooms, an edit): the same camera, view, sizes and evening.
   if (keep) {
@@ -5280,7 +5397,6 @@ async function start3D(s, keep) {
   }
   stop3D = () => {
     const state = { camera: camera.position.clone(), target: controls.target.clone(), viewMode, sizesOn, evening };
-    closeQuick();
     renderer.setAnimationLoop(null);
     sizer.disconnect();
     ctl.abort();

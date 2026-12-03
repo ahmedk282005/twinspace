@@ -56,4 +56,9 @@ The running list from the improvement loop. **Done** items say where they're log
 | 39 | Walk with W/A/S/D in the Inside view | Feels like being in the room | Later |
 | 40 | Snap furniture to walls and to each other when dragging | Fewer "20 cm off the wall" placements by hand | Later |
 | 41 | Ask Claude from inside the twin (a "Copy question for Claude" button with the selected thing) | Shorter path from "that's wrong" to a fix | Later |
+| 42 | Tap a symbol → Devices tab with the row highlighted (no card over the room); a slim bar on phones | Ahmed: the card blocked the view and cut titles | Done |
+| 43 | Added, duplicated or retyped furniture brings its device | Ahmed's two new lamps had no switch | Done |
+| 44 | The tour lets you try things while it runs ("✓ Nice") | Ahmed: the twin was frozen during the tour | Done |
+| 45 | Plant sensors: soil moisture, notice, Watered, yellow leaves, "Water the plants" | Idea from a friend of Ahmed's | Done (pretend) |
+| 46 | Plant care hints by kind ("a cactus wants 15%, a fern 45%") when Claude recognises the plant | Better default levels than 30% for everything | Later |
 

@@ -212,39 +212,105 @@ addEventListener('unhandledrejection', (e) => __errors.push('promise: ' + String
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const badge = (label) => [...document.querySelectorAll('.dev-badge')].find((b) => b.getAttribute('aria-label').startsWith(label + ':'));
 const rowState = (j) => document.querySelector('#device-list [data-dev-state="' + j + '"]').textContent;
+const row = (j) => document.querySelector('#device-list [data-row="' + j + '"]');
+const visibleIn = (el, box) => { const a = el.getBoundingClientRect(), b = box.getBoundingClientRect(); return a.top >= b.top && a.bottom <= b.bottom; };
 setTimeout(async () => {
   const R = {};
   try {
     const light = badge('Ceiling light'), j = +light.dataset.badge;
     R.before = rowState(j);
     R.title = light.title;
+    R.tabBefore = document.getElementById('tab-room').getAttribute('aria-selected');
     light.click(); await sleep(100);
     R.after = rowState(j);
-    R.quick = !!document.getElementById('quick');
-    R.quickState = document.querySelector('#quick .dev-state').textContent;
-    R.quickRange = !!document.querySelector('#quick input[type="range"]');
+    R.tab = document.getElementById('tab-devices').getAttribute('aria-selected');
+    R.flash = row(j).classList.contains('flash');
+    R.rowShown = visibleIn(row(j), document.getElementById('panel'));
+    R.bar = !document.getElementById('stage-bar').hidden;
+    R.overStage = [...document.querySelectorAll('#stage .quick, #quick')].length;
     R.activity = document.querySelector('#activity li').textContent;
     R.selected = document.querySelector('#selected').textContent;
-    // The card's switch works too.
-    document.querySelector('#quick [role="switch"]').click(); await sleep(100);
+    light.click(); await sleep(100);
     R.again = rowState(j);
-    dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); await sleep(50);
-    R.closedByEscape = !document.getElementById('quick');
-    const blinds = badge('Window blinds');
+    const blinds = badge('Window blinds'), b = +blinds.dataset.badge;
     blinds.click(); await sleep(100);
-    R.blinds = rowState(+blinds.dataset.badge);
-    document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
-    R.closedByClick = !document.getElementById('quick');
-    const thermo = badge('Radiator thermostat');
-    const t0 = rowState(+thermo.dataset.badge);
+    R.blinds = rowState(b);
+    R.flashMoved = [row(b).classList.contains('flash'), row(j).classList.contains('flash')];
+    await sleep(3500);
+    R.flashFaded = row(b).classList.contains('flash');
+    const thermo = badge('Radiator thermostat'), th = +thermo.dataset.badge;
+    const t0 = rowState(th);
     thermo.click(); await sleep(100);
-    R.thermoSame = rowState(+thermo.dataset.badge) === t0;
-    R.thermoRange = !!document.querySelector('#quick input[type="range"]');
-    document.querySelector('#quick [data-quick-details]').click(); await sleep(100);
-    R.details = (document.querySelector('#selected .sel-label') || {}).textContent;
+    R.thermoSame = rowState(th) === t0;
+    R.thermoFlash = row(th).classList.contains('flash');
     const door = badge('Door sensor');
     door.click(); await sleep(100);
     R.door = rowState(+door.dataset.badge);
+    // Every row fits its words: nothing wider than the panel.
+    const panel = document.getElementById('device-list').getBoundingClientRect();
+    R.overflow = [...document.querySelectorAll('#device-list .dev, #device-list .dev *')].filter((el) => el.getBoundingClientRect().right > panel.right + 1).length;
+  } catch (e) { __errors.push('probe: ' + e.stack); }
+  R.errors = __errors;
+  const p = document.createElement('pre'); p.id = 'twin-test'; p.textContent = JSON.stringify(R); document.body.appendChild(p);
+}, 3000);
+</script>"""
+
+PLANT_PROBE = """<script>
+window.__errors = [];
+addEventListener('error', (e) => __errors.push(String(e.message || e)));
+addEventListener('unhandledrejection', (e) => __errors.push('promise: ' + String(e.reason)));
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const rows = () => [...document.querySelectorAll('#device-list .dev-name')].map((b) => b.textContent);
+const badges = () => [...document.querySelectorAll('.dev-badge')].map((b) => b.getAttribute('aria-label').split(':')[0]);
+const add = async (v) => { document.getElementById('add-what').value = v; document.getElementById('add-btn').click(); await sleep(700); };
+setTimeout(async () => {
+  const R = {};
+  try {
+    // The sample's plant has a plant sensor.
+    const pj = [...document.querySelectorAll('#device-list .dev-name')].findIndex((b) => b.textContent === 'Plant in the corner');
+    R.plantRow = pj >= 0 ? document.querySelector('[data-dev-state="' + pj + '"]').textContent : null;
+    R.routine = [...document.querySelectorAll('#routines button')].map((b) => b.textContent);
+    // Make it thirsty: the notice, the note, the red badge.
+    const wb = document.querySelector('input[data-dev="' + pj + '"][data-key="water_below"]');
+    wb.value = '80'; wb.dispatchEvent(new Event('change', { bubbles: true })); await sleep(100);
+    R.bar = document.getElementById('stage-bar').hidden ? null : document.getElementById('stage-bar').textContent;
+    R.note = document.getElementById('plant-note').hidden ? null : document.getElementById('plant-note').textContent;
+    R.badge = document.querySelector('.dev-badge[data-badge="' + pj + '"]').className;
+    R.state = document.querySelector('[data-dev-state="' + pj + '"]').textContent;
+    R.activity = [...document.querySelectorAll('#activity li')].map((l) => l.textContent).join(' | ');
+    [...document.querySelectorAll('#stage-bar button')].find((b) => b.textContent === 'Watered').click(); await sleep(100);
+    R.watered = [document.querySelector('[data-dev-state="' + pj + '"]').textContent, document.getElementById('stage-bar').hidden, document.getElementById('plant-note').hidden];
+    await sleep(3200);
+    R.dried = document.querySelector('[data-dev-state="' + pj + '"]').textContent;
+    // The Playground: added furniture brings its device.
+    document.getElementById('mode-play').click(); await sleep(800);
+    const n0 = rows().length;
+    await add('obj:lamp');
+    await add('obj:floor-lamp');
+    await add('obj:plant');
+    await add('obj:desk');
+    R.added = rows().slice(n0);
+    R.addedBadges = badges().filter((x) => ['Lamp', 'Floor lamp', 'Plant'].includes(x));
+    // The new lamp's symbol switches it.
+    const lamp = [...document.querySelectorAll('.dev-badge')].find((b) => b.getAttribute('aria-label').startsWith('Lamp:'));
+    lamp.click(); await sleep(100);
+    R.lampTapped = lamp.getAttribute('aria-label');
+    // Duplicate the lamp: its light comes along.
+    [...document.querySelectorAll('#object-list button')].find((b) => b.textContent.startsWith('Lamp')).click(); await sleep(100);
+    document.querySelector('#selected [data-ed="duplicate"]').click(); await sleep(800);
+    R.afterDuplicate = rows().slice(n0);
+    // The desk becomes a lamp: it gets a light; the lamp copy becomes a desk: its light goes.
+    const setType = async (name, type) => {
+      [...document.querySelectorAll('#object-list button')].reverse().find((b) => b.textContent.startsWith(name)).click(); await sleep(100); // the newest
+      const s = document.querySelector('#selected [data-f="type"]'); s.value = type; s.dispatchEvent(new Event('change', { bubbles: true })); await sleep(800);
+    };
+    await setType('Desk', 'lamp');
+    await setType('Lamp (copy)', 'desk');
+    R.afterTypes = rows().slice(n0);
+    // One undo takes back the last type change and its device.
+    document.getElementById('undo').click(); await sleep(800);
+    R.afterUndo = rows().slice(n0);
+    R.changes = [...document.querySelectorAll('#changes li')].map((l) => l.textContent.trim());
   } catch (e) { __errors.push('probe: ' + e.stack); }
   R.errors = __errors;
   const p = document.createElement('pre'); p.id = 'twin-test'; p.textContent = JSON.stringify(R); document.body.appendChild(p);
@@ -386,7 +452,24 @@ setTimeout(async () => {
       const cl = parseFloat(card.style.left), ct = parseFloat(card.style.top);
       R.steps.push([document.getElementById('tour-count').textContent, document.getElementById('tour-title').textContent,
                     parseFloat(spot.style.width) > 0, cl >= 0 && ct >= 0 && cl + card.offsetWidth <= innerWidth && ct + card.offsetHeight <= innerHeight]);
-      if (k === 1) { dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft' })); R.back = document.getElementById('tour-count').textContent;
+      if (k === 0) {
+        // The twin keeps working: a click on a tab reaches the tab, and trying the step says so.
+        const tab = document.getElementById('tab-settings').getBoundingClientRect();
+        R.through = document.elementFromPoint(tab.left + tab.width / 2, tab.top + tab.height / 2).id;
+        R.niceBefore = document.getElementById('tour-nice').hidden;
+        document.querySelector('#stage canvas').dispatchEvent(new WheelEvent('wheel', { bubbles: true, deltaY: 10 })); // zooming counts as trying
+        R.nice = !document.getElementById('tour-nice').hidden;
+        document.getElementById('tab-settings').click();
+        R.tabDuringTour = document.getElementById('tab-settings').getAttribute('aria-selected');
+        document.getElementById('tab-room').click();
+        // An arrow key outside the card is for the twin, not the tour.
+        document.activeElement.blur();
+        dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight' }));
+        R.arrowOutside = document.getElementById('tour-count').textContent;
+        document.getElementById('tour-next').focus();
+      }
+      if (k === 1) { R.niceNext = document.getElementById('tour-nice').hidden;
+                     dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft' })); R.back = document.getElementById('tour-count').textContent;
                      dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight' })); }
       document.getElementById('tour-next').click();
     }
@@ -487,25 +570,61 @@ class ViewerSmoke(unittest.TestCase):
 
 
     def test_tap_symbols(self):
-        """Tapping a device's symbol in 3D uses it and shows the quick control (SPEC §7 Symbols in 3D)."""
+        """Tapping a symbol uses the device and shows it in the Devices tab, nothing over the room (SPEC §7 Symbols in 3D)."""
         sample = json.loads(SAMPLE_PATH.read_text(encoding="utf-8"))
         R = self.run_page(sample, probe=TAP_PROBE)
         self.assertEqual(R["errors"], [])
         self.assertEqual(R["title"], "Ceiling light: On · 80%. Tap to switch off")
+        self.assertEqual(R["tabBefore"], "true")
         self.assertEqual((R["before"], R["after"], R["again"]), ("On · 80%", "Off", "On · 80%"))
-        self.assertTrue(R["quick"])
-        self.assertEqual(R["quickState"], "Off")
-        self.assertTrue(R["quickRange"])
+        self.assertEqual(R["tab"], "true")
+        self.assertTrue(R["flash"])
+        self.assertTrue(R["rowShown"])
+        self.assertFalse(R["bar"])  # wide screen: the row is on screen, so no bar
+        self.assertEqual(R["overStage"], 0)
         self.assertIn("Ceiling light: Off", R["activity"])
         self.assertIn("Click an object", R["selected"])  # a tap doesn't select
-        self.assertTrue(R["closedByEscape"])
         self.assertEqual(R["blinds"], "Closed")
-        self.assertTrue(R["closedByClick"])
+        self.assertEqual(R["flashMoved"], [True, False])
+        self.assertFalse(R["flashFaded"])
         self.assertTrue(R["thermoSame"])
-        self.assertTrue(R["thermoRange"])
-        self.assertEqual(R["details"], "Radiator thermostat")
+        self.assertTrue(R["thermoFlash"])
         self.assertEqual(R["door"], "Open")
+        self.assertEqual(R["overflow"], 0)
+        # Long names wrap inside the panel instead of running out of it.
+        long = json.loads(SAMPLE_PATH.read_text(encoding="utf-8"))
+        for d in long["devices"]:
+            d["label"] = d["label"] + " by the big window on the north side"
+        R = self.run_page(long, probe=TAP_PROBE.replace("badge('Ceiling light')", "badge('Ceiling light by the big window on the north side')")
+                          .replace("badge('Window blinds')", "badge('Window blinds by the big window on the north side')")
+                          .replace("badge('Radiator thermostat')", "badge('Radiator thermostat by the big window on the north side')")
+                          .replace("badge('Door sensor')", "badge('Door sensor by the big window on the north side')"))
+        self.assertEqual(R["errors"], [])
+        self.assertEqual(R["overflow"], 0)
 
+    def test_plants_and_furniture_devices(self):
+        """Plant sensors (SPEC §7 Plant sensors) and furniture that brings its device in the Playground (SPEC §7 Add)."""
+        sample = json.loads(SAMPLE_PATH.read_text(encoding="utf-8"))
+        R = self.run_page(sample, probe=PLANT_PROBE)
+        self.assertEqual(R["errors"], [])
+        self.assertEqual(R["plantRow"], "Soil 60% · Fine")
+        self.assertIn("Water the plants", R["routine"])
+        self.assertIn("Plant in the corner needs water", R["bar"])
+        self.assertEqual(R["note"], "Needs water: Plant in the corner")
+        self.assertIn("alert", R["badge"])
+        self.assertEqual(R["state"], "Soil 60% · Needs water")
+        self.assertIn("Plant in the corner: needs water", R["activity"])
+        self.assertIn("Plant in the corner: water below 80%", R["activity"])
+        self.assertEqual(R["watered"], ["Soil 100% · Fine", True, True])
+        self.assertRegex(R["dried"], r"^Soil (99|99\.5|100)% · Fine$")
+        self.assertEqual(R["added"], ["Lamp", "Floor lamp", "Plant"])
+        self.assertEqual(sorted(R["addedBadges"]), ["Floor lamp", "Lamp", "Plant"])
+        self.assertTrue(R["lampTapped"].startswith("Lamp: Off"), R["lampTapped"])
+        self.assertEqual(R["afterDuplicate"], ["Lamp", "Floor lamp", "Plant", "Lamp (copy)"])
+        self.assertEqual(R["afterTypes"], ["Lamp", "Floor lamp", "Plant", "Desk"])
+        self.assertEqual(R["afterUndo"], ["Lamp", "Floor lamp", "Plant", "Lamp (copy)", "Desk"])
+        self.assertIn("Added: Lamp (light)", R["changes"])
+        self.assertIn("Added: Plant (plant sensor)", R["changes"])
 
     def test_customise(self):
         """Colour, type, duplicate, room, doors and windows, attach, undo/redo, keys; then into My room (SPEC §7)."""
@@ -595,6 +714,12 @@ class ViewerSmoke(unittest.TestCase):
         self.assertTrue(all(s[2] for s in R["steps"][:-1]), "a step had no spotlight")
         self.assertTrue(all(s[3] for s in R["steps"]), "a tour card was off screen")
         self.assertEqual(R["back"], "1 of 7")
+        self.assertEqual(R["through"], "tab-settings")
+        self.assertTrue(R["niceBefore"])
+        self.assertTrue(R["nice"])
+        self.assertEqual(R["tabDuringTour"], "true")
+        self.assertEqual(R["arrowOutside"], "1 of 7")
+        self.assertTrue(R["niceNext"])
         self.assertEqual(R["done"], "1")
         self.assertTrue(R["help"])
         self.assertEqual(R["again"], [True, True])

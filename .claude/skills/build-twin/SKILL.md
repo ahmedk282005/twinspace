@@ -164,6 +164,7 @@ A window niche 0.3 m deep in the west wall, between z = 0.3 and z = 0.9: the mai
 - every fan → a `fan` (add the fan as an object, type `fan`; a ceiling fan hangs with its top at the ceiling);
 - every speaker or smart speaker → a `speaker` (object type `speaker`);
 - every window where the photos show blinds or curtains → `blinds` on that window;
+- every plant (a real one in a pot) → a plant sensor: a `sensor` with `measures: "soil"`, attached to the plant, with the plant's label (the twin then tells them when the plant needs water);
 - anything else the photos clearly show: a thermostat or sensor on a wall, a smart lock on the door.
 
 ```json
@@ -173,10 +174,11 @@ A window niche 0.3 m deep in the west wall, between z = 0.3 and z = 0.9: the mai
   { "id": "monitor", "kind": "plug", "label": "Monitor", "object": "monitor" },
   { "id": "radiator", "kind": "thermostat", "label": "Radiator", "object": "radiator" },
   { "id": "blinds", "kind": "blinds", "label": "Window blinds", "opening": "window-1" },
+  { "id": "monstera-sensor", "kind": "sensor", "measures": "soil", "label": "Monstera", "object": "monstera" },
   { "id": "climate", "kind": "sensor", "measures": "temperature", "label": "Thermostat on the wall", "at": [3.5, 1.2], "elevation": 1.5 }
 ]
 ```
-- `kind`: `light`, `plug`, `blinds`, `thermostat`, `fan`, `lock`, `speaker` or `sensor` (a sensor also has `measures`: `temperature`, `humidity`, `motion`, `contact` or `air`; `contact` goes on a door or window with `opening`). A lock goes on its door with `opening`.
+- `kind`: `light`, `plug`, `blinds`, `thermostat`, `fan`, `lock`, `speaker` or `sensor` (a sensor also has `measures`: `temperature`, `humidity`, `motion`, `contact`, `air` or `soil`; `contact` goes on a door or window with `opening`, `soil` on a plant). A lock goes on its door with `opening`.
 - Attach with `object` (the furniture it is or sits on) or `opening` (blinds, locks, contact sensors). Only a device with neither gets `at` and `elevation`.
 - Use the object's label for its device, and leave `state` out unless the photos show it (a lamp that's clearly off: `"state": { "on": false }`).
 - Never invent devices the photos don't show. If you're unsure whether something is a lamp or a speaker, leave it out and mention it in the summary.
@@ -221,7 +223,7 @@ Tell them how to use it in one line: "A short tour shows you around the first ti
 
 ## 11. Summary and fix loop
 
-Give a summary in three to five short lines: the room size (and whether it's measured or estimated), what's in the twin, and what you were unsure about. Then one line about the devices: "You can use the lamps, the monitor and the radiator in the twin: tap their round symbols in the 3D view, or use the Devices tab. For now that's pretend: it doesn't change your real devices. Did I miss any devices?" (name the real ones). Then ask:
+Give a summary in three to five short lines: the room size (and whether it's measured or estimated), what's in the twin, and what you were unsure about. Then one line about the devices: "You can use the lamps, the monitor and the radiator in the twin: tap their round symbols in the 3D view, or use the Devices tab. The plants tell you when they need water. For now that's pretend: it doesn't change your real devices. Did I miss any devices?" (name the real ones). Then ask:
 
 > Does anything look wrong? Tell me like "the bed is against the other wall" and I'll fix it.
 
@@ -245,7 +247,7 @@ The twin uses "north wall", "west wall" and so on, and the page labels each wall
 
 If they correct sizes and haven't given a floor plan, ask once whether they have one.
 
-Devices work the same way: "I also have a smart plug on the TV" or "there's a lamp on my nightstand" → add them in the Playground, show them, and ask before keeping.
+Devices work the same way: "I also have a smart plug on the TV" or "there's a lamp on my nightstand" → add them in the Playground, show them, and ask before keeping. When you add furniture that is a device (a lamp, a TV, a radiator, a fan, a speaker, a plant), always add its device too, as in step 7, so it can be used straight away; when you change something's type, add or remove its device to match.
 
 ## 12. Make it an app (optional)
 

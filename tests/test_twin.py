@@ -685,8 +685,9 @@ class DeviceRules(unittest.TestCase):
                          [("ceiling-light", "light", "ceiling-light", "Ceiling-Light"), ("floor-lamp", "light", "floor-lamp", "Floor-Lamp"),
                           ("lamp", "light", "lamp", "Lamp"), ("tv", "plug", "tv", "Tv"), ("monitor", "plug", "monitor", "Monitor"),
                           ("radiator", "thermostat", "radiator", "Radiator"), ("fan", "fan", "fan", "Fan"),
-                          ("speaker", "speaker", "speaker", "Speaker")])
-        self.assertEqual(devs[-1]["state"], {"playing": False, "volume": 30})
+                          ("speaker", "speaker", "speaker", "Speaker"), ("plant-sensor", "sensor", "plant", "Plant")])
+        self.assertEqual(devs[-2]["state"], {"playing": False, "volume": 30})
+        self.assertEqual((devs[-1]["measures"], devs[-1]["state"]), ("soil", {"value": 60, "water_below": 30}))
         self.assertFalse([x for x in w if "device" in x.lower()])
         # Once written, it stays as it is; an explicit empty list stays empty.
         self.assertEqual(clean(cleaned)[0], cleaned)
@@ -694,6 +695,15 @@ class DeviceRules(unittest.TestCase):
         self.assertEqual(cleaned["devices"], [])
         cleaned, w = clean(base_scene(objects=[obj()]))
         self.assertEqual(cleaned["devices"], [])
+
+    def test_plant_sensor_state(self):
+        cleaned, w = clean(self.scene([{"kind": "sensor", "measures": "soil", "object": "lamp", "state": {"value": 140, "water_below": 2, "x": 1}},
+                                       {"kind": "sensor", "measures": "soil", "at": [1, 1], "state": {"value": "wet"}}]))
+        devs = cleaned["devices"]
+        self.assertEqual(devs[0]["label"], "Plant sensor")
+        self.assertEqual(devs[0]["state"], {"value": 100, "water_below": 5})
+        self.assertEqual(devs[1]["state"], {"value": 60, "water_below": 30})
+        self.assertEqual(devs[1]["elevation"], 0.3)
 
     def test_new_type_sizes(self):
         cleaned, _ = clean(base_scene(objects=[{"type": t} for t in ("lamp", "fan", "speaker")]))

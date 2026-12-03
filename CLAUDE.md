@@ -29,7 +29,7 @@ One sentence for the README: *"Drop photos of your room into a folder, ask Claud
 
 7. **Every device interactive, and a Playground** (Phase 8): every light, screen, radiator, fan and speaker in the room is usable right away. A Playground (`playground.json`) lets the person try changes in 3D or through Claude, and nothing reaches My room (`scene.json`) until they confirm it.
 
-8. **Easy to use and customise, and phone scans** (Phase 9): tap a device's symbol in 3D to use it; tabs, Settings, Measure, Picture and a first-visit tour; customise everything in the Playground; a 3D scan from an iPhone Pro (`scan/*.obj`) gives measured sizes.
+8. **Easy to use and customise, and phone scans** (Phase 9): tap a device's symbol in 3D to use it; tabs, Settings, Measure, Picture and a first-visit tour; customise everything in the Playground; plant sensors that say when a plant needs water; a 3D scan from an iPhone Pro (`scan/*.obj`) gives measured sizes.
 
 Later, not now: a hosted upload website, smart-home suggestions, connecting the twin to real devices.
 

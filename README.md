@@ -19,7 +19,7 @@
 4. **Add your photos** to that folder (see the tips below) and tell Claude they're in. If you have a floor plan, add it too. With an iPhone Pro you can also [add a 3D scan](#got-an-iphone-pro-scan-the-room).
 5. **Answer one question** about a measurement, if you know one. "I don't know" is fine.
 6. Claude looks at the photos, builds the twin, takes pictures of it to check its own work against your photos, and **opens it in your browser**. A short tour shows you around (see [How to use your twin](#how-to-use-your-twin)).
-7. **Use your room in the twin:** Claude makes every lamp, screen, radiator, fan and speaker it sees usable, smart or not. **Tap a device's round symbol** in 3D to switch it: the lamp goes on, the TV lights up, the blinds close. *For now this is pretend: it changes the twin, not your real devices.*
+7. **Use your room in the twin:** Claude makes every lamp, screen, radiator, fan and speaker it sees usable, smart or not. **Tap a device's round symbol** in 3D to switch it: the lamp goes on, the TV lights up, the blinds close. Every plant gets a plant sensor, and the twin tells you when a plant needs water. *For now this is pretend: it changes the twin, not your real devices.*
 8. **Try changes in the Playground:** click **Playground** at the top. Move, turn, resize, recolour, duplicate, add or remove anything, even doors, windows and the walls' colour. Your room stays as it is. Tick the changes you like, press **Copy changes** and paste them to Claude: the ticked ones go into your room.
 9. **Or ask Claude** in plain words ("the bed is against the other wall", "add a lamp next to the bed"). Claude puts the change into the Playground first, shows you, and only puts it into your room when you say yes.
 10. **Optional:** Claude can put the twin into your Claude account as a private page. Open it in the Claude desktop app, click **Share → Install as app**, and your room opens from the Dock like any app.
@@ -34,10 +34,11 @@ Next to it is `floorplan.svg`, a printable floor plan with every wall's length a
 
 - **Turn** the room by dragging, **zoom** with the scroll wheel or two fingers. **Reset view** brings it back.
 - **Click** furniture, a door or a window to see its size and where it is.
-- **Tap a round symbol** to use a device. A small card opens with more: brightness and colour for a lamp, temperature for a radiator, how far the blinds are down. A thermostat or sensor only shows its card.
+- **Tap a round symbol** to use a device. The **Devices** tab opens on that device, with more: brightness for a lamp, the temperature for a radiator, how far the blinds are down. A thermostat or sensor isn't switched, only shown.
+- **Plants:** each plant has a plant sensor. When the soil gets dry, its leaves turn yellow, its symbol turns red and the twin says "Monstera needs water". Press **Watered** after watering. You set how dry each plant may get (a cactus wants less than a fern). *Pretend for now:* the soil dries much faster than in real life, so you can see it work.
 - **From above** shows a floor plan, **Inside** the view from the doorway, **Evening** turns the sky dark so the lamps light the room, and **Sizes** writes each wall's length on the floor, so you can check it with a tape measure.
 - The tabs on the right: **Room** (everything in it, with a search), **Devices**, **Edit** (the Playground tools) and **Settings**: metres, centimetres or feet and inches, light or dark, which labels to show, and soft shadows (turn them off if the twin feels slow).
-- The buttons on the 3D view: **Measure** between any two points, **Picture** saves the view as an image, **Full screen**, and **Help** with the tour and the keyboard shortcuts.
+- The buttons on the 3D view: **Measure** between any two points, **Picture** saves the view as an image, **Full screen**, and **Help** with the tour and the keyboard shortcuts. The room keeps working during the tour, so you can try each step as you go.
 - **In the Playground:** drag furniture, use the arrow keys (Shift for 1 cm steps), R to turn, Delete to remove, Cmd/Ctrl + D to duplicate and Cmd/Ctrl + Z to undo.
 
 ![The Playground in the light theme, with the desk selected and its colours, type and sizes to edit](docs/sample-playground.png)
