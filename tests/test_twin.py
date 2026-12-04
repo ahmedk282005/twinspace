@@ -1294,6 +1294,93 @@ def fake_scan(W=3.5, L=4.2, H=2.5, turn=20, off=(5, -3), step=0.06, z_up=False, 
     return "\n".join(lines) + "\n"
 
 
+class TidyTests(TempSpaces):
+    """prepare first moves misplaced photos, plans and scans into the right folders (SPEC §4 prepare, step 0)."""
+
+    def setUp(self):
+        super().setUp()
+        run("new", "room")
+        self.space = self.spaces / "room"
+
+    def names(self, folder):
+        return sorted(p.name for p in (self.space / folder).iterdir() if p.is_file())
+
+    def test_everything_dropped_in_the_room_folder(self):
+        make_png(self.space / "IMG_1.png", 8, 6)
+        make_png(self.space / "IMG_2.png", 8, 6)
+        make_png(self.space / "Grundriss Wohnung.png", 8, 6)
+        (self.space / "contract plan.pdf").write_bytes(b"%PDF-1.4")
+        (self.space / "room.obj").write_text("v 0 0 0\n")
+        code, out = run("prepare", "room")
+        self.assertEqual(code, 0, out)
+        self.assertIn("Moved 2 photos into photos: IMG_1.png, IMG_2.png", out)
+        self.assertIn("Moved 2 floor plan files into plan:", out)
+        self.assertIn("Moved 1 scan file into scan: room.obj", out)
+        self.assertEqual(self.names("photos"), ["IMG_1.png", "IMG_2.png"])
+        self.assertEqual(self.names("plan"), ["Grundriss Wohnung.png", "contract plan.pdf"])
+        self.assertEqual(self.names("scan"), ["room.obj"])
+        self.assertIn("Prepared 2 photos", out)
+        # The room folder's own files stay.
+        self.assertTrue((self.space / "notes.txt").exists())
+
+    def test_subfolders_and_wrong_folders(self):
+        (self.space / "photos" / "From phone").mkdir()
+        make_png(self.space / "photos" / "From phone" / "a.png", 8, 6)
+        make_png(self.space / "photos" / "b.png", 8, 6)
+        (self.space / "photos" / "flat.pdf").write_bytes(b"%PDF-1.4")
+        (self.space / "photos" / "scan.obj").write_text("v 0 0 0\n")
+        make_png(self.space / "scan" / "IMG_3.png", 8, 6)  # a photo put in the scan folder
+        (self.space / "Fotos").mkdir()
+        make_png(self.space / "Fotos" / "c.png", 8, 6)
+        run("prepare", "room")
+        self.assertEqual(self.names("photos"), ["IMG_3.png", "a.png", "b.png", "c.png"])
+        self.assertEqual(self.names("plan"), ["flat.pdf"])
+        self.assertEqual(self.names("scan"), ["scan.obj"])
+
+    def test_scan_textures_stay_with_the_scan(self):
+        (self.space / "Scan 3").mkdir()
+        (self.space / "Scan 3" / "textured_output.obj").write_text("v 0 0 0\nmtllib textured_output.mtl\n")
+        (self.space / "Scan 3" / "textured_output.mtl").write_text("newmtl a\nmap_Kd textured_output.jpg\n")
+        make_png(self.space / "Scan 3" / "textured_output.jpg", 8, 6)
+        make_png(self.space / "photos" / "p.png", 8, 6)
+        run("prepare", "room")
+        self.assertEqual(self.names("photos"), ["p.png"])
+        self.assertEqual(self.names("scan"), ["textured_output.jpg", "textured_output.mtl", "textured_output.obj"])
+
+    def test_scan_zip_is_unpacked(self):
+        import zipfile
+        with zipfile.ZipFile(self.space / "Room scan.zip", "w") as z:
+            z.writestr("export/textured_output.obj", "v 0 0 0\n")
+            z.writestr("export/textured_output.jpg", "x")
+        with zipfile.ZipFile(self.space / "holiday.zip", "w") as z:
+            z.writestr("a.txt", "x")
+        make_png(self.space / "photos" / "p.png", 8, 6)
+        code, out = run("prepare", "room")
+        self.assertIn("Unpacked the 3D scan from Room scan.zip: Room scan.obj", out)
+        self.assertEqual(self.names("scan"), ["Room scan.obj", "Room scan.zip"])
+        self.assertEqual((self.space / "scan" / "Room scan.obj").read_text(), "v 0 0 0\n")
+        self.assertTrue((self.space / "holiday.zip").exists())  # not a scan: left alone
+
+    def test_same_name_and_videos(self):
+        make_png(self.space / "photos" / "a.png", 8, 6)
+        make_png(self.space / "a.png", 8, 6)          # the same file again: left where it is
+        (self.space / "Fotos").mkdir()
+        make_png(self.space / "Fotos" / "a.png", 9, 6)  # a different picture with the same name: renamed
+        (self.space / "tour.MOV").write_bytes(b"x")
+        code, out = run("prepare", "room")
+        self.assertEqual(self.names("photos"), ["a (2).png", "a.png"])
+        self.assertTrue((self.space / "a.png").exists())
+        self.assertTrue((self.space / "tour.MOV").exists())
+        self.assertIn("videos can't be used, only photos: tour.MOV", out)
+
+    def test_tidy_folder_stays_untouched(self):
+        make_png(self.space / "photos" / "a.png", 8, 6)
+        make_png(self.space / "plan" / "plan.png", 8, 6)
+        code, out = run("prepare", "room")
+        self.assertNotIn("Moved", out)
+        self.assertNotIn("Unpacked", out)
+
+
 class ScanTests(TempSpaces):
     def setUp(self):
         super().setUp()

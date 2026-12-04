@@ -59,6 +59,9 @@ Then **wait**. Don't continue without photos. Don't wait for a floor plan or a s
 ## 4. Prepare
 
 When they say the photos are in, run `python3 tools/twin.py prepare <name>` again.
+- **It tidies up first.** If photos, a floor plan or a scan were in the wrong place inside the room's folder (all in one folder, in a subfolder, a photo in the scan folder), it moves them and prints "Moved …" lines. Tell the person in one line, for example: "A few files were in the wrong folder, so I moved them: 2 photos to your photos folder and the scan to the scan folder." It also unpacks a scan that came as a zip. Don't move files inside the room's folder yourself; prepare does that.
+- **It still says there are no photos?** Ask once where they put them ("Where did you save the photos? The Desktop, Downloads, or somewhere else?"). If they name a place outside the room's folder, look there, and **copy** the photos (and a plan or scan, if they mention one) into the right folder of the room: `cp "<their file>" spaces/<name>/photos/`. Copy, never move or delete: their originals stay where they are. Say what you did ("I copied your 9 photos from Downloads into the photos folder."), then run prepare again. Only copy files they told you about, and only pictures, PDFs and 3D scans.
+- If it notes **videos**, say: "I can't use videos, only photos. Could you take a few photos instead, or save some stills from the video?"
 - If it asks for JPG versions or fewer photos, pass that on in plain words ("Two of the photos are in a format I can't read here. Could you export them as JPG?") and wait.
 - Otherwise it prints a list of files. Those are the only files you look at in step 6.
 - If it printed a **3D scan** part, also look at the picture it names (`work/scan/top.png`) in step 6, and keep the measured sizes it printed.

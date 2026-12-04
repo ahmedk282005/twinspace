@@ -11,6 +11,7 @@ Rules while making a twin:
 - The person may not be a developer: short messages in plain language, no jargon.
 - Never commit or upload a person's photos, floor plan, 3D scan or room. They stay in `spaces/<name>/`.
 - A 3D scan from a phone (`spaces/<name>/scan/*.obj`) is measured by `python3 tools/twin.py scan <name>` (also part of `prepare`); you look at the picture it draws, never at the raw file.
+- `prepare` moves photos, plans and scans that are in the wrong place inside the room's folder and says so; tell the person in one line. If they saved files elsewhere (Desktop, Downloads), ask where and copy them into `spaces/<name>/photos/` (or `plan/`, `scan/`), never move or delete their originals.
 - The "make it an app" step needs Claude's Artifact tool. Other agents skip that step and say `twin.html` works with a double-click.
 
 **To work on TwinSpace itself**, read `CLAUDE.md` and `SPEC.md` (the contract). Tests: `python3 -m unittest`; after viewer changes also `TWIN_VIEWER_TESTS=1 python3 -m unittest tests.test_viewer` (needs Chrome).

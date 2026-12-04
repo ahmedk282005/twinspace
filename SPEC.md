@@ -222,6 +222,13 @@ Creates `spaces/<name>/photos/`, `spaces/<name>/plan/` and the `notes.txt` templ
 ### `prepare <name>`
 
 Makes the copies Claude looks at:
+0. **Tidies the room's folder first**, so files that landed in the wrong place are still found (people drop everything in one folder, into a subfolder, or a photo into `scan/`). It only moves files **inside `spaces/<name>/`**, never deletes or changes one, and prints what it moved, one line per folder ("Moved 2 photos into photos: IMG_1.jpg, IMG_2.jpg"):
+   - It looks at files lying in `spaces/<name>/` itself, in any subfolder of it except `photos/`, `plan/`, `scan/` and the ones TwinSpace makes (`work/`, `look/`), and in subfolders of `photos/`, `plan/` and `scan/`. Hidden files and links are left alone.
+   - `.obj`, `.mtl` and other 3D formats (§4 `scan`) → `scan/`. A `.zip` → `scan/` if it holds an `.obj` or `.usdz` (a scanning app's export), and the largest `.obj` inside is unpacked next to it (`scan/<zip name>.obj`, only that file, by its name alone, at most 300 MB); other zips stay where they are.
+   - `.pdf` → `plan/`. A picture whose name has "plan", "grundriss", "floor", "layout" or "blueprint" in it → `plan/`.
+   - Other pictures (§1 extensions) → `photos/`. In `photos/` and `plan/` themselves nothing is moved, except an `.obj`, `.mtl`, other 3D file or scan zip → `scan/`, and a `.pdf` in `photos/` → `plan/`. In `scan/` a picture stays when an `.mtl` there names it (a scan's texture) or its name has "texture", "material" or "atlas" in it; any other picture there → `photos/`.
+   - A file with the same name already in the target folder: if the two are the same bytes the copy is left where it is; otherwise the moved file gets " (2)", " (3)" … before its extension.
+   - Videos (`.mov`, `.mp4`, `.m4v`) are not moved; prepare prints "note: videos can't be used, only photos: <names>".
 1. Finds photos in `photos/` (extensions from §1, case-insensitive, sorted by name). None → exit 1 with "No photos in …".
 2. More than 20 → exit 1, asking to keep the 20 clearest.
 3. Writes upright JPEG copies to `work/`, long side at most 1568 px, same base names (`IMG_0412.HEIC` → `work/IMG_0412.jpg`). Originals are never changed.
@@ -373,7 +380,7 @@ File: `.claude/skills/build-twin/SKILL.md`. Its description must make Claude use
    Then wait. Don't continue without photos. A plan and a scan are optional; don't wait for them.
 
    **Ask for a plan any time it would help**, not only here: when sizes are uncertain, when the room isn't a simple rectangle, or when the person says sizes look wrong in the fix loop. Ask at most once per reason, and never insist.
-4. **Prepare.** `python3 tools/twin.py prepare <name>`. If it asks for JPG exports or fewer photos, pass that on in plain words and wait. If `scan/` has a file it also measures the scan (§4 `scan`); a warning about the scan's format is passed on ("Could you export the scan as OBJ?") but doesn't stop the twin.
+4. **Prepare.** `python3 tools/twin.py prepare <name>` (it first moves misplaced photos, plans and scans into the right folders and says so; Claude tells the person in one line). If the person put the files somewhere outside the room's folder (the Desktop, Downloads), Claude asks where and **copies** them into the right folder (the originals stay), then runs prepare again. If it asks for JPG exports or fewer photos, pass that on in plain words and wait. If `scan/` has a file it also measures the scan (§4 `scan`); a warning about the scan's format is passed on ("Could you export the scan as OBJ?") but doesn't stop the twin.
 5. **One measurement (optional).** Skip this step if a floor plan gives the room's size, or a scan was measured without a "may not be in metres" warning. Suggest the iPhone's **Measure** app if they have no tape measure. Otherwise, if `notes.txt` has no real lines, ask once: "Do you know one measurement? For example the room's width, or how long your bed or desk is. 'Skip' is fine." Write the answer into `notes.txt`. (There's no question about devices: step 7b.)
 6. **Look.** View every file that `prepare` listed. Before writing the scene, write a short inventory for yourself (not shown to the person unless useful):
    - which wall is north and why; which photo shows which wall;

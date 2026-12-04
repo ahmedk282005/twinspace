@@ -541,3 +541,10 @@ Ahmed: "The panel is overwhelming. Too much text." Plan agreed, then built. Rule
 - **Folds remember** whether they're open (`twinspace:open-sections`).
 - **Word budget test** (new `test_calm_panel`): visible words on the sample went from 128 → 75 (Room), 110 → 65 (Devices), 61 → 32 (Edit); the test fails above 90 / 80 / 40. It also checks one-row-open, Activity folding, ×, the filter, the folded Size/Position and that an opened fold is remembered.
 - Checked by screenshots (wide, phone, Devices with a row open, Playground editing, light theme). All 10 browser tests and the tool tests pass.
+
+## Files in the right folders
+
+Ahmed: "make sure the user put the photos and scans in the right folders. If not, you move them."
+- `prepare` now tidies the room's folder first (SPEC §4 prepare, step 0), in the tool rather than by hand so it's the same every time and tested: pictures lying in the room folder or any subfolder → `photos/` (or `plan/` when the name says plan/Grundriss/floor/layout/blueprint), PDFs → `plan/`, `.obj`/`.mtl`/other 3D files and scan zips → `scan/`, a photo put in `scan/` → `photos/`, nested subfolders flattened. A scan's textures (named in its `.mtl`) stay with the scan so they never end up as "photos". A scan zip (3d Scanner App exports one) gets its `.obj` unpacked. Same name: identical files are left, different ones get " (2)". Videos are reported, not moved. Nothing is deleted or changed, only moved, and only inside `spaces/<name>/`.
+- Skill step 4: pass the "Moved …" lines on in one sentence; if there are still no photos, ask where they were saved and **copy** them in from outside (the originals stay). That copy needs a permission prompt on purpose: it reads outside the TwinSpace folder.
+- 6 new tests (`TidyTests`).

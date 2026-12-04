@@ -12,6 +12,7 @@ Run from the repo root:  python3 tools/twin.py <command> <name>
 Python 3.9+ standard library only. No network.
 """
 
+import filecmp
 import html
 import json
 import math
@@ -23,6 +24,7 @@ import subprocess
 import sys
 import tempfile
 import unicodedata
+import zipfile
 import zlib
 from pathlib import Path
 
@@ -259,8 +261,143 @@ def prepare_images(files, out_dir, max_px, use_sips, problems):
     return done
 
 
+# ---------------------------------------------------------------------------
+# tidy: misplaced photos, plans and scans go to the right folder (SPEC §4 prepare, step 0)
+# ---------------------------------------------------------------------------
+
+VIDEO_EXT = {".mov", ".mp4", ".m4v"}
+PLAN_WORDS = re.compile(r"plan|grundriss|floor|layout|blueprint", re.I)
+TEXTURE_WORDS = re.compile(r"texture|material|atlas", re.I)
+MADE_DIRS = {"work", "look"}
+TIDY_WORDS = {"photos": ("photo", "photos"), "plan": ("floor plan file", "floor plan files"), "scan": ("scan file", "scan files")}
+
+
+def scan_ext():
+    return (OTHER_3D - {".zip"}) | {".obj", ".mtl"}
+
+
+def zip_objs(path):
+    """For a scanning app's zip: the .obj entries inside (largest first). None if it isn't a scan export."""
+    try:
+        with zipfile.ZipFile(path) as z:
+            entries = [i for i in z.infolist() if not i.is_dir()]
+    except (zipfile.BadZipFile, OSError):
+        return None
+    objs = sorted((i for i in entries if i.filename.lower().endswith(".obj")), key=lambda i: -i.file_size)
+    if not objs and not any(i.filename.lower().endswith(".usdz") for i in entries):
+        return None
+    return objs
+
+
+def texture_names(files):
+    """Picture names that a scan's .mtl files point to (map_Kd and the like)."""
+    names = set()
+    for f in files:
+        if f.suffix.lower() != ".mtl":
+            continue
+        try:
+            for line in f.read_text(encoding="utf-8", errors="replace").splitlines():
+                parts = line.split()
+                if parts and (parts[0].lower().startswith("map_") or parts[0].lower() in ("bump", "norm", "disp")):
+                    names.add(parts[-1].replace("\\", "/").rsplit("/", 1)[-1].lower())
+        except OSError:
+            pass
+    return names
+
+
+def tidy_target(p, where, textures):
+    """Which folder a file belongs in ('photos', 'plan', 'scan'), or None to leave it."""
+    ext = p.suffix.lower()
+    if ext == ".zip":
+        return "scan" if zip_objs(p) is not None else None
+    if ext in scan_ext():
+        return "scan"
+    if ext == ".pdf":
+        return "plan"
+    if ext not in PHOTO_EXT:
+        return None
+    if p.name.lower() in textures or TEXTURE_WORDS.search(p.stem):
+        return "scan"
+    if where in ("photos", "plan"):
+        return where
+    if where == "loose":
+        return "plan" if PLAN_WORDS.search(p.stem) else "photos"
+    return "photos"  # in scan/, but not a texture
+
+
+def tidy_space(space):
+    """Move misplaced files inside the room's folder. Returns lines to print."""
+    found = []  # (file, where it is: 'loose', 'photos', 'plan' or 'scan', directly in that folder?)
+
+    def walk(folder, where, top):
+        for p in sorted(folder.iterdir()):
+            if p.name.startswith(".") or p.is_symlink():
+                continue
+            if p.is_dir():
+                walk(p, where, False)
+            elif p.is_file():
+                found.append((p, where, top))
+
+    for p in sorted(space.iterdir()):
+        if p.name.startswith(".") or p.is_symlink():
+            continue
+        if p.is_dir() and p.name in ("photos", "plan", "scan"):
+            walk(p, p.name, True)
+        elif p.is_dir() and p.name not in MADE_DIRS:
+            walk(p, "loose", False)
+        elif p.is_file():
+            found.append((p, "loose", False))
+    textures = texture_names([f for f, _, _ in found])
+    moved, videos = {}, []
+    for f, where, top in found:
+        if f.suffix.lower() in VIDEO_EXT:
+            videos.append(f.name)
+            continue
+        target = tidy_target(f, where, textures)
+        if target is None or (target == where and top):
+            continue
+        folder = space / target
+        folder.mkdir(exist_ok=True)
+        dest = folder / f.name
+        if dest.exists():
+            try:
+                if filecmp.cmp(f, dest, shallow=False):
+                    continue  # the same file is already there
+            except OSError:
+                continue
+            n = 2
+            while dest.exists():
+                dest = folder / f"{f.stem} ({n}){f.suffix}"
+                n += 1
+        shutil.move(str(f), str(dest))
+        moved.setdefault(target, []).append(dest.name)
+    lines = []
+    for target in ("photos", "plan", "scan"):
+        names = moved.get(target)
+        if names:
+            one, many = TIDY_WORDS[target]
+            lines.append(f"Moved {len(names)} {one if len(names) == 1 else many} into {target}: {', '.join(names)}")
+    # A scanning app's zip: unpack its largest .obj next to it.
+    for z in sorted((space / "scan").glob("*")):
+        if z.suffix.lower() != ".zip" or not z.is_file():
+            continue
+        objs = zip_objs(z)
+        out = z.with_suffix(".obj")
+        if not objs or out.exists() or objs[0].file_size > SCAN_MAX_BYTES:
+            continue
+        with zipfile.ZipFile(z) as zf, zf.open(objs[0]) as src, open(out, "wb") as dst:
+            shutil.copyfileobj(src, dst)
+        lines.append(f"Unpacked the 3D scan from {z.name}: {out.name}")
+    if videos:
+        lines.append(f"note: videos can't be used, only photos: {', '.join(videos)}")
+    return lines
+
+
 def cmd_prepare(name):
     space = space_dir(name)
+    if space.is_dir():
+        for line in tidy_space(space):
+            say(line)
     photos_dir = space / "photos"
     photos = list_files(photos_dir, PHOTO_EXT)
     if not photos:
